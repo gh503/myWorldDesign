@@ -30,9 +30,11 @@ ok(!crashed && Array.isArray(T.state.req.nosuch) && T.state.req.nosuch.includes(
 const domOnly = ['importJSON','dbFilter','dbCat','cgCopy','closeModal'];
 const fuzz = [null, undefined, 0, -1, '', 'x', {}, []];
 let crashes = [];
-for(const m of Object.keys(T.app).filter(k=>typeof T.app[k]==='function' && !domOnly.includes(m))){
+const methodNames = Object.keys(T.app).filter(k=>typeof T.app[k]==='function' && !domOnly.includes(k));
+for(let mi=0; mi<methodNames.length; mi++){
+  const mn = methodNames[mi];
   for(const args of [[], [fuzz[0]], [fuzz[0],fuzz[1]]]){
-    try { T.app[m](...args); } catch(e){ crashes.push(m+'('+args.length+')'); }
+    try { T.app[mn](...args); } catch(e){ crashes.push(mn+'('+args.length+')'); }
   }
 }
 ok(crashes.length===0, '④ 全方法 fuzz 零崩溃'+(crashes.length?': '+crashes.join(','):''));
