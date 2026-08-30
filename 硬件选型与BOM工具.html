@@ -2334,8 +2334,10 @@ const app = {
     const pm = p.params[ix];
     if(pm.min>pm.max){ const t=pm.min; pm.min=pm.max; pm.max=t; renderManifest(); }  // 倒置自动交换（否则内核全拒，困惑故障）
     save(); },
-  pParamDel(id,ix){  id=jsDecode(id);const p=findP(id); if(!p) return;
-    const gone = (p.params[ix]||{}).name;
+  pParamDel(id,ix){  id=jsDecode(id);const p=findP(id); if(!p||!p.params[ix]) return;
+    const gone = p.params[ix].name;
+    const cascade = (p.rules||[]).some(r=>r.type==='value_guard' && r.param===gone);
+    if(!confirm('删除参数「'+(gone||'')+'」？'+(cascade?'引用它的 value_guard 规则将一并移除。':'')+'此操作不可撤销。')) return;
     p.params.splice(ix,1);
     if(gone){ const n0=(p.rules||[]).length;
       p.rules = p.rules.filter(r=>!(r.type==='value_guard' && r.param===gone));
@@ -2364,7 +2366,9 @@ const app = {
     const rl=p.rules[ix]; rl.blocked_by=rl.blocked_by||[];
     const i=rl.blocked_by.indexOf(pr); if(i>=0) rl.blocked_by.splice(i,1); else rl.blocked_by.push(pr);
     save(); renderManifest(); },
-  pRuleDel(id,ix){  id=jsDecode(id);const p=findP(id); if(p&&p.rules){ p.rules.splice(ix,1); save(); renderManifest(); } },
+  pRuleDel(id,ix){  id=jsDecode(id);const p=findP(id); if(p&&p.rules&&p.rules[ix]){
+    if(!confirm('删除规则「'+(p.rules[ix].type||'')+'」？固件将不再执行该约束，此操作不可撤销。')) return;
+    p.rules.splice(ix,1); save(); renderManifest(); } },
   exportManifest(){ download(JSON.stringify(buildManifestDoc(),null,2), fileSafe(state.name||'device')+'_manifest.json', 'application/json'); },
   /* ---- 代码生成页 ---- */
   cgTabSet(t){ cgTab=t; renderCodegen(); },
