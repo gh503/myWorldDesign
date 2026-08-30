@@ -162,7 +162,15 @@ function loadDB(){ try{ const s=localStorage.getItem('hwsel-db-v1'); if(!s) retu
   const a=JSON.parse(s); if(Array.isArray(a)&&a.length&&a[0].id&&a[0].name) return a; }catch(e){} return cloneDB(BUILTIN_DB); }
 let DB = loadDB();
 let DBMAP = {};
-function rebuildMap(){ DBMAP={}; DB.forEach(d=>DBMAP[d.id]=d); }
+function rebuildMap(){
+  DBMAP={};
+  DB.forEach(d=>{
+    if(!d || typeof d!=='object' || typeof d.id!=='string') return;
+    // 数值字段矫正（远程/共享库 act:"abc" 等毒值不污染功耗与成本计算）
+    ['act','slp','peak','price','v'].forEach(k=>{ d[k]=isFinite(Number(d[k]))?Number(d[k]):0; });
+    DBMAP[d.id]=d;
+  });
+}
 function saveDB(){ try{ localStorage.setItem('hwsel-db-v1', JSON.stringify(DB)); }catch(e){ alert('器件库过大，无法保存到浏览器本地'); } }
 function sanitizeSlots(){ if(!state.slots) return;
   state.slots.forEach(s=>{ s.candidates=(s.candidates||[]).filter(id=>DBMAP[id]);
@@ -491,7 +499,7 @@ function renderHome(){
       +'<span class="hint">'+f+'/'+cs.length+'</span></div>'; };
   const codeReady = checks[3].ok && checks[4].ok;
   const rows = checks.map((c,i)=>'<div class="msg '+(c.ok?'ok':'warn')+'" style="display:flex;align-items:center;gap:8px">'
-    +'<span>'+(c.ok?'✅':'⬜')+'</span><span style="flex:1"><b>'+c.label+'</b><br><span class="hint">'+(c.ok?c.good:c.bad)+'</span></span>'
+    +'<span>'+(c.ok?'✅':'⬜')+'</span><span style="flex:1"><b>'+esc(c.label)+'</b><br><span class="hint">'+esc(c.ok?c.good:c.bad)+'</span></span>'
     +(c.ok?'':'<button class="btn" onclick="app.goto('+c.step+')">去第 '+(c.step+1)+' 步 →</button>')+'</div>').join('');
   document.getElementById('main').innerHTML =
   (isFresh()
@@ -613,7 +621,7 @@ function slotCard(s){
   if(!d) return '';
   const opts = s.candidates.map(id=>{ const c=DBMAP[id];
     if(!c) return '';
-    return '<option value="'+id+'"'+(id===s.selected?' selected':'')+'>'+c.name+' ｜ ¥'+c.price+' ｜ '+esc(c.spec.split('|')[0])+'</option>';
+    return '<option value="'+esc(id)+'"'+(id===s.selected?' selected':'')+'>'+esc(c.name)+' ｜ ¥'+c.price+' ｜ '+esc(c.spec.split('|')[0])+'</option>';
   }).join('');
   const risk = d.risk ? '<div class="msg warn">⚠ '+esc(d.risk)+'</div>' : '';
   const body =
