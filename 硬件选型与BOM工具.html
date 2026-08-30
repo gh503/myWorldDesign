@@ -2194,7 +2194,9 @@ function afterDBChange(){ saveDB(); rebuildMap(); sanitizeSlots(); save(); }
 /* ================= 操作 ================= */
 const app = {
   setName(v){ state.name=v; save(); },
-  req(k,v){ state.req[k]=v; state.slots=null; save(); renderStep1(); },
+  req(k,v){ if((k==='funcs'||k==='motors') && !Array.isArray(v)){   // 数组字段禁止被字符串覆盖（毁档级）
+      alert('⚠ '+k+' 是多选字段，应走 toggle(); 已忽略本次赋值。'); return; }
+    state.req[k]=v; state.slots=null; save(); renderStep1(); },
   reqBool(k){ state.req[k]=!state.req[k]; state.slots=null; save(); renderStep1(); },
   toggle(group, id){ const a=state.req[group]; const i=a.indexOf(id);
     if(i>=0) a.splice(i,1); else a.push(id);
