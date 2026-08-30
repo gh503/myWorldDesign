@@ -1683,6 +1683,7 @@ function buildTestPy(doc){
       const call = 'k.handle({"p": '+pyStr(p.id)+', "proc": '+pyStr(proc)+', "args": ';
       L.push('check('+pyStr(p.id+'.'+pm.name+' 越界下限 '+(pm.min-1)+' → RANGE')+', '+call+argWith(pm.min-1)+'}), "RANGE")');
       L.push('check('+pyStr(p.id+'.'+pm.name+' 越界上限 '+(pm.max+1)+' → RANGE')+', '+call+argWith(pm.max+1)+'}), "RANGE")');
+      L.push('k.PERIPHERALS['+pyStr(p.id)+'].last_call.clear()  # 成功用例前清零，避免同过程参数连发误撞速率限制');
       L.push('check('+pyStr(p.id+'.'+pm.name+' 正常值 '+mid)+', '+call+argWith(mid)+'}))');
     });
     procs.forEach(x=>{ if(procParams(p, x).length) L.push('check('+pyStr(p.id+'.'+x+' 缺必传参数 → RANGE')+', k.handle({"p": '+pyStr(p.id)+', "proc": '+pyStr(x)+', "args": {}}), "RANGE")'); });
@@ -2258,7 +2259,7 @@ function zipStore(files){
   const enc = new TextEncoder();
   const parts = []; const central = []; let offset = 0;
   files.forEach(f=>{
-    const nb = enc.encode(f.name); const data = enc.encode(f.text);
+    const nb = enc.encode(f.name); const data = enc.encode(f.text==null?'':f.text);
     const crc = crc32(data);
     const lh = new Uint8Array(30+nb.length); const dv = new DataView(lh.buffer);
     dv.setUint32(0,0x04034b50,true); dv.setUint16(4,20,true); dv.setUint16(6,0x0800,true);
