@@ -1967,6 +1967,7 @@ function buildReportMd(doc){
   L.push('### 本地验证（无需硬件，依次执行）');
   L.push('');
   L.push('```bash');
+  L.push('bash tools/verify_all.sh <固件包目录>   # 一键全跑（缺依赖层跳过，已执行层必须全过）');
   L.push('python3 loopback_demo.py     # ① 全栈演练：真实加载 MCP 桥+固件主循环，须 100% PASS');
   L.push('python3 test_injection.py    # ② 故障注入：上表全部用例 100% 拦截');
   L.push('node tools/mpy_verify.mjs safety_kernel.py test_injection.py   # ③ 可选：真实 MicroPython 语义（刷板前）');
