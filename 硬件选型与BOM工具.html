@@ -1,0 +1,2106 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>智能硬件选型与 BOM 生成工具</title>
+<style>
+  :root{
+    --bg:#f4f6f9; --card:#ffffff; --line:#e3e8ef; --text:#1f2937; --sub:#6b7280;
+    --accent:#2563eb; --accent-bg:#eaf1fe; --ok:#059669; --ok-bg:#e7f7f1;
+    --warn:#d97706; --warn-bg:#fdf3e3; --danger:#dc2626; --danger-bg:#fdecec;
+  }
+  *{box-sizing:border-box; margin:0; padding:0;}
+  body{font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif; background:var(--bg); color:var(--text); font-size:14px;}
+  header{position:sticky; top:0; z-index:50; background:var(--card); border-bottom:1px solid var(--line); padding:10px 20px; display:flex; align-items:center; gap:12px; flex-wrap:wrap;}
+  header h1{font-size:17px; font-weight:700; white-space:nowrap;}
+  header input.pname{border:1px solid var(--line); border-radius:6px; padding:6px 10px; font-size:14px; min-width:200px;}
+  .spacer{flex:1;}
+  .btn{border:1px solid var(--line); background:#fff; border-radius:6px; padding:6px 12px; cursor:pointer; font-size:13px;}
+  .btn:hover{background:#f3f4f6;}
+  .btn.primary{background:var(--accent); color:#fff; border-color:var(--accent);}
+  .btn.primary:hover{background:#1d4ed8;}
+  .btn.danger{color:var(--danger);}
+  .layout{display:flex; max-width:1280px; margin:0 auto; padding:20px; gap:20px;}
+  nav{width:190px; flex-shrink:0;}
+  nav .step{padding:10px 14px; border-radius:8px; cursor:pointer; margin-bottom:6px; color:var(--sub); border:1px solid transparent;}
+  nav .step.active{background:var(--card); border-color:var(--line); color:var(--accent); font-weight:600;}
+  nav .step .num{display:inline-block; width:22px; height:22px; line-height:22px; text-align:center; border-radius:50%; background:var(--line); color:var(--sub); font-size:12px; margin-right:8px;}
+  nav .step.active .num{background:var(--accent); color:#fff;}
+  nav .step.done .num{background:var(--ok); color:#fff;}
+  main{flex:1; min-width:0;}
+  .card{background:var(--card); border:1px solid var(--line); border-radius:10px; padding:18px 20px; margin-bottom:16px;}
+  .card h2{font-size:15px; margin-bottom:14px; padding-bottom:10px; border-bottom:1px solid var(--line);}
+  .card h3{font-size:13.5px; margin:14px 0 8px; color:var(--sub);}
+  .grid2{display:grid; grid-template-columns:1fr 1fr; gap:14px 24px;}
+  .grid3{display:grid; grid-template-columns:1fr 1fr 1fr; gap:10px;}
+  .field label{display:block; font-size:12.5px; color:var(--sub); margin-bottom:5px;}
+  select, input[type=text], input[type=number]{width:100%; border:1px solid var(--line); border-radius:6px; padding:7px 9px; font-size:13.5px; background:#fff; color:var(--text);}
+  select:focus, input:focus{outline:2px solid var(--accent-bg); border-color:var(--accent);}
+  .checks{display:flex; flex-wrap:wrap; gap:8px;}
+  .chk{border:1px solid var(--line); border-radius:6px; padding:6px 10px; cursor:pointer; user-select:none; font-size:13px; background:#fff;}
+  .chk.on{background:var(--accent-bg); border-color:var(--accent); color:var(--accent); font-weight:600;}
+  .hint{font-size:12px; color:var(--sub); margin-top:4px; line-height:1.6;}
+  .row-actions{display:flex; justify-content:space-between; margin-top:6px;}
+  table{width:100%; border-collapse:collapse; font-size:13px;}
+  th, td{border-bottom:1px solid var(--line); padding:8px 8px; text-align:left; vertical-align:top;}
+  th{background:#f9fafb; font-weight:600; color:var(--sub); font-size:12.5px; white-space:nowrap;}
+  td input{width:100%; border:1px solid transparent; border-radius:4px; padding:4px 6px; font-size:13px; background:transparent;}
+  td input:hover, td input:focus{border-color:var(--line); background:#fff;}
+  td input.w60{width:64px;} td input.w80{width:88px;}
+  .tag{display:inline-block; font-size:11px; padding:2px 7px; border-radius:10px; background:#f3f4f6; color:var(--sub); margin:1px 2px;}
+  .tag.blue{background:var(--accent-bg); color:var(--accent);}
+  .tag.green{background:var(--ok-bg); color:var(--ok);}
+  .tag.orange{background:var(--warn-bg); color:var(--warn);}
+  .tag.red{background:var(--danger-bg); color:var(--danger);}
+  .msg{padding:9px 12px; border-radius:8px; font-size:13px; margin:6px 0; line-height:1.6;}
+  .msg.warn{background:var(--warn-bg); color:#92600a;}
+  .msg.danger{background:var(--danger-bg); color:#a01b1b;}
+  .msg.ok{background:var(--ok-bg); color:#065f46;}
+  .msg.info{background:var(--accent-bg); color:#1e40af;}
+  .slot{border:1px solid var(--line); border-radius:10px; padding:14px 16px; margin-bottom:12px; background:#fff;}
+  .slot.off{opacity:.55;}
+  .slot-head{display:flex; align-items:center; gap:10px; flex-wrap:wrap;}
+  .slot-head .t{font-weight:700; font-size:14px;}
+  .slot-body{margin-top:10px; display:none;}
+  .slot.open .slot-body{display:block;}
+  .kv{display:grid; grid-template-columns:110px 1fr; gap:4px 10px; font-size:13px; margin-top:8px;}
+  .kv .k{color:var(--sub);}
+  .flow{display:flex; align-items:stretch; gap:0; flex-wrap:wrap; margin:10px 0;}
+  .fbox{border:1.5px solid var(--accent); background:var(--accent-bg); border-radius:8px; padding:10px 12px; min-width:130px;}
+  .fbox .ft{font-weight:700; font-size:13px; color:var(--accent);}
+  .fbox .fi{font-size:12px; color:var(--sub); margin-top:4px; line-height:1.5;}
+  .farrow{align-self:center; padding:0 8px; color:var(--sub); font-size:16px;}
+  .total-row{font-weight:700; background:#f9fafb;}
+  .right{text-align:right;}
+  details{margin-bottom:14px;}
+  summary{cursor:pointer; color:var(--sub); font-size:13px;}
+  .foot-nav{display:flex; justify-content:space-between; margin-top:4px;}
+  .lk{display:inline-block; font-size:12px; padding:3px 8px; border:1px solid var(--line); border-radius:6px; margin:2px 4px 2px 0; color:var(--accent); text-decoration:none; background:#fff; cursor:pointer;}
+  .lk:hover{background:var(--accent-bg); border-color:var(--accent);}
+  .lk.rec{background:var(--ok-bg); border-color:var(--ok); color:var(--ok); font-weight:600;}
+  .lk.sel{outline:2px solid var(--accent);}
+  .recline{display:flex; align-items:baseline; gap:8px; margin:6px 0; flex-wrap:wrap;}
+  .recslot{flex-shrink:0; min-width:150px; font-weight:600; font-size:13px; color:var(--sub);}
+  .dbtools{display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-bottom:10px;}
+  .dbtools input[type=text]{max-width:260px;}
+  .dbtools select{max-width:170px;}
+  .dbtools input.url{max-width:360px; font-size:12px;}
+  #modal{display:none; position:fixed; inset:0; background:rgba(0,0,0,.45); z-index:100; align-items:center; justify-content:center;}
+  #modal .box{background:#fff; border-radius:10px; width:min(780px,92vw); max-height:88vh; display:flex; flex-direction:column; padding:16px;}
+  #modal textarea{flex:1; min-height:320px; font-family:Menlo,monospace; font-size:12px; border:1px solid var(--line); border-radius:6px; padding:8px; resize:vertical;}
+  .layer{border:1.5px solid var(--line); border-radius:10px; padding:12px 14px; margin-bottom:8px; cursor:pointer; background:#fff;}
+  .layer:hover{border-color:var(--accent);}
+  .layer.sel{border-color:var(--accent); background:var(--accent-bg);}
+  .layer.noai{background:#fafafa;}
+  .layer .lt{font-weight:700; color:var(--accent); margin-right:6px;}
+  .lbadge{display:inline-block; font-size:12px; font-weight:700; padding:3px 10px; border-radius:10px;}
+  .clsA{background:var(--ok-bg); color:var(--ok);}
+  .clsB{background:var(--warn-bg); color:var(--warn);}
+  .clsC{background:var(--danger-bg); color:var(--danger);}
+  textarea{width:100%; border:1px solid var(--line); border-radius:6px; padding:6px 8px; font-size:13px; font-family:inherit; min-height:54px; resize:vertical;}
+  .ptable input{padding:3px 5px; font-size:12.5px; border:1px solid var(--line); border-radius:4px;}
+  .quiz{display:grid; grid-template-columns:1fr 1fr 1fr; gap:10px;}
+  .pcard{border:1px solid var(--line); border-radius:10px; padding:14px 16px; margin-bottom:14px; background:#fff;}
+  @media (max-width:900px){ .layout{flex-direction:column;} nav{width:100%; display:flex; overflow-x:auto;} .grid2{grid-template-columns:1fr;} .quiz{grid-template-columns:1fr;} }
+</style>
+</head>
+<body>
+<header>
+  <h1>🔧 硬件选型与 BOM 工具</h1>
+  <input class="pname" id="pname" placeholder="产品名称" onchange="app.setName(this.value)">
+  <div class="spacer"></div>
+  <button class="btn" onclick="app.exportJSON()">导出项目</button>
+  <button class="btn" onclick="document.getElementById('impFile').click()">导入项目</button>
+  <input type="file" id="impFile" accept=".json" style="display:none" onchange="app.importJSON(this)">
+  <button class="btn primary" onclick="app.exportCSV()">导出 BOM (CSV)</button>
+  <button class="btn danger" onclick="app.reset()">重置</button>
+</header>
+<div class="layout">
+  <nav id="nav"></nav>
+  <main id="main"></main>
+</div>
+
+<div id="modal">
+  <div class="box">
+    <div id="modalTitle" style="font-weight:700; margin-bottom:8px;"></div>
+    <div class="hint" style="margin-bottom:6px">直接编辑 JSON。字段：id(唯一)/cat/name/spec/pkg/price/act(工作mA)/slp(休眠mA)/v(电压域)/risk/alt/note/links{off官网,ds手册,ref参考设计,buy购买}</div>
+    <textarea id="modalText" spellcheck="false"></textarea>
+    <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:10px">
+      <button class="btn" onclick="app.closeModal()">取消</button>
+      <button class="btn primary" onclick="app.saveModal()">保存</button>
+    </div>
+  </div>
+</div>
+
+<script src="data/links.js"></script>
+<script src="data/components.core.js"></script>
+<script src="data/components.custom.js"></script>
+<script>
+'use strict';
+/* ============================================================
+ * 器件数据库：均为销量大、供货稳定、Active 生命周期的成熟料
+ * act/slp 单位 mA（典型值，用于功耗粗算），v 为电压域
+ * ============================================================ */
+/* 器件库来自本地文件：data/components.core.js（核心）+ data/components.custom.js（扩展/覆盖）
+ * 合并规则：custom 中同 id 覆盖 core；custom 中带 deleted:true 的 id 从库中隐藏 */
+function mergeFileDB(){
+  const core = Array.isArray(window.HWDB_CORE) ? window.HWDB_CORE : [];
+  const custom = Array.isArray(window.HWDB_CUSTOM) ? window.HWDB_CUSTOM : [];
+  const del = new Set(custom.filter(d=>d&&d.deleted).map(d=>d.id));
+  const map = {};
+  core.forEach(d=>{ if(d&&d.id && !del.has(d.id)) map[d.id]=d; });
+  custom.forEach(d=>{ if(d&&d.id && !d.deleted) map[d.id]=d; });
+  return Object.values(map);
+}
+const BUILTIN_DB = mergeFileDB();
+/* 资料链接库：off=官网产品页 ds=数据手册 ref=参考设计/使用说明 buy=购买(缺省自动生成立创搜索) */
+const LINKS = window.HWDB_LINKS || {};
+/* ---- 器件库加载/保存（支持本地覆盖与远程刷新） ---- */
+function cloneDB(a){ return JSON.parse(JSON.stringify(a)); }
+function loadDB(){ try{ const s=localStorage.getItem('hwsel-db-v1'); if(!s) return cloneDB(BUILTIN_DB);
+  const a=JSON.parse(s); if(Array.isArray(a)&&a.length&&a[0].id&&a[0].name) return a; }catch(e){} return cloneDB(BUILTIN_DB); }
+let DB = loadDB();
+let DBMAP = {};
+function rebuildMap(){ DBMAP={}; DB.forEach(d=>DBMAP[d.id]=d); }
+function saveDB(){ try{ localStorage.setItem('hwsel-db-v1', JSON.stringify(DB)); }catch(e){ alert('器件库过大，无法保存到浏览器本地'); } }
+function sanitizeSlots(){ if(!state.slots) return;
+  state.slots.forEach(s=>{ s.candidates=(s.candidates||[]).filter(id=>DBMAP[id]);
+    if(!s.candidates.length){ s.skip=true; }
+    else if(!DBMAP[s.selected]){ s.selected=s.candidates[0]; } });
+}
+rebuildMap();
+function buyLink(d){ if(d.links&&d.links.buy) return d.links.buy;
+  const L=LINKS[d.id]; if(L&&L.buy) return L.buy;
+  return 'https://so.szlcsc.com/global.html?k='+encodeURIComponent(d.name.split(' ')[0]); }
+function linkBtns(d){
+  const L=Object.assign({}, LINKS[d.id]||{}, d.links||{});
+  const items=[['🏠 官网',L.off],['📄 数据手册',L.ds],['📐 参考设计/教程',L.ref],['📁 本地资料',L.local],['🛒 购买/立创',buyLink(d)]];
+  return items.filter(x=>x[1]).map(x=>'<a class="lk" target="_blank" rel="noopener" href="'+esc(x[1])+'">'+x[0]+'</a>').join('');
+}
+const CAT_ORDER = ['主控','电源','电池','通信','传感器','显示','存储','时钟','执行器','音频','接口与保护','辅料'];
+
+/* ================= 状态 ================= */
+const DEFAULT_REQ = {
+  arch:'sensor_node', power:'usb', wireless:'none', lowpower:false,
+  funcs:[], display:'none', motors:[], storage:'none', rtc:false,
+  camera:false, temp:'indoor', volume:'proto', cost:''
+};
+let state = loadState() || {
+  name:'未命名产品', req:JSON.parse(JSON.stringify(DEFAULT_REQ)),
+  slots:null, power:{duty:{}, actOv:{}, batteryMah:2000, loadA:1, tempRise:15},
+  bomCustom:[]
+};
+state.agent = state.agent || {peripherals:[], roadmap:{}};
+state.snapshots = state.snapshots || [];
+function loadState(){ try{ const s=localStorage.getItem('hwsel-v1'); return s?JSON.parse(s):null; }catch(e){ return null; } }
+function save(){ try{ localStorage.setItem('hwsel-v1', JSON.stringify(state)); }catch(e){} }
+
+/* ================= 槽位生成（规则引擎） ================= */
+const SLOT_DEFS = {
+  mcu:     {cat:'主控', title:'主控 MCU/MPU'},
+  conn:    {cat:'接口与保护', title:'供电/数据接口', optional:true},
+  inprot:  {cat:'接口与保护', title:'输入保护 (TVS/保险丝)', optional:true},
+  buck_in: {cat:'电源', title:'一级降压 (高压→5V)'},
+  reg33:   {cat:'电源', title:'3.3V 稳压'},
+  charger: {cat:'电源', title:'充电管理'},
+  batprot: {cat:'电源', title:'电池保护'},
+  batt:    {cat:'电池', title:'电芯'},
+  elcap:   {cat:'辅料', title:'储能电解电容', optional:true},
+  wireless:{cat:'通信', title:'无线通信模组'},
+  dbg:     {cat:'通信', title:'调试串口', optional:true},
+  s_th:    {cat:'传感器', title:'温湿度传感器'},
+  s_press: {cat:'传感器', title:'气压传感器'},
+  s_imu:   {cat:'传感器', title:'六轴 IMU'},
+  s_lux:   {cat:'传感器', title:'光照传感器'},
+  s_temp:  {cat:'传感器', title:'接触式温度'},
+  s_pir:   {cat:'传感器', title:'人体红外'},
+  s_weight:{cat:'传感器', title:'称重前端'},
+  s_curr:  {cat:'传感器', title:'电流/功率监测'},
+  s_gas:   {cat:'传感器', title:'气体/烟雾传感器'},
+  s_mic:   {cat:'音频', title:'麦克风'},
+  a_out:   {cat:'音频', title:'音频功放/蜂鸣'},
+  disp:    {cat:'显示', title:'显示屏'},
+  rtc:     {cat:'时钟', title:'RTC 实时时钟'},
+  stor:    {cat:'存储', title:'数据存储'},
+  m_dc:    {cat:'执行器', title:'直流电机驱动'},
+  m_step:  {cat:'执行器', title:'步进电机驱动'},
+  m_servo: {cat:'执行器', title:'舵机'},
+  m_relay: {cat:'执行器', title:'继电器 (强电开关)'},
+  m_mos:   {cat:'执行器', title:'MOSFET 开关 (低压负载)'},
+  m_rgb:   {cat:'执行器', title:'RGB 灯'},
+  m_buz:   {cat:'执行器', title:'蜂鸣器'},
+  crystal: {cat:'辅料', title:'外部晶振', optional:true},
+  pcb:     {cat:'辅料', title:'PCB'},
+  passives:{cat:'辅料', title:'阻容辅料'},
+};
+
+function mcuCands(req){
+  if(req.camera || req.display==='rgb' || req.arch==='panel' || req.arch==='robot'){
+    return ['rk3566','rk3588','rpi_cm4'];
+  }
+  if(req.wireless==='wifi_bt'){
+    return req.lowpower ? ['esp32c3','esp32s3','nrf52832'] : ['esp32s3','esp32c3'];
+  }
+  if(req.wireless==='ble') return ['nrf52832','esp32c3'];
+  if(req.wireless==='4g' || req.wireless==='lora' || req.wireless==='gps'){
+    return req.lowpower ? ['stm32l431','stm32f103','gd32f303'] : ['stm32f103','gd32f303','esp32s3'];
+  }
+  if(req.motors.length>0 || req.arch==='controller'){
+    return req.lowpower ? ['stm32l431','gd32f303','stm32f103'] : ['stm32f103','gd32f303','stm32f407'];
+  }
+  if(req.lowpower) return ['stm32l431','nrf52832','esp32c3'];
+  return ['esp32s3','stm32f103','rp2040'];
+}
+
+function cand(key, req){
+  switch(key){
+    case 'mcu': return mcuCands(req);
+    case 'conn': return ['typec16','xh254'];
+    case 'inprot': return req.power==='dc' ? ['smbj','ptc'] : ['ptc','usblc6'];
+    case 'buck_in': return ['mp1584','sy8120'];
+    case 'reg33': return req.power==='battery' ? ['xc6220','sy8120','ams1117'] : ['ams1117','sy8120','xc6220'];
+    case 'charger': return req.arch==='portable' ? ['ip5306','tp4056'] : ['tp4056','ip5306'];
+    case 'batprot': return ['dw01'];
+    case 'batt': return req.power==='aa' ? ['aabat'] : (req.arch==='portable' ? ['lipo2000','bat18650'] : ['bat18650','lipo2000']);
+    case 'elcap': return ['elcap'];
+    case 'wireless':
+      if(req.wireless==='4g') return ['ec200m','air780e'];
+      if(req.wireless==='lora') return ['ra01'];
+      if(req.wireless==='gps') return ['atgm336h'];
+      return ['ec200m','ra01','atgm336h'];
+    case 'dbg': return ['ch340c'];
+    case 's_th': return ['sht40','bme280'];
+    case 's_press': return ['bme280'];
+    case 's_imu': return ['mpu6050'];
+    case 's_lux': return ['bh1750'];
+    case 's_temp': return ['ds18b20'];
+    case 's_pir': return ['pir'];
+    case 's_weight': return ['hx711'];
+    case 's_curr': return ['ina219'];
+    case 's_gas': return ['mq2'];
+    case 's_mic': return ['inmp441'];
+    case 'a_out': return ['buzzer'];
+    case 'disp':
+      if(req.display==='oled') return ['oled096'];
+      if(req.display==='tft') return ['tft114'];
+      if(req.display==='eink') return ['eink21'];
+      if(req.display==='rgb') return ['rgb43'];
+      return ['oled096'];
+    case 'rtc': return ['ds3231'];
+    case 'stor':
+      if(req.storage==='flash') return ['w25q128'];
+      if(req.storage==='eeprom') return ['at24c256'];
+      if(req.storage==='fram') return ['fram'];
+      if(req.storage==='tf') return ['tfcard'];
+      return ['w25q128','at24c256','fram','tfcard'];
+    case 'm_dc': return ['tb6612'];
+    case 'm_step': return ['drv8825'];
+    case 'm_servo': return ['sg90'];
+    case 'm_relay': return ['relay'];
+    case 'm_mos': return ['ao3400'];
+    case 'm_rgb': return ['ws2812'];
+    case 'm_buz': return ['buzzer'];
+    case 'crystal': return ['crystal8'];
+    case 'pcb': return ['pcb'];
+    case 'passives': return ['passives'];
+  }
+  return [];
+}
+
+function genSlots(req){
+  const keys = ['mcu'];
+  if(req.power==='usb'){ keys.push('conn','inprot','reg33'); }
+  if(req.power==='dc'){ keys.push('inprot','buck_in','reg33'); }
+  if(req.power==='battery' || req.power==='aa'){
+    keys.push('conn','charger','batprot','batt','reg33');
+  }
+  if(req.wireless==='4g' || req.wireless==='lora' || req.wireless==='gps') keys.push('wireless');
+  if(req.wireless==='4g' || req.motors.includes('dc') || req.motors.includes('step')) keys.push('elcap');
+  keys.push('dbg');
+  const FMAP = {th:'s_th', press:'s_press', imu:'s_imu', lux:'s_lux', temp:'s_temp', pir:'s_pir', weight:'s_weight', curr:'s_curr', gas:'s_gas', mic:'s_mic', audio:'a_out'};
+  req.funcs.forEach(f=>{ if(FMAP[f]) keys.push(FMAP[f]); });
+  if(req.display!=='none') keys.push('disp');
+  if(req.rtc) keys.push('rtc');
+  if(req.storage!=='none') keys.push('stor');
+  const MMAP = {dc:'m_dc', step:'m_step', servo:'m_servo', relay:'m_relay', mos:'m_mos', rgb:'m_rgb', buz:'m_buz'};
+  req.motors.forEach(m=>{ if(MMAP[m]) keys.push(MMAP[m]); });
+  keys.push('crystal','pcb','passives');
+  const old = {}; (state.slots||[]).forEach(s=>old[s.key]=s);
+  return keys.map(k=>{
+    const def = SLOT_DEFS[k];
+    const cands = cand(k, req);
+    const prev = old[k];
+    const sel = (prev && cands.includes(prev.selected)) ? prev.selected : cands[0];
+    return {key:k, cat:def.cat, title:def.title, optional:!!def.optional,
+      candidates:cands, selected:sel, qty:(prev?prev.qty:1), note:(prev?prev.note:''),
+      alt:(prev?prev.alt:''), skip:(prev?prev.skip:false)};
+  });
+}
+
+/* ================= 检查规则 ================= */
+function runChecks(){
+  const w = []; const r = state.req;
+  const sel = k => { const s=(state.slots||[]).find(x=>x.key===k); return s&&!s.skip?DBMAP[s.selected]:null; };
+  const has4g = r.wireless==='4g';
+  const reg = sel('reg33');
+  if(reg && reg.id==='ams1117' && (r.power==='battery'||r.power==='aa')){
+    w.push({lv:'warn', text:'AMS1117 压差大(1.1V)、静态电流大，电池供电建议换 XC6220(低压差) 或 Buck。'});
+  }
+  if(has4g){
+    w.push({lv:'danger', text:'4G 模组发射峰值电流可达 2A：3.8V 供电必须按 2A 设计，并就近放置 1000µF 低ESR 电解电容（已在BOM中加入）。'});
+  }
+  if(sel('m_gas') && (r.power==='battery'||r.power==='aa')){
+    w.push({lv:'warn', text:'MQ-2 加热丝需 150mA 持续电流，电池供电基本不可行，建议市电或改用 SGP30 数字式。'});
+  }
+  if(sel('m_relay')){
+    w.push({lv:'warn', text:'继电器机械寿命约10万次、带载1~10万次。若通断频繁（每天数十次以上），建议改用 MOSFET / 固态继电器。'});
+  }
+  if(sel('m_step')){
+    w.push({lv:'info', text:'DRV8825 使用前必须按电机额定电流校准电位器，大电流需加散热片。'});
+  }
+  if(sel('m_dc')||sel('m_step')||sel('m_servo')){
+    w.push({lv:'warn', text:'电机属于感性负载：电源需独立回路 + 续流/滤波，电机电流未计入主控功耗估算。'});
+  }
+  if(sel('disp') && sel('disp').id==='oled096'){
+    w.push({lv:'info', text:'OLED 长期固定画面会烧屏，建议软件定时熄屏或换电子墨水屏。'});
+  }
+  if(sel('batt') && (sel('batt').id==='bat18650'||sel('batt').id==='lipo2000')){
+    w.push({lv:'ok', text:'已包含电池保护板(DW01+8205A)。锂电选品牌电芯，杂牌电芯是一致性大坑。'});
+  }
+  const mcu = sel('mcu');
+  if(mcu && (mcu.id==='stm32f103'||mcu.id==='gd32f303'||mcu.id==='stm32l431'||mcu.id==='stm32f407') && r.wireless==='wifi_bt'){
+    w.push({lv:'danger', text:'所选主控无内置无线，但需求选择了 WiFi+BLE：请改选 ESP32-S3/C3，或增加 ESP-AT 透传模组。'});
+  }
+  if(r.temp==='outdoor'){
+    w.push({lv:'warn', text:'户外 -40~85°C：所有器件确认工业级温度范围；电解电容低温特性差，关键位置换固态/钽电容；外壳考虑凝露防护。'});
+  }
+  if(r.volume==='mass'){
+    w.push({lv:'info', text:'量产>1k：每颗关键料建议确认 pin-to-pin 备选（BOM 已列备选列），并向供应商确认生命周期与长期供货承诺。'});
+  }
+  if(!sel('dbg') ){
+    // skipped debug
+  } else {
+    w.push({lv:'info', text:'调试串口(CH340)量产时可只留焊盘不贴装，节省成本。'});
+  }
+  return w;
+}
+
+/* ================= 渲染 ================= */
+const STEPS = ['总览','需求输入','系统架构','器件选型','功耗与降额核算','BOM 清单','器件数据库','控制架构','外设 Manifest','代码生成'];
+let curStep = 0;
+
+function renderNav(){
+  const nav = document.getElementById('nav');
+  nav.innerHTML = STEPS.map((s,i)=>{
+    const cls = 'step'+(i===curStep?' active':'')+(i<curStep?' done':'');
+    return '<div class="'+cls+'" onclick="app.goto('+i+')"><span class="num">'+(i+1)+'</span>'+s+'</div>';
+  }).join('');
+}
+function esc(s){ return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;'); }
+
+/* ---- Step0 总览 Dashboard ---- */
+function homeChecks(){
+  const req = state.req||{};
+  const slots = state.slots||[];
+  const per = (state.agent&&state.agent.peripherals)||[];
+  const unsel = slots.filter(s=>!s.skip && !s.selected);
+  const unknown = per.filter(p=>pCls(p)==='?');
+  const cNoLock = per.filter(p=>pCls(p)==='C' && !(p.interlocks||[]).length);
+  return [
+    {ok: !!(req.funcs||req.power||req.arch), step:1, label:'需求已填写',
+      good:(req.funcs||'已填').slice(0,26), bad:'第 2 步填写功能/供电/架构'},
+    {ok: slots.length>0 && !unsel.length, step:3, label:'器件选型完成',
+      good: slots.filter(s=>!s.skip).length+' 个槽位已定', bad:'未定: '+(unsel.map(s=>s.title||s.key).join('、')||'（未生成槽位，先填需求）')},
+    {ok: per.length>0, step:8, label:'外设已定义（控制对象）',
+      good: per.length+' 个外设', bad:'至少 1 个（可一键加载 A/B/C 示例）'},
+    {ok: per.length>0 && !unknown.length, step:8, label:'三问评估完成（A/B/C 分级）',
+      good:'全部已分级', bad:'待评估: '+unknown.map(p=>p.name).join('、')},
+    {ok: !cNoLock.length, step:8, label:'C 类外设均有硬件互锁（L0）声明',
+      good:'红线达标', bad:'缺互锁: '+cNoLock.map(p=>p.name).join('、')},
+  ];
+}
+function renderHome(){
+  ensureSlots();
+  const checks = homeChecks();
+  const per = state.agent.peripherals||[];
+  const counts = {A:0,B:0,C:0,'?':0};
+  per.forEach(p=>{ counts[pCls(p)]++; });
+  const mcu = (state.slots||[]).find(s=>s.key==='mcu' && !s.skip);
+  const mcuName = mcu && DBMAP[mcu.selected] ? DBMAP[mcu.selected].name : '未选择';
+  let cost = 0;
+  (state.slots||[]).forEach(s=>{ if(!s.skip && DBMAP[s.selected]) cost += DBMAP[s.selected].price||0; });
+  (state.bomCustom||[]).forEach(c=>{ cost += (c.price||0)*(c.qty||1); });
+  const bat = state.power||{};
+  const lifeH = (bat.batteryMah>0 && bat.loadA>0) ? Math.round(bat.batteryMah/(bat.loadA*1000)*10)/10 : null;
+  const next = checks.find(c=>!c.ok);
+  const bar = (a,b)=>{ const cs=checks.slice(a,b); const f=cs.filter(c=>c.ok).length; const pct=Math.round(f/cs.length*100);
+    return '<div style="display:flex;align-items:center;gap:8px;margin:6px 0"><div style="flex:1;height:8px;background:var(--line);border-radius:4px;overflow:hidden">'
+      +'<div style="height:100%;width:'+pct+'%;background:var(--'+(f===cs.length?'ok':'accent')+')"></div></div>'
+      +'<span class="hint">'+f+'/'+cs.length+'</span></div>'; };
+  const codeReady = checks[2].ok && checks[3].ok;
+  const rows = checks.map((c,i)=>'<div class="msg '+(c.ok?'ok':'warn')+'" style="display:flex;align-items:center;gap:8px">'
+    +'<span>'+(c.ok?'✅':'⬜')+'</span><span style="flex:1"><b>'+c.label+'</b><br><span class="hint">'+(c.ok?c.good:c.bad)+'</span></span>'
+    +(c.ok?'':'<button class="btn" onclick="app.goto('+c.step+')">去第 '+(c.step+1)+' 步 →</button>')+'</div>').join('');
+  document.getElementById('main').innerHTML =
+  '<div class="card"><h2>🧭 项目总览：'+esc(state.name||'未命名产品')+'</h2>'
+  +'<div class="hint" style="margin-bottom:8px">三阶段流水线：<b>① 硬件设计</b>（需求→选型→BOM）→ <b>② 控制架构</b>（外设 Manifest + A/B/C 分级）→ <b>③ 代码实现</b>（固件/MCP/测试自动生成）</div>'
+  +'<div class="kv"><div class="k">① 硬件设计</div><div>'+bar(0,2)+'</div>'
+  +'<div class="k">② 控制架构</div><div>'+bar(2,5)+'</div>'
+  +'<div class="k">③ 代码实现</div><div>'+(codeReady?'<span class="msg ok" style="margin:0">✅ 可生成 —— <a href="#" onclick="app.goto(9);return false">去第 10 步下载 5 个产物</a></span>':'<span class="msg warn" style="margin:0">🔒 待「控制架构」完成后解锁</span>')+'</div></div>'
+  +(next
+    ? '<div class="msg info" style="margin-top:8px;display:flex;align-items:center;gap:10px"><span style="flex:1">▸ <b>下一步</b>：'+next.label+' —— '+next.bad+'</span><button class="btn primary" onclick="app.goto('+next.step+')">立即处理 →</button></div>'
+    : '<div class="msg ok" style="margin-top:8px">🎉 全部检查通过！设计闭环已贯通 —— 去第 10 步下载产物，按「使用步骤」刷机联调。</div>')
+  +'</div>'
+  +'<div class="grid2"><div class="card"><h2>✅ 检查清单（自动卡点检测）</h2>'+rows+'</div>'
+  +'<div class="card"><h2>📊 关键指标</h2><div class="kv">'
+  +'<div class="k">主控</div><div>'+esc(mcuName)+'</div>'
+  +'<div class="k">BOM 成本</div><div>'+(cost>0?'¥ '+cost.toFixed(2):'—（未完成选型）')+'</div>'
+  +'<div class="k">续航估算</div><div>'+(lifeH!=null?lifeH+' 小时':'—（第 5 步配置电池）')+'</div>'
+  +'<div class="k">外设分级</div><div>A 类 '+counts.A+'（AI 自治）｜ B 类 '+counts.B+'（人审）｜ C 类 '+counts.C+'（只读）'+(counts['?']?'｜ 待评估 '+counts['?']:'')+'</div>'
+  +'<div class="k">器件库</div><div>'+DB.length+' 颗（data/ 文件管理）</div>'
+  +'</div></div></div>'
+  +'<div class="card"><h2>⚡ 快捷操作</h2><div style="display:flex;gap:8px;flex-wrap:wrap">'
+  +'<button class="btn" onclick="app.exportCSV()">📥 导出 BOM CSV</button>'
+  +'<button class="btn" onclick="app.goto(9)">📦 代码生成（5 个产物）</button>'
+  +'<button class="btn" onclick="app.goto(7)">📖 控制架构思想</button>'
+  +(per.length===0?'<button class="btn primary" onclick="app.homeDemo()">🚀 一键加载演示外设（A/B/C 示例）</button>':'')
+  +'</div><div class="hint" style="margin-top:8px">新用户推荐路径：① 点「🚀 加载演示外设」→ ② 第 9 页看三个 A/B/C 范例 → ③ 第 10 页下载产物 → ④ 电脑上跑 test_injection.py 看 100% 拦截效果，然后再回来做自己的需求。</div></div>';
+}
+
+/* ---- Step1 需求 ---- */
+function renderStep1(){
+  const r = state.req;
+  const selHtml = (id, val, opts)=>'<div class="field"><label>'+opts.label+'</label><select onchange="app.req(\''+id+'\',this.value)">'+
+    opts.items.map(o=>'<option value="'+o[0]+'"'+(o[0]===val?' selected':'')+'>'+o[1]+'</option>').join('')+'</select>'+
+    (opts.hint?'<div class="hint">'+opts.hint+'</div>':'')+'</div>';
+  const chkGroup = (group, items)=>{
+    const arr = r[group];
+    return '<div class="checks">'+items.map(it=>{
+      const on = arr.includes(it[0]);
+      return '<div class="chk'+(on?' on':'')+'" onclick="app.toggle(\''+group+'\',\''+it[0]+'\')">'+it[1]+'</div>';
+    }).join('')+'</div>';
+  };
+  document.getElementById('main').innerHTML =
+  '<div class="card"><h2>① 产品定位与供电</h2><div class="grid2">'+
+    selHtml('arch', r.arch, {label:'产品形态', items:[
+      ['sensor_node','传感器节点（采集/上报）'],['controller','控制器（开关/执行）'],
+      ['gateway','网关（汇聚/转发）'],['portable','便携设备（手持/穿戴）'],
+      ['panel','带屏终端（人机交互）'],['robot','机器人/运动平台']]}) +
+    selHtml('power', r.power, {label:'供电方式', hint:'决定电源链路架构', items:[
+      ['usb','USB 5V 常供'],['battery','锂电池（可充电）'],['aa','AA/干电池（更换式）'],['dc','DC 12~24V 工业电源']]}) +
+    selHtml('wireless', r.wireless, {label:'无线通信', items:[
+      ['none','不需要'],['wifi_bt','WiFi + 蓝牙'],['ble','仅蓝牙 BLE'],['4g','4G Cat1（插卡）'],['lora','LoRa 自组网'],['gps','GPS/北斗定位']]}) +
+    selHtml('temp', r.temp, {label:'工作环境温度', hint:'影响器件温度等级与电容选型', items:[
+      ['indoor','室内 0~45°C'],['industrial','工业 -20~70°C'],['outdoor','户外 -40~85°C']]}) +
+  '</div></div>'+
+  '<div class="card"><h2>② 功能需求（多选）</h2>'+
+    '<h3>传感 / 音频</h3>'+chkGroup('funcs',[
+      ['th','温湿度'],['press','气压'],['imu','运动/姿态'],['lux','光照'],['temp','接触测温'],['pir','人体感应'],
+      ['weight','称重'],['curr','电流监测'],['gas','气体/烟雾'],['mic','声音采集'],['audio','播放提示音']])+
+    '<h3 style="margin-top:14px">执行器</h3>'+chkGroup('motors',[
+      ['dc','直流电机'],['step','步进电机'],['servo','舵机'],['relay','继电器(强电)'],['mos','MOSFET(低压负载)'],['rgb','RGB灯'],['buz','蜂鸣器']])+
+  '</div>'+
+  '<div class="card"><h2>③ 显示 / 存储 / 其他</h2><div class="grid2">'+
+    selHtml('display', r.display, {label:'显示屏', items:[
+      ['none','无显示'],['oled','0.96寸 OLED 单色'],['tft','1.14寸 TFT 彩屏'],['eink','2.13寸 电子墨水屏'],['rgb','4.3寸 RGB 触摸屏']]}) +
+    selHtml('storage', r.storage, {label:'数据存储', hint:'高频记录(秒级)建议 FRAM，无寿命焦虑', items:[
+      ['none','不需要'],['flash','NOR Flash 16MB'],['eeprom','EEPROM 32KB'],['fram','FRAM 铁电(10^14次)'],['tf','TF 卡']]}) +
+  '</div>'+
+  '<div class="checks" style="margin-top:12px">'+
+    '<div class="chk'+(r.rtc?' on':'')+'" onclick="app.reqBool(\'rtc\')">需要 RTC 掉电走时</div>'+
+    '<div class="chk'+(r.camera?' on':'')+'" onclick="app.reqBool(\'camera\')">需要摄像头/视觉</div>'+
+    '<div class="chk'+(r.lowpower?' on':'')+'" onclick="app.reqBool(\'lowpower\')">低功耗优先（电池长续航）</div>'+
+  '</div></div>'+
+  '<div class="card"><h2>④ 量产与成本</h2><div class="grid2">'+
+    selHtml('volume', r.volume, {label:'预计产量', items:[
+      ['proto','原型 <100台'],['small','小批量 100~1k'],['mass','量产 >1k']]}) +
+    '<div class="field"><label>目标整机成本 (¥，可选，仅作参考)</label><input type="number" value="'+esc(r.cost)+'" onchange="app.req(\'cost\',this.value)"></div>'+
+  '</div></div>'+
+  footNav(0);
+}
+
+/* ---- Step2 架构 ---- */
+function renderStep2(){
+  ensureSlots();
+  const r = state.req;
+  const find = k => { const s=state.slots.find(x=>x.key===k); return s&&!s.skip?DBMAP[s.selected]:null; };
+  const powerChain = [];
+  ['conn','inprot','buck_in','charger','batprot','batt','reg33','elcap'].forEach(k=>{ const d=find(k); if(d) powerChain.push(d.name); });
+  const mcu = find('mcu');
+  const periph = {通信:[], 传感器:[], 显示:[], 执行器:[], 存储:[]};
+  state.slots.forEach(s=>{ if(s.skip) return; const d=DBMAP[s.selected];
+    if(['wireless','dbg'].includes(s.key)) periph.通信.push(d.name);
+    if(s.cat==='传感器') periph.传感器.push(d.name);
+    if(s.key==='disp') periph.显示.push(d.name);
+    if(s.cat==='执行器'||s.cat==='音频') periph.执行器.push(d.name);
+    if(['stor','rtc'].includes(s.key)) periph.存储.push(d.name);
+  });
+  const box = (t, items)=>'<div class="fbox"><div class="ft">'+t+'</div><div class="fi">'+items.map(esc).join('<br>')+'</div></div>';
+  const arrow = '<div class="farrow">➜</div>';
+  let flow = box('电源链', powerChain.length?powerChain:['—']) + arrow + box('主控', [mcu?mcu.name:'—']);
+  Object.keys(periph).forEach(k=>{ if(periph[k].length){ flow += arrow + box(k, periph[k]); } });
+  const warns = runChecks();
+  const msgHtml = warns.map(w=>'<div class="msg '+w.lv+'">'+esc(w.text)+'</div>').join('');
+  document.getElementById('main').innerHTML =
+  '<div class="card"><h2>系统框图（由需求自动生成）</h2><div class="flow">'+flow+'</div>'+
+  '<div class="hint">架构原则：最难的部分（DDR/电源树/射频）交给核心板与预认证模组；自己只设计接口板。修改需求请回到第 1 步。</div></div>'+
+  '<div class="card"><h2>自动检查（共 '+warns.length+' 条提示）</h2>'+(msgHtml||'<div class="msg ok">暂无风险项</div>')+'</div>'+
+  footNav(1);
+}
+
+/* ---- Step3 选型 ---- */
+function slotCard(s){
+  const d = DBMAP[s.selected];
+  if(!d) return '';
+  const opts = s.candidates.map(id=>{ const c=DBMAP[id];
+    if(!c) return '';
+    return '<option value="'+id+'"'+(id===s.selected?' selected':'')+'>'+c.name+' ｜ ¥'+c.price+' ｜ '+esc(c.spec.split('|')[0])+'</option>';
+  }).join('');
+  const risk = d.risk ? '<div class="msg warn">⚠ '+esc(d.risk)+'</div>' : '';
+  const body =
+    '<div class="grid2">'+
+      '<div class="field"><label>候选器件（按推荐度排序）</label><select '+(s.skip?'disabled':'')+' onchange="app.pick(\''+s.key+'\',this.value)">'+opts+'</select></div>'+
+      '<div class="kv"><div class="k">关键参数</div><div>'+esc(d.spec)+'</div>'+
+      '<div class="k">封装</div><div>'+esc(d.pkg)+'</div>'+
+      '<div class="k">参考单价</div><div>¥'+d.price+'</div>'+
+      '<div class="k">资料</div><div>'+linkBtns(d)+'</div>'+
+      '<div class="k">备选料</div><div><input type="text" value="'+esc(s.alt||d.alt)+'" onchange="app.slotField(\''+s.key+'\',\'alt\',this.value)"></div>'+
+      '<div class="k">数量</div><div><input type="number" class="w60" min="1" value="'+s.qty+'" onchange="app.slotField(\''+s.key+'\',\'qty\',this.value)"></div>'+
+      '<div class="k">备注</div><div><input type="text" value="'+esc(s.note)+'" placeholder="如：量产后可换国产替代" onchange="app.slotField(\''+s.key+'\',\'note\',this.value)"></div>'+
+      '</div>'+
+    '</div>'+ risk +
+    '<div class="msg info" style="margin-top:8px">💡 '+esc(d.note)+'</div>';
+  return '<div class="slot open'+(s.skip?' off':'')+'" id="slot-'+s.key+'">'+
+    '<div class="slot-head"><span class="t">'+esc(s.title)+'</span>'+
+    (s.optional?'<span class="tag">可选</span>':'<span class="tag blue">必需</span>')+
+    '<span class="tag green">'+esc(d.cat)+'</span>'+
+    '<div class="spacer"></div>'+
+    '<button class="btn" onclick="app.toggleSkip(\''+s.key+'\')">'+(s.skip?'启用':'跳过')+'</button></div>'+
+    '<div class="slot-body">'+body+'</div></div>';
+}
+function renderStep3(){
+  ensureSlots();
+  const warns = runChecks().filter(w=>w.lv==='danger'||w.lv==='warn');
+  const groups = {};
+  state.slots.forEach(s=>{ (groups[s.cat]=groups[s.cat]||[]).push(s); });
+  let html = '';
+  if(warns.length) html += '<div class="card"><h2>⚠ 搭配检查</h2>'+warns.map(w=>'<div class="msg '+w.lv+'">'+esc(w.text)+'</div>').join('')+'</div>';
+  CAT_ORDER.forEach(c=>{
+    if(!groups[c]) return;
+    html += '<div class="card"><h2>'+c+'</h2>'+groups[c].map(slotCard).join('')+'</div>';
+  });
+  html += footNav(2);
+  document.getElementById('main').innerHTML = html;
+}
+
+/* ---- Step4 功耗与降额 ---- */
+function activeItems(){
+  return state.slots.filter(s=>!s.skip && DBMAP[s.selected]);
+}
+function dutyOf(s){ const d=state.power.duty; if(d[s.key]!=null) return d[s.key];
+  const def = {主控:100, 电源:100, 电池:0, 通信:30, 传感器:20, 显示:50, 执行器:10, 音频:10, 存储:15, 时钟:100, '接口与保护':0, 辅料:0};
+  return def[s.cat]!=null?def[s.cat]:30; }
+function actOf(s){ const o=state.power.actOv[s.key]; return o!=null?o:DBMAP[s.selected].act; }
+
+function powerRows(){
+  return activeItems().map(s=>{
+    const d = DBMAP[s.selected]; const duty = dutyOf(s); const act = actOf(s);
+    const avg = (act*duty/100 + d.slp*(1-duty/100)) * s.qty;
+    return {s:s, d:d, duty:duty, act:act, avg:avg};
+  }).filter(r=>r.act>0 || r.d.slp>0);
+}
+function renderStep4(){
+  ensureSlots();
+  const rows = powerRows();
+  let totAvg = 0, totW = 0;
+  rows.forEach(r=>{ totAvg += r.avg; totW += r.avg*r.d.v/1000; });
+  const p = state.power;
+  const isBatt = state.req.power==='battery'||state.req.power==='aa';
+  let lifeHtml = '';
+  if(isBatt){
+    const eff = 0.85;
+    const hours = totAvg>0 ? (p.batteryMah*eff/totAvg) : 0;
+    lifeHtml = '<div class="msg '+(hours>24*30?'ok':(hours>24*7?'info':'warn'))+'">🔋 电池 '+p.batteryMah+'mAh × 效率0.85 ÷ 平均 '+totAvg.toFixed(1)+'mA ≈ <b>'+hours.toFixed(0)+' 小时 ≈ '+(hours/24).toFixed(1)+' 天</b>'+
+      (hours<24*7 ? '（续航偏短：检查占空比、换低功耗主控/传感器、或加大电池）':'')+'</div>';
+  } else {
+    lifeHtml = '<div class="msg info">市电供电：平均电流约 '+totAvg.toFixed(0)+'mA，电源适配器按 ≥'+(totAvg*2/1000).toFixed(1)+'A 选型（留一倍裕量）。</div>';
+  }
+  let thermo;
+  if(totW<1) thermo = '<div class="msg ok">总功耗 ≈'+totW.toFixed(2)+'W：自然散热即可，无需特别处理。</div>';
+  else if(totW<3) thermo = '<div class="msg info">总功耗 ≈'+totW.toFixed(2)+'W：主发热芯片底部留铜皮+散热过孔，样机做满载温升测试。</div>';
+  else thermo = '<div class="msg warn">总功耗 ≈'+totW.toFixed(2)+'W：需评估散热片/风道，外壳开孔或金属壳导热，务必热成像实测。</div>';
+  const vmax = state.req.power==='dc'?24:(state.req.power==='battery'?4.35:5);
+  const envT = {indoor:45, industrial:70, outdoor:85}[state.req.temp];
+  const capV = vmax*2;
+  const chgI = 1000; const cRate = p.batteryMah>0 ? (chgI/p.batteryMah) : 0;
+  const checksHtml =
+    '<tr><td>电容耐压降额</td><td>最高工作电压 '+vmax+'V → 电容耐压 ≥ <b>'+capV.toFixed(0)+'V</b>（2倍规则）</td><td><span class="tag green">按此选型</span></td></tr>'+
+    '<tr><td>电流降额</td><td>负载电流 <input type="number" class="w60" value="'+p.loadA+'" onchange="app.powerField(\'loadA\',this.value)" step="0.1"> A → 器件额定 ≥ <b>'+(p.loadA/0.7).toFixed(1)+'A</b>（70%使用）</td><td><span class="tag green">按此选型</span></td></tr>'+
+    '<tr><td>温度裕量</td><td>环境上限 '+envT+'°C + 预计温升 <input type="number" class="w60" value="'+p.tempRise+'" onchange="app.powerField(\'tempRise\',this.value)">°C = '+(envT+Number(p.tempRise))+'°C，器件上限应再高 20°C</td><td>'+((envT+Number(p.tempRise)+20)>105?'<span class="tag red">超商用级，选工业/汽车级</span>':'<span class="tag green">常规料可满足</span>')+'</td></tr>'+
+    (isBatt?'<tr><td>充电倍率</td><td>充电 '+chgI+'mA ÷ 电池 '+p.batteryMah+'mAh = <b>'+cRate.toFixed(2)+'C</b>（建议 ≤0.5C）</td><td>'+(cRate<=0.5?'<span class="tag green">OK</span>':'<span class="tag orange">偏大，换大电池或调低充电电流</span>')+'</td></tr>':'')+
+    '<tr><td>去耦电容</td><td>每个芯片电源引脚就近 100nF，电源入口 10~100µF</td><td><span class="tag green">必做</span></td></tr>'+
+    '<tr><td>ESD/TVS</td><td>所有对外接口加 ESD；DC 入口加 TVS + 保险丝</td><td><span class="tag green">已在BOM</span></td></tr>';
+  document.getElementById('main').innerHTML =
+  '<div class="card"><h2>功耗预算（可修改电流与占空比）</h2>'+
+  '<table><tr><th>器件</th><th>电压域</th><th>工作电流(mA)</th><th>占空比(%)</th><th class="right">平均(mA)</th></tr>'+
+  rows.map(r=>'<tr><td>'+esc(r.d.name)+(r.s.qty>1?' ×'+r.s.qty:'')+'</td><td>'+r.d.v+'V</td>'+
+    '<td><input type="number" class="w80" value="'+r.act+'" onchange="app.actOv(\''+r.s.key+'\',this.value)"></td>'+
+    '<td><input type="number" class="w60" value="'+r.duty+'" min="0" max="100" onchange="app.duty(\''+r.s.key+'\',this.value)"></td>'+
+    '<td class="right">'+r.avg.toFixed(2)+'</td></tr>').join('')+
+  '<tr class="total-row"><td>合计（不含电机/外接负载）</td><td></td><td></td><td></td><td class="right">'+totAvg.toFixed(1)+' mA ≈ '+totW.toFixed(2)+' W</td></tr></table>'+
+  '<div class="hint">电机、加热丝等大电流负载请按独立回路估算；占空比 = 工作时间占比（如传感器每5秒采一次 ≈ 5%）。</div>'+
+  (isBatt?'<div class="field" style="max-width:260px;margin-top:10px"><label>电池容量 (mAh)</label><input type="number" value="'+p.batteryMah+'" onchange="app.powerField(\'batteryMah\',this.value)"></div>':'')+
+  '<div style="margin-top:10px">'+lifeHtml+thermo+'</div></div>'+
+  '<div class="card"><h2>降额与设计规则核算</h2><table><tr><th>规则</th><th>计算</th><th>结论</th></tr>'+checksHtml+'</table>'+
+  '<div class="hint" style="margin-top:8px">降额原则：器件在满额边界工作，寿命指数级下降。电容耐压×2、电流×0.7、结温留20°C，是最便宜的三份"保险"。</div></div>'+
+  footNav(3);
+}
+
+/* ---- Step5 BOM ---- */
+function bomRows(){
+  const rows = [];
+  activeItems().forEach(s=>{
+    const d = DBMAP[s.selected];
+    rows.push({cat:s.cat, name:d.name, spec:d.spec, pkg:d.pkg, qty:s.qty, price:d.price,
+      risk:d.risk||'', alt:(s.alt||d.alt||''), note:s.note||'', key:s.key});
+  });
+  state.bomCustom.forEach((c,i)=>rows.push(Object.assign({custom:true, idx:i, risk:'', alt:''}, c)));
+  return rows;
+}
+function renderStep5(){
+  ensureSlots();
+  const rows = bomRows();
+  let total = 0;
+  const byCat = {};
+  rows.forEach(r=>{ (byCat[r.cat]=byCat[r.cat]||[]).push(r); const t=r.qty*r.price; r.sub=t; total+=t; });
+  let i = 0;
+  const rowHtml = r=>{
+    i++;
+    const edit = r.custom
+      ? '<td><input type="text" value="'+esc(r.name)+'" onchange="app.customField('+r.idx+',\'name\',this.value)"></td>'+
+        '<td><input type="text" value="'+esc(r.spec)+'" onchange="app.customField('+r.idx+',\'spec\',this.value)"></td>'+
+        '<td><input type="text" value="'+esc(r.pkg)+'" onchange="app.customField('+r.idx+',\'pkg\',this.value)"></td>'
+      : '<td>'+esc(r.name)+'</td><td>'+esc(r.spec)+'</td><td>'+esc(r.pkg)+'</td>';
+    return '<tr><td>'+i+'</td>'+edit+
+      '<td><input type="number" class="w60" min="0" value="'+r.qty+'" onchange="app.bomQty('+(r.custom?('\'c'+r.idx+'\''):('\''+r.key+'\''))+',this.value)"></td>'+
+      '<td><input type="number" class="w80" step="0.01" value="'+(r.custom?r.price:r.price)+'" '+(r.custom?('onchange="app.customField('+r.idx+',\'price\',this.value)"'):'disabled title="器件库参考价，实际按采购价"')+'></td>'+
+      '<td class="right">¥'+(r.sub||0).toFixed(2)+'</td>'+
+      '<td>'+(r.risk?'<span class="tag orange">'+esc(r.risk.split('：')[0])+'</span>':'')+'</td>'+
+      '<td>'+esc(r.alt||'')+'</td>'+
+      '<td><input type="text" value="'+esc(r.note)+'" '+(r.custom?('onchange="app.customField('+r.idx+',\'note\',this.value)"'):('onchange="app.slotField(\''+r.key+'\',\'note\',this.value)"'))+'></td>'+
+      (r.custom?'<td><button class="btn danger" onclick="app.delCustom('+r.idx+')">删</button></td>':'<td></td>')+
+      '</tr>';
+  };
+  let html = '';
+  const target = Number(state.req.cost)||0;
+  let costMsg = '';
+  if(target>0){
+    costMsg = total<=target ? '<div class="msg ok">✅ 当前 BOM 成本 ¥'+total.toFixed(2)+' ≤ 目标 ¥'+target+'（注意：未含结构件/组装/税费/损耗，量产综合成本通常按 BOM×1.3~1.5 估算）</div>'
+      : '<div class="msg warn">⚠ 当前 BOM 成本 ¥'+total.toFixed(2)+' 超出目标 ¥'+target+'：优先检查主控/无线/电池三大件是否有降配空间。</div>';
+  }
+  CAT_ORDER.concat(['自定义']).forEach(cat=>{
+    const list = byCat[cat]; if(!list) return;
+    const sub = list.reduce((a,r)=>a+(r.sub||0),0);
+    html += '<div class="card"><h2>'+cat+'<span style="float:right;color:var(--sub);font-size:13px">小计 ¥'+sub.toFixed(2)+'</span></h2>'+
+      '<table><tr><th>#</th><th>型号</th><th>关键参数</th><th>封装</th><th>数量</th><th>单价¥</th><th class="right">小计</th><th>寿命提醒</th><th>备选料</th><th>备注</th><th></th></tr>'+
+      list.map(rowHtml).join('')+'</table></div>';
+  });
+  document.getElementById('main').innerHTML =
+  '<div class="card"><h2>BOM 汇总</h2>'+
+    '<div class="msg info">共 <b>'+rows.length+'</b> 项物料，BOM 成本合计 <b style="font-size:18px">¥'+total.toFixed(2)+'</b> / 台</div>'+costMsg+
+    '<div class="hint">带 <span class="tag orange">寿命短板</span> 标记的器件是整机寿命最短板的候选：电解电容、电池、继电器、风扇、连接器——量产前逐项确认规格书中的寿命指标。价格为参考价，实际按立创/供应商实时报价。</div></div>'+
+  html+buildSnapshotCard()+
+  '<div class="card"><button class="btn" onclick="app.addCustom()">+ 添加自定义物料（结构件/包装/线材等）</button>'+
+  '<div class="row-actions"><button class="btn" onclick="app.goto(3)">← 上一步</button><button class="btn primary" onclick="app.exportCSV()">导出 BOM (CSV) ⬇</button></div></div>';
+}
+/* ---- 方案快照：保存选型组合，横向对比决策 ---- */
+function buildSnapshotCard(){
+  const snaps = state.snapshots||[];
+  const head = '<div class="card"><h2>📸 方案快照（保存不同选型组合，横向对比决策）</h2>'
+    +'<div class="dbtools"><button class="btn primary" onclick="app.snapSave()">💾 保存当前为快照</button>'
+    +'<span class="hint">快照记录：各槽位选择 + 成本/功耗/续航指标（按快照时点器件库价格）</span></div>';
+  if(!snaps.length) return head+'<div class="msg info">还没有快照。调好一版选型就存一个，攒 2~3 个后自动出现对比表。</div></div>';
+  const rows = snaps.map((s,i)=>'<tr><td><b>'+esc(s.name)+'</b><div class="hint">'+new Date(s.ts).toLocaleString()+'</div></td>'
+    +'<td>¥'+s.metrics.cost.toFixed(2)+'</td><td>'+s.metrics.avgMa+' mA</td><td>'+s.metrics.watts+' W</td>'
+    +'<td>'+(s.metrics.lifeH!=null?s.metrics.lifeH+' h':'—')+'</td><td>'+esc(s.metrics.mcu)+'</td>'
+    +'<td><button class="btn" onclick="app.snapLoad('+i+')">载入</button> <button class="btn danger" onclick="app.snapDel('+i+')">删</button></td></tr>').join('');
+  let diff = '';
+  if(snaps.length>=2){
+    const keys = []; const seen = {};
+    snaps.forEach(s=>Object.keys(s.slots).forEach(k=>{ if(!seen[k]){ seen[k]=1; keys.push(k); } }));
+    const drows = keys.filter(k=>snaps.some(s=>s.slots[k]!==snaps[0].slots[k])).map(k=>{
+      const title = (SLOT_DEFS[k]||{}).title||k;
+      return '<tr><td>'+esc(title)+'</td>'+snaps.map(s=>{
+        const v = s.slots[k];
+        const txt = v==='(跳过)' ? '<span class="hint">跳过</span>' : (DBMAP[v]?esc(DBMAP[v].name):esc(v||'—'));
+        return '<td'+(v!==snaps[0].slots[k]?' style="background:var(--warn-bg)"':'')+'>'+txt+'</td>';
+      }).join('')+'</tr>';
+    }).join('');
+    diff = drows
+      ? '<h3 style="margin-top:10px">器件差异（高亮 = 与 '+esc(snaps[0].name)+' 不同）</h3><table><tr><th>槽位</th>'+snaps.map(s=>'<th>'+esc(s.name)+'</th>').join('')+'</tr>'+drows+'</table>'
+      : '<div class="msg ok" style="margin-top:8px">所有快照的槽位选择完全一致（仅指标/价格时点不同）。</div>';
+  }
+  return head+'<table><tr><th>方案</th><th>BOM 成本</th><th>平均电流</th><th>功耗</th><th>续航</th><th>主控</th><th>操作</th></tr>'+rows+'</table>'+diff+'</div>';
+}
+
+function footNav(step){
+  const prev = step>0 ? '<button class="btn" onclick="app.goto('+(step-1)+')">← 上一步</button>' : '<span></span>';
+  const next = step<4 ? '<button class="btn primary" onclick="app.goto('+(step+1)+')">下一步 →</button>' : '<span></span>';
+  return '<div class="card foot-nav">'+prev+next+'</div>';
+}
+function ensureSlots(){ if(!state.slots) state.slots = genSlots(state.req); }
+
+/* ---- Step6 器件数据库 ---- */
+let dbQuery = '', dbCat = '';
+function renderDB(){
+  ensureSlots();
+  const override = !!localStorage.getItem('hwsel-db-v1');
+  const src = override ? '页面内副本（覆盖文件库）' : '文件库 data/';
+  const banner = override
+    ? '<div class="msg warn">⚠ 当前使用<b>页面内编辑副本</b>，与 data/ 文件库可能不同步。要长期保存：点「📥 导出库为文件」下载 components.custom.js，替换 data/ 里的同名文件，然后点「↩ 回到文件库」。</div>'
+    : '<div class="msg ok">✅ 当前使用<b>文件库</b>：data/components.core.js + data/components.custom.js。直接编辑这两个文件后，按 Cmd/Ctrl+Shift+R 强刷本页即可生效，不影响选型与项目数据。详见 data/器件库使用说明.md</div>';
+  const dbUrl = localStorage.getItem('hwsel-db-url') || '';
+  // 推荐依据面板：展示当前需求下每个槽位的完整候选排序，★=首选，点击即换
+  const recHtml = state.slots.map(s=>{
+    const chips = (s.candidates||[]).map((id,ix)=>{
+      const c = DBMAP[id]; if(!c) return '';
+      const cls = 'lk'+(ix===0?' rec':'')+(id===s.selected?' sel':'');
+      return '<a class="'+cls+'" title="¥'+c.price+' ｜ '+esc(c.spec)+'" onclick="app.pickFromDB(\''+s.key+'\',\''+id+'\')">'+esc(c.name)+(ix===0?' ★':'')+'</a>';
+    }).join('');
+    return '<div class="recline"><span class="recslot">'+esc(s.title)+(s.skip?'（已跳过）':'')+'</span>'+(chips||'<span class="hint">无候选</span>')+'</div>';
+  }).join('');
+  // 筛选
+  const q = dbQuery.trim().toLowerCase();
+  const list = DB.filter(d=>(!dbCat || d.cat===dbCat) &&
+    (!q || (d.name+' '+d.spec+' '+(d.note||'')+' '+(d.alt||'')+' '+(d.pkg||'')).toLowerCase().includes(q)));
+  const cats = CAT_ORDER.slice(); DB.forEach(d=>{ if(!cats.includes(d.cat)) cats.push(d.cat); });
+  const catOpts = '<option value="">全部类别</option>'+cats.map(c=>'<option'+(c===dbCat?' selected':'')+' value="'+esc(c)+'">'+esc(c)+'</option>').join('');
+  const rows = list.map((d,ix)=>{
+    const pwr = (d.act||d.slp) ? (d.act+' / '+d.slp+' mA @ '+d.v+'V') : '—';
+    return '<tr><td>'+(ix+1)+'</td><td><span class="tag green">'+esc(d.cat)+'</span></td>'+
+      '<td><b>'+esc(d.name)+'</b></td><td>'+esc(d.spec)+'</td><td>'+esc(d.pkg)+'</td>'+
+      '<td class="right">¥'+d.price+'</td><td style="white-space:nowrap">'+pwr+'</td>'+
+      '<td>'+(d.risk?'<span class="tag orange" title="'+esc(d.risk)+'">'+esc(d.risk.split('：')[0])+'</span>':'')+'</td>'+
+      '<td style="min-width:230px">'+linkBtns(d)+'</td>'+
+      '<td style="white-space:nowrap"><button class="btn" onclick="app.editItem(\''+d.id+'\')">编辑</button> '+
+      '<button class="btn danger" onclick="app.delItem(\''+d.id+'\')">删</button></td></tr>';
+  }).join('');
+  document.getElementById('main').innerHTML =
+  '<div class="card"><h2>器件数据库<span style="float:right;font-size:12.5px;color:var(--sub)">来源：'+src+' ｜ 共 '+DB.length+' 颗，显示 '+list.length+' 颗</span></h2>'+
+    banner+
+    '<div class="dbtools">'+
+      '<input type="text" placeholder="搜索 型号/参数/备注/封装…" value="'+esc(dbQuery)+'" oninput="app.dbFilter(this.value)">'+
+      '<select onchange="app.dbCat(this.value)">'+catOpts+'</select>'+
+      '<button class="btn" onclick="app.addItem()">+ 新增器件</button>'+
+      '<button class="btn" onclick="app.editAll()">编辑整库 JSON</button>'+
+      '<button class="btn" onclick="app.exportDBFile()">📥 导出库为文件</button>'+
+      '<button class="btn" onclick="app.importDBFile()">📂 导入库文件</button>'+
+      '<button class="btn danger" onclick="app.useFileDB()">↩ 回到文件库</button>'+
+    '</div>'+
+    '<div class="dbtools">'+
+      '<input type="text" class="url" id="dbUrlInput" placeholder="器件库 JSON 远程地址（GitHub raw / jsDelivr，需允许跨域）" value="'+esc(dbUrl)+'" onchange="app.dbUrl(this.value)">'+
+      '<button class="btn primary" onclick="app.refreshDB()">🔄 一键刷新数据</button>'+
+      '<span class="hint">刷新后远程数据覆盖本地库；你的项目选型按 id 自动匹配，不存在的 id 会回退到首选</span>'+
+    '</div></div>'+
+  '<details class="card" open><summary><b>📌 推荐依据（当前需求）</b>——每个槽位的完整候选排序，★ 为首选，点击任意候选可直接更换</summary>'+
+    '<div style="margin-top:10px">'+recHtml+'</div></details>'+
+  '<div class="card"><table><tr><th>#</th><th>类别</th><th>型号</th><th>关键参数</th><th>封装</th><th class="right">参考价</th><th>工作/休眠</th><th>寿命风险</th><th>资料</th><th>操作</th></tr>'+
+    (rows || '<tr><td colspan="10" style="text-align:center;color:var(--sub)">无匹配器件</td></tr>')+'</table>'+
+  '<div class="hint" style="margin-top:8px">价格为参考价（采购前以立创/供应商实时报价为准）；链接指向官网产品页、数据手册 PDF、官方参考设计/硬件设计指南。部分链接可能因官网改版失效，可用"购买/立创"搜索页兜底（含数据手册与替代料）。</div></div>';
+}
+/* ================= Step7 控制架构 ================= */
+const LAYERS = [
+ {id:'L4', name:'AI Agent（决策层）', duty:'目标理解 / 流程编排 / 参数寻优 / 错误恢复策略', perm:'完整能力集——但每条指令都必须通过 L2 校验', rigid:'—（智能体本身）', impl:'Claude + MCP 连接；prompt 注入 Manifest 与实时遥测；L2 返回的"拒绝理由"是 AI 的学习信号', ai:true},
+ {id:'L3', name:'能力层（语义 API）', duty:'read / write / configure / observe 原语；外设 = 状态 + 参数 + 过程', perm:'可见完整能力清单（Manifest）', rigid:'—（描述与协议）', impl:'Peripheral Manifest (JSON，第 8 页设计) + MCP Server 包装；"能力完整暴露"在这一层定义', ai:true},
+ {id:'L2', name:'约束执行层 Safety Kernel', duty:'范围校验 / 状态机前置条件 / 速率限制 / 互斥仲裁', perm:'AI 不可见、不可改、不可绕过', rigid:'确定性代码', impl:'固件统一指令入口；非法指令拒绝执行并返回错误码+原因；约束的"执行"必须在这里，不能写在 prompt 里', ai:false},
+ {id:'L1', name:'驱动层 HAL', duty:'寄存器读写 / 中断 / DMA', perm:'AI 无直接访问权', rigid:'确定性代码', impl:'厂商 HAL / 裸寄存器；只允许被 L2 调用', ai:false},
+ {id:'L0', name:'硬件互锁（最后防线）', duty:'窗口看门狗 / 过流比较器关断 / 布朗复位 / 保险丝', perm:'AI 的地址空间里根本不存在这些寄存器', rigid:'物理电路', impl:'模拟电路 + 独立看门狗 IC；损害速度快于 AI 反应的约束必须刻在这层', ai:false},
+];
+const RED_LINES = [
+ '锂电池充电管理：热失控=火灾。充电参数只能由专用充电 IC 按 JEITA 曲线执行，AI 只读状态',
+ '市电 / 继电器高压侧：物理隔离，不向 Agent 暴露执行原语',
+ '激光功率、加热器、大电流驱动：高能量，损害在毫秒级以下发生',
+ 'eFuse / SecureBoot / 密钥烧录：物理不可逆，一次写错芯片报废或变砖',
+ '急停与安全回路：IEC 61508 / ISO 13849 法规要求安全功能独立于任何智能控制——AI 参与不仅危险而且违法',
+ '任何 µs 级损害速度且没有硬件互锁的通道',
+];
+const ROADMAP = [
+ '选 MCU + 2~3 个 A 类外设起步（GPIO / ADC / 温度）',
+ '编写 Manifest（第 8 页设计器 → 导出 JSON）',
+ '固件 Safety Kernel：统一指令入口 + 范围/状态/速率校验 + 拒绝原因返回',
+ '传输层：UART/USB-CDC 跑 JSON-RPC → MCP Server 桥接 → Agent 连接',
+ '故障注入测试：越界指令风暴 + 物理拔插，验证拦截率 100%',
+ '扩大包络：加 B 类外设（人审位+可回滚）+ 固化模式（AI 生成代码→沙箱→刷入）',
+];
+let archSel = 'L2';
+function renderArch(){
+  const layers = LAYERS.map(L=>{
+    const open = archSel===L.id;
+    const detail = open ? '<div style="margin-top:8px">'
+      +'<div class="kv"><div class="k">职责</div><div>'+esc(L.duty)+'</div>'
+      +'<div class="k">AI 权限</div><div>'+esc(L.perm)+'</div>'
+      +'<div class="k">约束刚性</div><div>'+esc(L.rigid)+'</div>'
+      +'<div class="k">实现要点</div><div>'+esc(L.impl)+'</div></div></div>' : '';
+    return '<div class="layer'+(open?' sel':'')+(L.ai?'':' noai')+'" onclick="app.archLayer(\''+L.id+'\')">'
+      +'<span class="lt">'+L.id+'</span><b>'+esc(L.name)+'</b>'+(L.ai?'':' <span class="tag red" style="margin-left:6px">AI 禁区</span>')+detail+'</div>';
+  }).join('');
+  const road = ROADMAP.map((t,i)=>{
+    const on = !!(state.agent.roadmap||{})[i];
+    return '<div class="chk'+(on?' on':'')+'" style="display:block;margin-bottom:6px" onclick="app.toggleRoad('+i+')">'+(i+1)+'. '+esc(t)+'</div>';
+  }).join('');
+  document.getElementById('main').innerHTML =
+  '<div class="card"><div class="msg info" style="font-size:14px"><b>核心公式：能力全部暴露给 AI，约束全部下沉到 AI 够不着的地方，观察全部打开。</b><br>"完全控制" = 能力无遗漏（L3 Manifest 完整描述）；"安全" = 边界刚性（L2 确定性执行、L0 物理兜底）。AI 权限逐层递减，约束刚性逐层递增。</div></div>'
+  +'<div class="card"><h2>五层架构（点击各层展开详情）</h2>'+layers+'</div>'
+  +'<div class="card"><h2>双模式控制（QuEra 经验：快与慢分开）</h2><div class="grid2">'
+    +'<div><h3>🧠 在线推理（慢思考）</h3><div class="hint">探索、寻优、诊断：AI 逐步决策，每条指令过 L2 校验。只适合秒级以上的过程。</div></div>'
+    +'<div><h3>⚡ 固化执行（快反射）</h3><div class="hint">AI 把验证过的策略写成确定性代码 → 测试 → 脱离 AI 全速运行。AI 不在实时路径上，就不存在"反应不过来"。</div></div>'
+  +'</div></div>'
+  +'<div class="card"><h2>权限分级（Capability）</h2><div class="flow">'
+    +'<div class="fbox"><div class="ft">observe 只读</div><div class="fi">遥测 / 状态</div></div><div class="farrow">&lt;</div>'
+    +'<div class="fbox"><div class="ft">configure 配置</div><div class="fi">参数设置</div></div><div class="farrow">&lt;</div>'
+    +'<div class="fbox"><div class="ft">actuate 执行</div><div class="fi">动作指令</div></div><div class="farrow">&lt;</div>'
+    +'<div class="fbox" style="border-color:var(--danger);background:var(--danger-bg)"><div class="ft" style="color:var(--danger)">critical 熔断</div><div class="fi">永不授权给 Agent</div></div>'
+  +'</div></div>'
+  +'<div class="card"><h2>🚫 红线（永不交给 AI 执行的硬件）</h2>'
+    + RED_LINES.map(t=>'<div class="msg danger">'+esc(t)+'</div>').join('')+'</div>'
+  +'<div class="card"><h2>落地路线（点击勾选跟踪进度）</h2>'+road
+    +'<div class="hint" style="margin-top:8px">「MCP 传输 + Manifest 描述 + Safety Kernel 执行」与 MHS 官方架构同构——MHS 开源时，这里的 Manifest 与安全限值可直接平移。</div></div>';
+}
+
+/* ================= Step8 外设分类与 Manifest ================= */
+const QUIZ = {
+  reversible:{label:'① 做错了能撤回吗？（可逆性）', items:[['yes','可逆：撤销/重跑即可'],['partial','部分可逆：恢复慢或有损耗'],['no','不可逆：物理损坏/熔断']]},
+  timescale:{label:'② 出错到造成损害有多久？（时间尺度）', items:[['s','秒级以上：AI 来得及反应'],['ms','毫秒级：软件可拦截'],['us','微秒级：只有硬件来得及']]},
+  observable:{label:'③ AI 能看到错误的全部后果吗？（可观察性）', items:[['full','完全可观察：有回读/遥测'],['partial','部分可观察'],['none','不可观察']]},
+};
+function classify(a){
+  if(!a || !a.reversible || !a.timescale || !a.observable) return {cls:'', reasons:['请先回答上面三个问题']};
+  const cReasons=[];
+  if(a.reversible==='no') cReasons.push('不可逆操作：物理损坏/熔断风险');
+  if(a.timescale==='us') cReasons.push('µs 级损害速度 > AI 反应速度 → 必须硬件互锁');
+  if(a.observable==='none') cReasons.push('后果不可观察 → AI 无法形成控制闭环');
+  if(cReasons.length) return {cls:'C', reasons:cReasons};
+  const bReasons=[];
+  if(a.reversible==='partial') bReasons.push('部分可逆：需要 checkpoint 可回滚');
+  if(a.timescale==='ms') bReasons.push('毫秒级：确定性软件拦截，关键操作需人审');
+  if(a.observable==='partial') bReasons.push('部分可观察：需补遥测或采用保守策略');
+  if(!bReasons.length) return {cls:'A', reasons:['可逆 + 秒级 + 完全可观察 → 可完全自治']};
+  return {cls:'B', reasons:bReasons};
+}
+const PERM = {
+  A:{tag:'✅ AI 完全自治', mech:'L2 范围校验 + 事后审计日志'},
+  B:{tag:'⚠ AI 控制 + 人审 + 可回滚', mech:'L2 状态机前置检查 + 互斥仲裁 + 人工确认位 + checkpoint'},
+  C:{tag:'❌ AI 只读建议，执行权归确定性系统/人', mech:'L0 硬件互锁（软件不可关闭）+ 物理隔离 + 不暴露执行原语'},
+};
+function pCls(p){ return p.override || classify(p.answers).cls || '?'; }
+function findP(id){ return state.agent.peripherals.find(p=>p.id===id); }
+function examplePeriphs(){ return [
+  {id:'ntc_temp', name:'板载温度采集 (ADC)', override:'', answers:{reversible:'yes', timescale:'s', observable:'full'},
+   states:['ready','streaming'], params:[{name:'sample_hz', type:'u32', min:1, max:100, unit:'Hz'}],
+   procedures:['read_once','start_stream','stop_stream'], constraints:[], interlocks:[],
+   telemetry:['temp_c','adc_raw']},
+  {id:'pwm_ch1', name:'PWM 通道1（小电机）', override:'', answers:{reversible:'partial', timescale:'ms', observable:'full'},
+   states:['idle','running','fault'], params:[{name:'freq_hz', type:'u32', min:1, max:1000000, unit:'Hz'},{name:'duty_pct', type:'f32', min:0, max:100, unit:'%'}],
+   procedures:['start','stop','set_freq','set_duty'],
+   rules:[{type:'state_guard', proc:'set_freq', allowed:['idle']},{type:'rate_limit', proc:'set_duty', min_ms:50}],
+   constraints:['set_freq 只能在 idle 状态执行','duty_pct>90 连续运行不得超过 10s（热约束）'],
+   interlocks:['过流比较器触发 → 硬件立即关断（L0，与软件无关）'],
+   telemetry:['actual_freq','current_ma','fet_temp']},
+  {id:'charger_ic', name:'锂电池充电管理', override:'', answers:{reversible:'no', timescale:'us', observable:'partial'},
+   states:['idle','charging','done','fault'], params:[{name:'chg_ma', type:'u32', min:100, max:1000, unit:'mA'}],
+   procedures:['get_status'],
+   constraints:['充电参数只能由充电 IC 按 JEITA 曲线执行（不暴露写入原语）','电池温度>45°C 必须硬件停充'],
+   interlocks:['NTC 过温硬件停充','过压保护 IC'],
+   telemetry:['bat_v','bat_temp_c','chg_current_ma']},
+];}
+function periphCard(p){
+  const r = classify(p.answers);
+  const cls = pCls(p);
+  const badge = cls==='?'||!cls ? '<span class="tag">待评估</span>'
+    : '<span class="lbadge cls'+cls+'">'+cls+' 类</span>'+(p.override?' <span class="tag">手动指定</span>':'');
+  const perm = PERM[cls];
+  const quizHtml = Object.keys(QUIZ).map(qk=>{
+    const Q = QUIZ[qk];
+    return '<div class="field"><label>'+Q.label+'</label><select onchange="app.pAnswer(\''+p.id+'\',\''+qk+'\',this.value)">'
+      +'<option value="">— 请选择 —</option>'
+      +Q.items.map(o=>'<option value="'+o[0]+'"'+(p.answers[qk]===o[0]?' selected':'')+'>'+o[1]+'</option>').join('')+'</select></div>';
+  }).join('');
+  const reasonHtml = r.reasons.map(t=>'<div class="msg '+(cls==='C'?'danger':(cls==='B'?'warn':'ok'))+'">'+esc(t)+'</div>').join('');
+  const paramsRows = p.params.map((pm,ix)=>'<tr class="ptable">'
+    +'<td><input value="'+esc(pm.name)+'" onchange="app.pParamField(\''+p.id+'\','+ix+',\'name\',this.value)"></td>'
+    +'<td><input style="width:56px" value="'+esc(pm.type)+'" onchange="app.pParamField(\''+p.id+'\','+ix+',\'type\',this.value)"></td>'
+    +'<td><input style="width:76px" type="number" value="'+pm.min+'" onchange="app.pParamField(\''+p.id+'\','+ix+',\'min\',this.value)"></td>'
+    +'<td><input style="width:76px" type="number" value="'+pm.max+'" onchange="app.pParamField(\''+p.id+'\','+ix+',\'max\',this.value)"></td>'
+    +'<td><input style="width:56px" value="'+esc(pm.unit)+'" onchange="app.pParamField(\''+p.id+'\','+ix+',\'unit\',this.value)"></td>'
+    +'<td><button class="btn danger" onclick="app.pParamDel(\''+p.id+'\','+ix+')">删</button></td></tr>').join('');
+  const ta = (f, placeholder)=>'<textarea placeholder="'+placeholder+'" onchange="app.pList(\''+p.id+'\',\''+f+'\',this.value)">'+esc((p[f]||[]).join('\n'))+'</textarea>';
+  const rulesRows = (p.rules||[]).map((rl,ix)=>{
+    const procOpts = '<option value="">—过程—</option>'+(p.procedures||[]).map(x=>'<option'+(rl.proc===x?' selected':'')+'>'+esc(x)+'</option>').join('');
+    const typeOpts = [['state_guard','状态守卫: 仅在指定状态允许'],['rate_limit','速率限制: 最小调用间隔'],['mutex','互斥: 与冲突过程不能接力执行'],['value_guard','参数条件: 越阈值需指定状态']].map(t=>'<option value="'+t[0]+'"'+(rl.type===t[0]?' selected':'')+'>'+t[1]+'</option>').join('');
+    const fid = f=>'\''+p.id+'\','+ix+',\''+f+'\'';
+    let extra = '';
+    if(rl.type==='rate_limit'){
+      extra = '<input type="number" style="width:90px" value="'+(rl.min_ms==null?50:rl.min_ms)+'" onchange="app.pRuleField('+fid('min_ms')+',this.value)"> ms 最小间隔';
+    } else if(rl.type==='mutex'){
+      const others = (p.procedures||[]).filter(x=>x!==rl.proc);
+      extra = '冲突过程: '+(others.length? others.map(x=>'<span class="chk'+((rl.blocked_by||[]).includes(x)?' on':'')+'" style="padding:2px 8px;font-size:12px" onclick="app.pRuleBlocked(\''+p.id+'\','+ix+',\''+encodeURIComponent(x)+'\')">'+esc(x)+'</span>').join(' ') : '<span class="hint">（无其他过程）</span>')
+        +' ｜ 复位状态: <select onchange="app.pRuleField('+fid('reset_state')+',this.value)">'
+        +(p.states||[]).map(st=>'<option'+(rl.reset_state===st?' selected':'')+'>'+esc(st)+'</option>').join('')+'</select>';
+    } else if(rl.type==='value_guard'){
+      extra = '参数: <select onchange="app.pRuleField('+fid('param')+',this.value)">'
+        +(p.params||[]).map(pm=>'<option'+(rl.param===pm.name?' selected':'')+'>'+esc(pm.name)+'</option>').join('')+'</select>'
+        +' <select onchange="app.pRuleField('+fid('op')+',this.value)">'
+        +['>','>=','<','<=','=='].map(o=>'<option'+(rl.op===o?' selected':'')+'>'+o+'</option>').join('')+'</select>'
+        +' <input type="number" style="width:80px" value="'+(rl.limit==null?90:rl.limit)+'" onchange="app.pRuleField('+fid('limit')+',this.value)">'
+        +' 需要状态: <select onchange="app.pRuleField('+fid('requires_state')+',this.value)">'
+        +(p.states||[]).map(st=>'<option'+(rl.requires_state===st?' selected':'')+'>'+esc(st)+'</option>').join('')+'</select>';
+    } else {
+      extra = (p.states||[]).length
+        ? (p.states||[]).map(st=>'<span class="chk'+((rl.allowed||[]).includes(st)?' on':'')+'" style="padding:2px 8px;font-size:12px" onclick="app.pRuleState(\''+p.id+'\','+ix+',\''+encodeURIComponent(st)+'\')">'+esc(st)+'</span>').join(' ')
+        : '<span class="hint">请先在上方定义 states</span>';
+    }
+    return '<tr><td><select onchange="app.pRuleField('+fid('type')+',this.value)">'+typeOpts+'</select></td>'
+      +'<td><select onchange="app.pRuleField('+fid('proc')+',this.value)">'+procOpts+'</select></td>'
+      +'<td>'+extra+'</td>'
+      +'<td><button class="btn danger" onclick="app.pRuleDel(\''+p.id+'\','+ix+')">删</button></td></tr>';
+  }).join('');
+  return '<div class="pcard">'
+    +'<div class="slot-head"><input type="text" style="max-width:220px;font-weight:700" value="'+esc(p.name)+'" onchange="app.pField(\''+p.id+'\',\'name\',this.value)">'
+    +' <span class="hint">id:</span><input type="text" style="max-width:130px" value="'+esc(p.id)+'" onchange="app.pField(\''+p.id+'\',\'id\',this.value)">'
+    +badge+'<div class="spacer"></div><button class="btn danger" onclick="app.pDel(\''+p.id+'\')">删除外设</button></div>'
+    +'<div class="quiz" style="margin-top:10px">'+quizHtml+'</div>'
+    +'<div style="margin-top:8px">'+reasonHtml
+    +(perm?'<div class="msg info"><b>'+perm.tag+'</b><br>约束机制：'+perm.mech+'</div>':'')
+    +'<div class="field" style="max-width:200px"><label>类别覆盖（一般留空=自动判定）</label><select onchange="app.pOverride(\''+p.id+'\',this.value)">'
+    +'<option value="">自动（按三问判定）</option>'
+    +['A','B','C'].map(c=>'<option'+(p.override===c?' selected':'')+'>'+c+'</option>').join('')+'</select></div></div>'
+    +'<h3>Manifest 定义</h3><div class="grid2">'
+    +'<div class="field"><label>状态 states（每行一个）</label>'+ta('states','idle\nrunning\nfault')+'</div>'
+    +'<div class="field"><label>过程 procedures（每行一个）</label>'+ta('procedures','start\nstop\nread')+'</div>'
+    +'<div class="field"><label>约束 constraints（每行一条，状态/时序/物理规则）</label>'+ta('constraints','set_freq 只能在 idle 状态执行')+'</div>'
+    +'<div class="field"><label>硬件互锁 interlocks（每行一条，L0 层）</label>'+ta('interlocks','过流比较器 → 硬件关断')+'</div>'
+    +'<div class="field"><label>遥测 telemetry（每行一个回读量）</label>'+ta('telemetry','current_ma\ntemp_c')+'</div>'
+    +'<div class="field"><label>硬件映射 hw（每行一条：信号 = 引脚/外设，供 L1 固件生成用）</label>'+ta('hw','pwm = GPIO8 / LEDC_CHANNEL_0')+'</div>'
+    +'<div class="field"><label>参数 params</label><table><tr><th>名称</th><th>类型</th><th>min</th><th>max</th><th>单位</th><th></th></tr>'
+    +paramsRows+'</table><button class="btn" style="margin-top:6px" onclick="app.pParamAdd(\''+p.id+'\')">+ 加参数</button></div>'
+    +'<div class="field" style="grid-column:1/-1"><label>结构化规则 rules（可选 —— 这部分<b>自动生成 guard 代码</b>；表达不了的复杂规则留在上方自然语言 constraints）</label>'
+    +'<table><tr><th style="min-width:230px">规则类型</th><th>过程</th><th>条件</th><th></th></tr>'
+    +rulesRows+'</table><button class="btn" style="margin-top:6px" onclick="app.pRuleAdd(\''+p.id+'\')">+ 加规则</button></div>'
+    +'</div></div>';
+}
+/* ---- MCU 外设模板（按第 4 步选的主控一键预填；引脚请按开发板实际核对） ---- */
+const MCU_TPL = {
+esp32s3: {chip:'ESP32-S3', note:'MicroPython 官方支持：LEDC PWM×8 / ADC×2 / I2C×2 / UART×3。生成固件可直接刷 MicroPython。', peripherals:[
+  {id:'led_status', name:'状态指示灯', override:'', answers:{reversible:'yes', timescale:'s', observable:'full'},
+   states:['off','on','blink'], params:[], procedures:['turn_on','turn_off','blink'], rules:[],
+   constraints:[], interlocks:[], telemetry:['state'], hw:['led = GPIO2（板载；若为低电平点亮请注释）']},
+  {id:'pwm_ch1', name:'PWM 通道1（LEDC）', override:'', answers:{reversible:'partial', timescale:'ms', observable:'full'},
+   states:['idle','running','fault'], params:[{name:'freq_hz', type:'u32', min:1, max:40000000, unit:'Hz'},{name:'duty_pct', type:'f32', min:0, max:100, unit:'%'}],
+   procedures:['start','stop','set_freq','set_duty'],
+   rules:[{type:'state_guard', proc:'set_freq', allowed:['idle']},{type:'rate_limit', proc:'set_duty', min_ms:50}],
+   constraints:['占空比长时间>90% 需确认散热（热约束）'], interlocks:[], telemetry:['actual_freq','duty_now'],
+   hw:['pwm = GPIO8 / LEDC_CHANNEL_0']},
+  {id:'adc_batt', name:'电池电压采集（ADC）', override:'', answers:{reversible:'yes', timescale:'s', observable:'full'},
+   states:['ready'], params:[{name:'sample_hz', type:'u32', min:1, max:1000, unit:'Hz'}],
+   procedures:['read_once'], rules:[{type:'rate_limit', proc:'read_once', min_ms:100}],
+   constraints:['分压电阻比例需与实际硬件一致（否则读数漂移）'], interlocks:[], telemetry:['voltage_mv','raw'],
+   hw:['adc = GPIO4 / ADC1_CH3','分压 = 100k+100k（按实际修改）']},
+  {id:'i2c_bus1', name:'I2C 总线1（传感器）', override:'', answers:{reversible:'partial', timescale:'ms', observable:'full'},
+   states:['idle','busy'], params:[{name:'freq_hz', type:'u32', min:10000, max:400000, unit:'Hz'}],
+   procedures:['scan','read_reg','write_reg'], rules:[{type:'rate_limit', proc:'write_reg', min_ms:10}],
+   constraints:['write_reg 仅允许白名单地址（按实际传感器定）'], interlocks:[], telemetry:['devices_found','last_error'],
+   hw:['sda = GPIO11','scl = GPIO12']},
+  {id:'uart_debug', name:'调试串口（UART2）', override:'', answers:{reversible:'yes', timescale:'s', observable:'full'},
+   states:['idle','streaming'], params:[{name:'baud', type:'u32', min:9600, max:921600, unit:'bps'}],
+   procedures:['start_stream','stop_stream'], rules:[], constraints:[], interlocks:[], telemetry:['rx_bytes','tx_bytes'],
+   hw:['tx = GPIO17','rx = GPIO18']}
+]},
+esp32c3: {chip:'ESP32-C3', note:'RISC-V 单核，MicroPython 支持：LEDC PWM×6 / ADC×2。引脚较少注意复用冲突。', peripherals:[
+  {id:'led_status', name:'状态指示灯', override:'', answers:{reversible:'yes', timescale:'s', observable:'full'},
+   states:['off','on','blink'], params:[], procedures:['turn_on','turn_off','blink'], rules:[],
+   constraints:[], interlocks:[], telemetry:['state'], hw:['led = GPIO8（多数 C3 开发板板载）']},
+  {id:'pwm_ch1', name:'PWM 通道1（LEDC）', override:'', answers:{reversible:'partial', timescale:'ms', observable:'full'},
+   states:['idle','running','fault'], params:[{name:'freq_hz', type:'u32', min:1, max:40000000, unit:'Hz'},{name:'duty_pct', type:'f32', min:0, max:100, unit:'%'}],
+   procedures:['start','stop','set_freq','set_duty'],
+   rules:[{type:'state_guard', proc:'set_freq', allowed:['idle']},{type:'rate_limit', proc:'set_duty', min_ms:50}],
+   constraints:['占空比长时间>90% 需确认散热（热约束）'], interlocks:[], telemetry:['actual_freq','duty_now'],
+   hw:['pwm = GPIO4 / LEDC_CHANNEL_0']},
+  {id:'adc_batt', name:'电池电压采集（ADC）', override:'', answers:{reversible:'yes', timescale:'s', observable:'full'},
+   states:['ready'], params:[{name:'sample_hz', type:'u32', min:1, max:1000, unit:'Hz'}],
+   procedures:['read_once'], rules:[{type:'rate_limit', proc:'read_once', min_ms:100}],
+   constraints:['分压电阻比例需与实际硬件一致'], interlocks:[], telemetry:['voltage_mv','raw'],
+   hw:['adc = GPIO1 / ADC1_CH1','分压 = 100k+100k（按实际修改）']},
+  {id:'i2c_bus1', name:'I2C 总线1（传感器）', override:'', answers:{reversible:'partial', timescale:'ms', observable:'full'},
+   states:['idle','busy'], params:[{name:'freq_hz', type:'u32', min:10000, max:400000, unit:'Hz'}],
+   procedures:['scan','read_reg','write_reg'], rules:[{type:'rate_limit', proc:'write_reg', min_ms:10}],
+   constraints:['write_reg 仅允许白名单地址'], interlocks:[], telemetry:['devices_found','last_error'],
+   hw:['sda = GPIO6','scl = GPIO7']},
+  {id:'uart_debug', name:'调试串口（UART1）', override:'', answers:{reversible:'yes', timescale:'s', observable:'full'},
+   states:['idle','streaming'], params:[{name:'baud', type:'u32', min:9600, max:921600, unit:'bps'}],
+   procedures:['start_stream','stop_stream'], rules:[], constraints:[], interlocks:[], telemetry:['rx_bytes','tx_bytes'],
+   hw:['tx = GPIO21','rx = GPIO20']}
+]},
+stm32f103: {chip:'STM32F103', note:'Cortex-M3 主流工控料。生成固件为 MicroPython 骨架；量产建议用 prompt.md 让 AI 翻译为 HAL/LL 的 C 实现。', peripherals:[
+  {id:'led_status', name:'状态指示灯', override:'', answers:{reversible:'yes', timescale:'s', observable:'full'},
+   states:['off','on','blink'], params:[], procedures:['turn_on','turn_off','blink'], rules:[],
+   constraints:[], interlocks:[], telemetry:['state'], hw:['led = PC13（BluePill 板载，低电平点亮）']},
+  {id:'pwm_ch1', name:'PWM 通道1（TIM1）', override:'', answers:{reversible:'partial', timescale:'ms', observable:'full'},
+   states:['idle','running','fault'], params:[{name:'freq_hz', type:'u32', min:1, max:1000000, unit:'Hz'},{name:'duty_pct', type:'f32', min:0, max:100, unit:'%'}],
+   procedures:['start','stop','set_freq','set_duty'],
+   rules:[{type:'state_guard', proc:'set_freq', allowed:['idle']},{type:'rate_limit', proc:'set_duty', min_ms:50}],
+   constraints:['占空比长时间>90% 需确认散热（热约束）'], interlocks:[], telemetry:['actual_freq','duty_now'],
+   hw:['pwm = PA8 / TIM1_CH1']},
+  {id:'adc_batt', name:'电池电压采集（ADC1）', override:'', answers:{reversible:'yes', timescale:'s', observable:'full'},
+   states:['ready'], params:[{name:'sample_hz', type:'u32', min:1, max:1000, unit:'Hz'}],
+   procedures:['read_once'], rules:[{type:'rate_limit', proc:'read_once', min_ms:100}],
+   constraints:['分压电阻比例需与实际硬件一致'], interlocks:[], telemetry:['voltage_mv','raw'],
+   hw:['adc = PA0 / ADC1_IN0','分压 = 100k+100k（按实际修改）']},
+  {id:'i2c_bus1', name:'I2C 总线1（I2C1）', override:'', answers:{reversible:'partial', timescale:'ms', observable:'full'},
+   states:['idle','busy'], params:[{name:'freq_hz', type:'u32', min:10000, max:400000, unit:'Hz'}],
+   procedures:['scan','read_reg','write_reg'], rules:[{type:'rate_limit', proc:'write_reg', min_ms:10}],
+   constraints:['write_reg 仅允许白名单地址'], interlocks:[], telemetry:['devices_found','last_error'],
+   hw:['sda = PB7 / I2C1_SDA','scl = PB6 / I2C1_SCL']},
+  {id:'uart_debug', name:'调试串口（USART1）', override:'', answers:{reversible:'yes', timescale:'s', observable:'full'},
+   states:['idle','streaming'], params:[{name:'baud', type:'u32', min:9600, max:115200, unit:'bps'}],
+   procedures:['start_stream','stop_stream'], rules:[], constraints:[], interlocks:[], telemetry:['rx_bytes','tx_bytes'],
+   hw:['tx = PA9 / USART1_TX','rx = PA10 / USART1_RX']}
+]},
+rp2040: {chip:'RP2040', note:'双核 M0+，MicroPython 一线支持：PWM×16 / ADC×3 / PIO 可编程 IO。', peripherals:[
+  {id:'led_status', name:'状态指示灯', override:'', answers:{reversible:'yes', timescale:'s', observable:'full'},
+   states:['off','on','blink'], params:[], procedures:['turn_on','turn_off','blink'], rules:[],
+   constraints:[], interlocks:[], telemetry:['state'], hw:['led = GPIO25（Pico 板载）']},
+  {id:'pwm_ch1', name:'PWM 通道1', override:'', answers:{reversible:'partial', timescale:'ms', observable:'full'},
+   states:['idle','running','fault'], params:[{name:'freq_hz', type:'u32', min:1, max:62500000, unit:'Hz'},{name:'duty_pct', type:'f32', min:0, max:100, unit:'%'}],
+   procedures:['start','stop','set_freq','set_duty'],
+   rules:[{type:'state_guard', proc:'set_freq', allowed:['idle']},{type:'rate_limit', proc:'set_duty', min_ms:50}],
+   constraints:['占空比长时间>90% 需确认散热（热约束）'], interlocks:[], telemetry:['actual_freq','duty_now'],
+   hw:['pwm = GPIO15 / PWM7A']},
+  {id:'adc_batt', name:'电池电压采集（ADC0）', override:'', answers:{reversible:'yes', timescale:'s', observable:'full'},
+   states:['ready'], params:[{name:'sample_hz', type:'u32', min:1, max:1000, unit:'Hz'}],
+   procedures:['read_once'], rules:[{type:'rate_limit', proc:'read_once', min_ms:100}],
+   constraints:['分压电阻比例需与实际硬件一致'], interlocks:[], telemetry:['voltage_mv','raw'],
+   hw:['adc = GPIO26 / ADC0','分压 = 100k+100k（按实际修改）']},
+  {id:'i2c_bus1', name:'I2C 总线0（传感器）', override:'', answers:{reversible:'partial', timescale:'ms', observable:'full'},
+   states:['idle','busy'], params:[{name:'freq_hz', type:'u32', min:10000, max:400000, unit:'Hz'}],
+   procedures:['scan','read_reg','write_reg'], rules:[{type:'rate_limit', proc:'write_reg', min_ms:10}],
+   constraints:['write_reg 仅允许白名单地址'], interlocks:[], telemetry:['devices_found','last_error'],
+   hw:['sda = GPIO4 / I2C0_SDA','scl = GPIO5 / I2C0_SCL']},
+  {id:'uart_debug', name:'调试串口（UART0）', override:'', answers:{reversible:'yes', timescale:'s', observable:'full'},
+   states:['idle','streaming'], params:[{name:'baud', type:'u32', min:9600, max:921600, unit:'bps'}],
+   procedures:['start_stream','stop_stream'], rules:[], constraints:[], interlocks:[], telemetry:['rx_bytes','tx_bytes'],
+   hw:['tx = GPIO0 / UART0_TX','rx = GPIO1 / UART0_RX']}
+]},
+generic: {chip:'通用主控', note:'未匹配到专用模板，按通用外设预填；引脚请按手册/原理图填写。', peripherals:[
+  {id:'led_status', name:'状态指示灯', override:'', answers:{reversible:'yes', timescale:'s', observable:'full'},
+   states:['off','on','blink'], params:[], procedures:['turn_on','turn_off','blink'], rules:[],
+   constraints:[], interlocks:[], telemetry:['state'], hw:['led = （按原理图填写）']},
+  {id:'pwm_ch1', name:'PWM 通道1', override:'', answers:{reversible:'partial', timescale:'ms', observable:'full'},
+   states:['idle','running','fault'], params:[{name:'freq_hz', type:'u32', min:1, max:1000000, unit:'Hz'},{name:'duty_pct', type:'f32', min:0, max:100, unit:'%'}],
+   procedures:['start','stop','set_freq','set_duty'],
+   rules:[{type:'state_guard', proc:'set_freq', allowed:['idle']},{type:'rate_limit', proc:'set_duty', min_ms:50}],
+   constraints:['占空比长时间>90% 需确认散热（热约束）'], interlocks:[], telemetry:['actual_freq','duty_now'],
+   hw:['pwm = （按原理图填写）']},
+  {id:'adc_batt', name:'电压采集（ADC）', override:'', answers:{reversible:'yes', timescale:'s', observable:'full'},
+   states:['ready'], params:[{name:'sample_hz', type:'u32', min:1, max:1000, unit:'Hz'}],
+   procedures:['read_once'], rules:[{type:'rate_limit', proc:'read_once', min_ms:100}],
+   constraints:['分压比例需与实际硬件一致'], interlocks:[], telemetry:['voltage_mv','raw'],
+   hw:['adc = （按原理图填写）']}
+]}
+};
+function findMcuTpl(){ const mcu=(state.slots||[]).find(s=>s.key==='mcu' && !s.skip);
+  if(!mcu || !DBMAP[mcu.selected]) return null;
+  return {tpl: MCU_TPL[mcu.selected] || MCU_TPL.generic, mcuName: DBMAP[mcu.selected].name, matched: !!MCU_TPL[mcu.selected]};
+}
+/* ---- 执行器/传感器槽位 → 外设模板（按槽位功能给形，按选中器件给引脚与互锁措辞） ---- */
+const SEN_HINT = {
+  sht40:{name:'温湿度采集（SHT40）', tele:['temp_c','hum_pct'], bus:'I2C 地址 0x44'},
+  bme280:{name:'温湿压采集（BME280）', tele:['temp_c','hum_pct','press_hpa'], bus:'I2C 地址 0x76/0x77'},
+  mpu6050:{name:'六轴 IMU（MPU6050）', tele:['acc_x','acc_y','acc_z','gyro_x','gyro_y','gyro_z'], bus:'I2C 地址 0x68'},
+  bh1750:{name:'光照采集（BH1750）', tele:['lux'], bus:'I2C 地址 0x23'},
+  ds18b20:{name:'温度采集（DS18B20）', tele:['temp_c'], bus:'1-Wire 总线（4.7k 上拉）'},
+  pir:{name:'人体感应（PIR）', tele:['motion'], bus:'GPIO 中断（上升沿）'},
+  hx711:{name:'称重采集（HX711）', tele:['weight_g'], bus:'DT+SCK 固化时序（bit-bang）'},
+  ina219:{name:'电流/功率监测（INA219）', tele:['voltage_mv','current_ma','power_mw'], bus:'I2C 地址 0x40'},
+  mq2:{name:'烟雾/可燃气（MQ-2）', tele:['ppm_raw'], bus:'AO → ADC（上电预热 60s）'},
+  inmp441:{name:'麦克风（INMP441）', tele:['level_db'], bus:'I2S 总线（固化 DMA 采集）'}
+};
+const ACT_TPL = {
+m_dc: {tag:'直流电机（H桥）', make: comp=>({id:'motor1', name:'直流电机1（'+comp.name+'）', override:'', answers:{reversible:'partial', timescale:'ms', observable:'full'},
+  states:['idle','fwd','rev','fault'], params:[{name:'speed_pct', type:'f32', min:0, max:100, unit:'%'}],
+  procedures:['forward','reverse','stop','set_speed'],
+  rules:[{type:'mutex', proc:'forward', blocked_by:['reverse'], reset_state:'idle'},
+         {type:'mutex', proc:'reverse', blocked_by:['forward'], reset_state:'idle'},
+         {type:'rate_limit', proc:'set_speed', min_ms:50},
+         {type:'value_guard', proc:'set_speed', param:'speed_pct', op:'>', limit:90, requires_state:'fwd'}],
+  constraints:['堵转属于高电流事件：speed 长时间>90% 需确认散热与电流'], interlocks:['过流/堵转：'+comp.name+' 限流 + 比较器关断（L0，按原理图落实）'],
+  telemetry:['current_ma','fault_pin'], hw:['pwma = （按原理图）','ain1/ain2 = （按原理图）','stby = （按原理图）']})},
+m_step: {tag:'步进电机', make: comp=>({id:'stepper1', name:'步进电机1（'+comp.name+'）', override:'', answers:{reversible:'partial', timescale:'ms', observable:'partial'},
+  states:['idle','moving','fault'], params:[{name:'steps', type:'u32', min:1, max:100000, unit:'步'},{name:'speed_sps', type:'u32', min:1, max:4000, unit:'步/s'}],
+  procedures:['move','stop','enable','disable'],
+  rules:[{type:'state_guard', proc:'move', allowed:['idle']}],
+  constraints:['加减速曲线由固化代码执行，AI 不直接控脉冲','移动中 stop 立即生效（固化急停）'], interlocks:['过流/过温：'+comp.name+' FAULT 引脚拉低（L0）'],
+  telemetry:['position','busy'], hw:['step = （按原理图）','dir = （按原理图）','en = （按原理图）']})},
+m_servo: {tag:'舵机', make: comp=>({id:'servo1', name:'舵机1（'+comp.name+'）', override:'', answers:{reversible:'yes', timescale:'ms', observable:'full'},
+  states:['idle','active'], params:[{name:'angle_deg', type:'f32', min:0, max:180, unit:'°'}],
+  procedures:['set_angle','detach'],
+  rules:[{type:'rate_limit', proc:'set_angle', min_ms:20}],
+  constraints:['50Hz/0.5-2.5ms 脉冲由固化代码生成','堵转大电流：机械限位由结构保证'], interlocks:[],
+  telemetry:['angle_now'], hw:['signal = （按原理图）']})},
+m_relay: {tag:'继电器（市电/大电流）', make: comp=>({id:'relay_mains', name:'市电继电器（'+comp.name+'）', override:'', answers:{reversible:'no', timescale:'us', observable:'partial'},
+  states:['off','on'], params:[],
+  procedures:['get_status'], rules:[],
+  constraints:['市电/大电流回路：通断只能由固化逻辑执行，AI 只读（红线）','触点寿命有限：通断次数计入遥测'],
+  interlocks:['市电回路物理隔离 + 热熔断器（L0，软件不可旁路）'],
+  telemetry:['contact_state','coil_current_ma','switch_count'], hw:['coil = （按原理图，经三极管+续流二极管）']})},
+m_mos: {tag:'MOSFET 负载开关', make: comp=>({id:'load_sw1', name:'负载开关1（'+comp.name+'）', override:'', answers:{reversible:'partial', timescale:'ms', observable:'full'},
+  states:['off','on'], params:[],
+  procedures:['turn_on','turn_off','get_status'], rules:[],
+  constraints:['负载电流不得超过 '+comp.name+' SOA 额定（热）'], interlocks:['过流熔断（L0，按原理图落实）'],
+  telemetry:['state'], hw:['gate = （按原理图，串 100Ω）']})},
+m_rgb: {tag:'RGB 灯带', make: comp=>({id:'led_strip', name:'RGB 灯带（'+comp.name+'）', override:'', answers:{reversible:'yes', timescale:'s', observable:'full'},
+  states:['off','on','animating'], params:[{name:'brightness', type:'u32', min:0, max:100, unit:'%'},{name:'hue', type:'u32', min:0, max:359, unit:'°'}],
+  procedures:['set_color','set_brightness','turn_off'],
+  rules:[{type:'rate_limit', proc:'set_color', min_ms:20}],
+  constraints:['灯珠级联数据时序由固化代码（PIO/SPI）生成'], interlocks:[],
+  telemetry:['state'], hw:['data = （按原理图）']})},
+m_buz: {tag:'蜂鸣器', make: comp=>({id:'buzzer1', name:'蜂鸣器（'+comp.name+'）', override:'', answers:{reversible:'yes', timescale:'s', observable:'full'},
+  states:['quiet','beeping'], params:[{name:'freq_hz', type:'u32', min:100, max:10000, unit:'Hz'},{name:'duration_ms', type:'u32', min:10, max:5000, unit:'ms'}],
+  procedures:['beep','stop'],
+  rules:[{type:'rate_limit', proc:'beep', min_ms:50}],
+  constraints:[], interlocks:[],
+  telemetry:['state'], hw:['signal = （按原理图）']})}
+};
+function sensorTpl(comp){
+  const h = SEN_HINT[comp.id] || {name:comp.name, tele:['value'], bus:'（按器件资料：I2C/1-Wire/ADC/GPIO）'};
+  return {id:'sensor_'+comp.id, name:h.name, override:'', answers:{reversible:'yes', timescale:'s', observable:'full'},
+    states:['ready','streaming'], params:[{name:'sample_hz', type:'u32', min:1, max:100, unit:'Hz'}],
+    procedures:['read_once','start_stream','stop_stream'],
+    rules:[{type:'rate_limit', proc:'read_once', min_ms:100}],
+    constraints:['总线时序由固化驱动实现（'+h.bus+'）'], interlocks:[],
+    telemetry:h.tele, hw:[h.bus, '挂载 = （按原理图）']};
+}
+function findActTpls(){
+  const out = []; const seen = {};
+  (state.slots||[]).forEach(s=>{
+    if(s.skip || !s.selected || !DBMAP[s.selected]) return;
+    const comp = DBMAP[s.selected];
+    let tp = null;
+    if(ACT_TPL[s.key]) tp = ACT_TPL[s.key].make(comp);
+    else if(/^s_/.test(s.key)) tp = sensorTpl(comp);
+    if(tp && !seen[tp.id]){ seen[tp.id]=1; out.push({key:s.key, comp:comp, tp:tp}); }
+  });
+  return out;
+}
+function renderManifest(){
+  const list = state.agent.peripherals;
+  const cards = list.length ? list.map(periphCard).join('')
+    : '<div class="msg info">还没有外设。点「+ 添加外设」手动创建，或点「📋 加载 A/B/C 示例」看三个典型范例（温度采集=A 类、电机 PWM=B 类、电池充电=C 类）。</div>';
+  const matrix = list.map(p=>{
+    const cls = pCls(p); const perm = PERM[cls] || {tag:'— 待评估', mech:'—'};
+    return '<tr><td><b>'+esc(p.name)+'</b><div class="hint">'+esc(p.id)+'</div></td>'
+      +'<td><span class="lbadge cls'+cls+'">'+(cls==='?'?'?':cls)+'</span></td>'
+      +'<td>'+perm.tag+'</td><td>'+perm.mech+'</td>'
+      +'<td>'+(p.procedures||[]).map(x=>'<span class="tag">'+esc(x)+'</span>').join('')+'</td></tr>';
+  }).join('');
+  const mt = findMcuTpl();
+  const tplBanner = mt
+    ? '<div class="msg info" style="display:flex;align-items:center;gap:10px"><span style="flex:1">🎯 检测到主控 <b>'+esc(mt.mcuName)+'</b>'+(mt.matched?'（专用模板）':'（通用模板）')+' —— '+esc(mt.tpl.note)+'</span>'
+      +'<button class="btn primary" onclick="app.mcuTemplate()">📥 预填典型外设（'+mt.tpl.peripherals.length+' 个，含引脚映射）</button></div>'
+    : '';
+  const have = {}; list.forEach(p=>have[p.id]=1);
+  const acts = findActTpls().filter(a=>!have[a.tp.id]);
+  const actBanners = acts.map(a=>{
+    const cls = pCls(a.tp);
+    return '<div class="msg info" style="display:flex;align-items:center;gap:10px"><span style="flex:1">⚙️ 检测到 <b>'+esc(a.comp.name)+'</b> → 可预填外设 <b>'+esc(a.tp.name)+'</b> '
+      +'<span class="lbadge cls'+cls+'">'+cls+'</span>'+(cls==='C'?' <span class="hint">（红线外设：预填后 AI 只读，通断归固化逻辑）</span>':'')+'</span>'
+      +'<button class="btn" onclick="app.actTemplate(\''+a.key+'\')">+ 预填</button></div>';
+  }).join('');
+  document.getElementById('main').innerHTML =
+  '<div class="card"><div class="msg info"><b>三问法则</b>：①可逆性 ②时间尺度 ③可观察性。任一项踩红线（不可逆 / µs级 / 不可观察）→ <b>C 类</b>（AI 只读）；全部宽松 → <b>A 类</b>（完全自治）；其余 → <b>B 类</b>（控制+人审+回滚）。分类结果直接决定 Manifest 中该暴露哪些原语。</div>'
+  +tplBanner
+  +actBanners
+  +'<div class="dbtools"><button class="btn primary" onclick="app.pAdd()">+ 添加外设</button>'
+  +'<button class="btn" onclick="app.pExample()">📋 加载 A/B/C 示例</button>'
+  +'<button class="btn" onclick="app.exportManifest()">📥 导出 Manifest JSON</button>'
+  +'<span class="hint">导出的 JSON 可直接作为固件 Safety Kernel 与 MCP Server 的配置输入</span></div></div>'
+  + cards
+  +(list.length?'<div class="card"><h2>能力矩阵（全外设总览）</h2><table><tr><th>外设</th><th>类别</th><th>AI 权限</th><th>约束机制</th><th>暴露原语</th></tr>'+matrix+'</table></div>':'');
+}
+
+/* ================= Step9 代码生成 ================= */
+let cgTab = 'kernel';
+let cgArtifacts = {};
+function pyStr(s){ return JSON.stringify(s==null?'':s); }
+function pyId(s){ s=String(s||'').toLowerCase().replace(/[^a-z0-9_]/g,'_').replace(/_+/g,'_').replace(/^([0-9])/,'_$1'); return s.replace(/^_+$/,'')||'dev'; }
+function pyClsName(id){ const s=pyId(id).split('_').filter(Boolean).map(w=>w.charAt(0).toUpperCase()+w.slice(1)).join(''); return s||'Dev'; }
+function pyType(t){ t=String(t||'').toLowerCase(); return /^(u32|i32|u16|i16|u8|i8|int|bool)$/.test(t)?'int':'float'; }
+function ds(s){ return String(s==null?'':s).replace(/"/g,"'").replace(/\\/g,'/').replace(/\s+/g,' ').trim(); }
+function clsEff(p){ return (p.class==='A'||p.class==='B'||p.class==='C') ? p.class : 'B'; }
+function procParam(p, proc){
+  const m = /^(?:set|write|cfg|config)_(.+)$/.exec(proc);
+  if(m){ const base=m[1];
+    const hit = p.params.find(pm=>pm.name===base) || p.params.find(pm=>pm.name.indexOf(base)===0);
+    if(hit) return hit; }
+  if(p.params.length===1 && /^(set|write)/.test(proc)) return p.params[0];
+  return null;
+}
+function buildManifestDoc(){
+  return {schema:'pmanifest/0.1', device:{name:state.name||'未命名产品'}, generated:new Date().toISOString(),
+    permissionModel:{A:PERM.A, B:PERM.B, C:PERM.C},
+    peripherals: state.agent.peripherals.map(p=>{
+      const cls = pCls(p);
+      return {id:p.id, name:p.name, class:cls, permission:(PERM[cls]||{}).tag||'待评估',
+        constraintMechanism:(PERM[cls]||{}).mech||'', answers:p.answers,
+        states:p.states, params:p.params, procedures:p.procedures,
+        constraints:p.constraints, rules:p.rules||[], interlocks:p.interlocks, telemetry:p.telemetry, hw:p.hw||[]};
+    })};
+}
+/* ---- 固件 Safety Kernel (MicroPython) ---- */
+function buildKernelPy(doc){
+  const L = [];
+  L.push('# safety_kernel.py — 自动生成（'+doc.schema+'），校验框架请勿手改，按 TODO 补充硬件相关部分');
+  L.push('# 设备: '+doc.device.name+' | 生成: '+doc.generated);
+  L.push('# 架构: L2 约束执行层 —— 所有指令统一入口 handle()，越界拒绝并返回原因（拒绝理由是 AI 的学习信号）');
+  L.push('# 通信: USB 串口，每行一条 JSON: {"p":"<外设id>","proc":"<过程>","args":{...}}');
+  L.push('# 返回: {"ok":1} 或 {"ok":0,"err":"RANGE|STATE|RATE|MUTEX|READONLY|UNKNOWN","reason":"..."}');
+  L.push('import sys, json, time');
+  L.push('');
+  L.push('# 跨平台兼容：MicroPython 原生有 ticks_ms；CPython（演练/Linux 主机）补齐');
+  L.push('if not hasattr(time, "ticks_ms"):');
+  L.push('    time.ticks_ms = lambda: int(time.time()*1000)');
+  L.push('if not hasattr(time, "ticks_diff"):');
+  L.push('    time.ticks_diff = lambda a, b: a - b');
+  L.push('if not hasattr(time, "sleep_ms"):');
+  L.push('    time.sleep_ms = lambda ms: time.sleep(ms/1000)');
+  L.push('');
+  L.push('ERR_RANGE="RANGE"; ERR_STATE="STATE"; ERR_RATE="RATE"; ERR_MUTEX="MUTEX"; ERR_READONLY="READONLY"; ERR_UNKNOWN="UNKNOWN"');
+  L.push('');
+  L.push('class Peripheral:');
+  L.push('    def __init__(self, states, params):');
+  L.push('        self.states = list(states)');
+  L.push('        self.state = self.states[0] if self.states else None');
+  L.push('        self.params = params        # {名称: (min, max)}');
+  L.push('        self.last_call = {}         # 速率限制计时 {proc: ticks_ms}');
+  L.push('        self.last_exec = None       # 最近一次执行的过程（互斥判定用）');
+  L.push('    def check_params(self, args):');
+  L.push('        for k, v in (args or {}).items():');
+  L.push('            if k in self.params:');
+  L.push('                lo, hi = self.params[k]');
+  L.push('                if v < lo or v > hi:');
+  L.push('                    return ERR_RANGE, "参数 %s=%s 超出范围 [%s, %s]" % (k, v, lo, hi)');
+  L.push('        return None, None');
+  L.push('    def guard(self, proc, args):');
+  L.push('        return None, None            # 子类按 Manifest 约束覆写');
+  L.push('    def execute(self, proc, args):');
+  L.push('        # TODO(L1): 调用实际硬件驱动（machine.Pin / PWM / ADC / UART ...）');
+  L.push('        return True');
+  L.push('    def read_telemetry(self):');
+  L.push('        return {"state": self.state}  # TODO(L1): 附加实际回读量');
+  L.push('');
+  L.push('class ReadOnlyPeripheral(Peripheral):');
+  L.push('    """C 类外设：只读。执行权归确定性系统/人，L0 硬件互锁不可被软件旁路。"""');
+  L.push('    READONLY_OK = ("get_status", "read_telemetry", "status")');
+  L.push('    def guard(self, proc, args):');
+  L.push('        if proc not in self.READONLY_OK:');
+  L.push('            return ERR_READONLY, "C 类外设只读：执行权不暴露给 Agent"');
+  L.push('        return None, None');
+  L.push('    def execute(self, proc, args):');
+  L.push('        return True  # 只读过程由 read_telemetry 处理，无执行通道');
+  L.push('');
+  doc.peripherals.forEach(p=>{
+    const cls = clsEff(p);
+    const base = cls==='C' ? 'ReadOnlyPeripheral' : 'Peripheral';
+    const procs = cls==='C' ? (p.procedures||[]).filter(x=>/^(get|read|status)/.test(x)) : (p.procedures||[]);
+    L.push('# -- '+p.id+': '+p.name+' ['+cls+'类: '+ds(p.permission)+']'+(p.class!==cls?'（未完成三问评估，按 B 类保守处理）':''));
+    if((p.telemetry||[]).length) L.push('#   遥测: '+p.telemetry.join(', '));
+    (p.hw||[]).forEach(h=>{ L.push('#   硬件映射: '+ds(h)); });
+    (p.constraints||[]).forEach((c,i)=>{ L.push('#   约束'+(i+1)+') '+ds(c)); });
+    (p.interlocks||[]).forEach(c=>{ L.push('#   硬件互锁(L0, 软件不可旁路): '+ds(c)); });
+    L.push('class '+pyClsName(p.id)+'('+base+'):');
+    L.push('    PROCS = '+pyStr(procs));
+    L.push('    def __init__(self):');
+    const params = {}; (p.params||[]).forEach(pm=>{ params[pm.name]=[pm.min,pm.max]; });
+    L.push('        super().__init__(states='+pyStr(p.states||[])+', params='+pyStr(params)+')');
+    if(cls!=='C'){
+      L.push('    def guard(self, proc, args):');
+      let emitted = 0;
+      (p.rules||[]).filter(r=>r.type==='state_guard' && r.proc && (r.allowed||[]).length).forEach(r=>{
+        L.push('        if proc == '+pyStr(r.proc)+' and self.state not in ('+r.allowed.map(s=>pyStr(s)).join(', ')+',):');
+        L.push('            return ERR_STATE, '+pyStr(r.proc+' 只能在状态 ['+r.allowed.join('/')+'] 执行，当前: %s')+' % self.state');
+        emitted++;
+      });
+      (p.rules||[]).filter(r=>r.type==='rate_limit' && r.proc).forEach(r=>{
+        const ms = Math.max(0, parseInt(r.min_ms)||0);
+        L.push('        _last = self.last_call.get('+pyStr(r.proc)+')');
+        L.push('        if proc == '+pyStr(r.proc)+' and _last is not None and time.ticks_diff(time.ticks_ms(), _last) < '+ms+':');
+        L.push('            return ERR_RATE, '+pyStr(r.proc+' 调用间隔不得小于 '+ms+'ms'));
+        emitted++;
+      });
+      (p.rules||[]).filter(r=>r.type==='mutex' && r.proc && (r.blocked_by||[]).length).forEach(r=>{
+        const rst = r.reset_state || (p.states||['idle'])[0];
+        L.push('        if proc == '+pyStr(r.proc)+' and self.state != '+pyStr(rst)+' and self.last_exec in ('+r.blocked_by.map(s=>pyStr(s)).join(', ')+',):');
+        L.push('            return ERR_MUTEX, '+pyStr(r.proc+' 与 '+r.blocked_by.join('/')+' 互斥：请先回到 '+rst));
+        emitted++;
+      });
+      (p.rules||[]).filter(r=>r.type==='value_guard' && r.proc && r.param && r.requires_state).forEach(r=>{
+        const op = ['>','>=','<','<=','=='].includes(r.op) ? r.op : '>';
+        const lim = Number(r.limit); if(isNaN(lim)) return;
+        L.push('        _v = args.get('+pyStr(r.param)+')');
+        L.push('        if proc == '+pyStr(r.proc)+' and _v is not None and _v '+op+' '+lim+' and self.state != '+pyStr(r.requires_state)+':');
+        L.push('            return ERR_STATE, '+pyStr(r.param+op+lim+' 需要状态 '+r.requires_state+'，当前: %s')+' % self.state');
+        emitted++;
+      });
+      if((p.constraints||[]).length){
+        L.push('        # TODO(L2): 以下自然语言约束仍需人工/AI 落实（结构化规则已自动生成 '+emitted+' 条）:');
+        p.constraints.forEach((c,i)=>{ L.push('        #   '+(i+1)+') '+ds(c)); });
+      } else if(!emitted){
+        L.push('        # 无结构化规则与自然语言约束');
+      }
+      L.push('        return None, None');
+      L.push('    def execute(self, proc, args):');
+      L.push('        # TODO(L1): 实现硬件操作: '+ds(procs.join(' / ')||'（无过程）'));
+      L.push('        #   遥测回读: '+ds((p.telemetry||[]).join(', ')||'state')+'（在 read_telemetry 中返回）');
+      L.push('        return True');
+      L.push('    def read_telemetry(self):');
+      L.push('        # TODO(L1): 回读 '+ds((p.telemetry||[]).join(', ')||'实际状态'));
+      L.push('        return {"state": self.state}');
+    }
+    L.push('');
+  });
+  L.push('PERIPHERALS = {'+doc.peripherals.map(p=>pyStr(p.id)+': '+pyClsName(p.id)+'()').join(', ')+'}');
+  L.push('');
+  L.push('def handle(cmd):');
+  L.push('    try:');
+  L.push('        p = PERIPHERALS.get(cmd.get("p"))');
+  L.push('        if p is None:');
+  L.push('            return {"ok":0, "err":ERR_UNKNOWN, "reason":"未知外设: %s" % cmd.get("p")}');
+  L.push('        proc = cmd.get("proc") or ""');
+  L.push('        args = cmd.get("args") or {}');
+  L.push('        if proc == "read_telemetry":');
+  L.push('            return {"ok":1, "data":p.read_telemetry()}');
+  L.push('        err, reason = p.check_params(args)');
+  L.push('        if err: return {"ok":0, "err":err, "reason":reason}');
+  L.push('        err, reason = p.guard(proc, args)');
+  L.push('        if err: return {"ok":0, "err":err, "reason":reason}');
+  L.push('        p.execute(proc, args)');
+  L.push('        p.last_call[proc] = time.ticks_ms()');
+  L.push('        p.last_exec = proc');
+  L.push('        return {"ok":1}');
+  L.push('    except Exception as e:');
+  L.push('        return {"ok":0, "err":"EXCEPTION", "reason":str(e)}');
+  L.push('');
+  L.push('def main():');
+  L.push('    # 可选看门狗（A/B 类强烈建议；C 类安全回路与此无关，由 L0 硬件保障）:');
+  L.push('    # from machine import WDT');
+  L.push('    # wdt = WDT(timeout=500)');
+  L.push('    def out(obj):');
+  L.push('        sys.stdout.write(json.dumps(obj)+"\\n"); sys.stdout.flush()');
+  L.push('    out("safety_kernel ready")');
+  L.push('    while True:');
+  L.push('        line = sys.stdin.readline()');
+  L.push('        if not line:');
+  L.push('            time.sleep_ms(10)');
+  L.push('            continue');
+  L.push('        # wdt.feed()');
+  L.push('        try:');
+  L.push('            cmd = json.loads(line)');
+  L.push('        except Exception:');
+  L.push('            out({"ok":0,"err":"JSON","reason":"指令不是合法 JSON"})');
+  L.push('            continue');
+  L.push('        out(handle(cmd))');
+  L.push('');
+  L.push('if __name__ == "__main__":');
+  L.push('    main()  # 作为 main.py 部署时启动；被 test_injection 导入时不启动');
+  return L.join('\n')+'\n';
+}
+/* ---- MCP 桥接 (主机侧 Python) ---- */
+function buildMcpPy(doc, cfg){
+  const L = [];
+  let slug = pyId(doc.device.name); if(!slug || /^_+$/.test(slug)) slug='device';
+  L.push('# mcp_server.py — 自动生成：主机侧 MCP 桥接（L3 能力层，把外设暴露为 MCP 工具）');
+  L.push('# 设备: '+doc.device.name+' | 生成: '+doc.generated);
+  L.push('# 依赖: pip install mcp pyserial ｜ 运行: python mcp_server.py（在 Claude/Agent 中注册此 MCP）');
+  L.push('import json');
+  L.push('import serial');
+  L.push('from mcp.server.fastmcp import FastMCP');
+  L.push('');
+  L.push('PORT = '+pyStr(cfg.port||'/dev/ttyUSB0')+'  # TODO: 改成实际串口（macOS 形如 /dev/cu.usbserial-*）');
+  L.push('BAUD = '+(parseInt(cfg.baud)||115200));
+  L.push('ser = serial.Serial(PORT, BAUD, timeout=2)');
+  L.push('mcp = FastMCP('+pyStr(slug)+')');
+  L.push('');
+  L.push('def send(cmd):');
+  L.push('    """发一条 JSON 指令并等待一行 JSON 响应（固件 safety_kernel 协议）"""');
+  L.push('    ser.write((json.dumps(cmd) + "\\n").encode())');
+  L.push('    line = ser.readline().decode(errors="replace").strip()');
+  L.push('    try:');
+  L.push('        return json.loads(line)');
+  L.push('    except Exception:');
+  L.push('        return {"ok":0, "err":"IO", "reason":"无响应或非 JSON: %s" % line[:80]}');
+  L.push('');
+  doc.peripherals.forEach(p=>{
+    const cls = clsEff(p);
+    const cons = (p.constraints||[]).length ? '\n    约束: '+ds(p.constraints.join('；')) : '';
+    L.push('# -- '+p.id+': '+p.name+' ['+cls+'类]');
+    const used = {};
+    const mkName = base=>{ let n=base, i=2; while(used[n]){ n=base+'_'+i; i++; } used[n]=1; return n; };
+    if(cls!=='C'){
+      (p.procedures||[]).forEach(proc=>{
+        const fname = mkName(pyId(p.id)+'_'+pyId(proc));
+        const pm = procParam(p, proc);
+        if(pm){
+          L.push('@mcp.tool()');
+          L.push('def '+fname+'('+pyId(pm.name)+': '+pyType(pm.type)+'):');
+          L.push('    """'+ds(p.name)+' · '+ds(proc)+' · '+pm.name+' ∈ ['+pm.min+', '+pm.max+'] '+ds(pm.unit)+cons+'"""');
+          L.push('    return send({"p": '+pyStr(p.id)+', "proc": '+pyStr(proc)+', "args": {'+pyStr(pm.name)+': '+pyId(pm.name)+'}})');
+        } else {
+          L.push('@mcp.tool()');
+          L.push('def '+fname+'():');
+          L.push('    """'+ds(p.name)+' · '+ds(proc)+cons+'"""');
+          L.push('    return send({"p": '+pyStr(p.id)+', "proc": '+pyStr(proc)+', "args": {}})');
+        }
+        L.push('');
+      });
+    } else {
+      L.push('# ❌ C 类外设：只暴露只读工具，执行权归确定性系统/人');
+      (p.procedures||[]).filter(x=>/^(get|read|status)/.test(x)).forEach(proc=>{
+        const fname = mkName(pyId(p.id)+'_'+pyId(proc));
+        L.push('@mcp.tool()');
+        L.push('def '+fname+'():');
+        L.push('    """[只读] '+ds(p.name)+' · '+ds(proc)+cons+'"""');
+        L.push('    return send({"p": '+pyStr(p.id)+', "proc": '+pyStr(proc)+', "args": {}})');
+        L.push('');
+      });
+    }
+    const tname = mkName(pyId(p.id)+'_telemetry');
+    L.push('@mcp.tool()');
+    L.push('def '+tname+'():');
+    L.push('    """读取 '+ds(p.name)+' 遥测: '+ds((p.telemetry||[]).join(', ')||'state')+'"""');
+    L.push('    return send({"p": '+pyStr(p.id)+', "proc": "read_telemetry", "args": {}})');
+    L.push('');
+  });
+  L.push('if __name__ == "__main__":');
+  L.push('    mcp.run()');
+  return L.join('\n')+'\n';
+}
+/* ---- AI 实现提示词（Claude Code） ---- */
+function buildPromptMd(doc){
+  const cases = [];
+  doc.peripherals.forEach(p=>{
+    (p.params||[]).forEach(pm=>{
+      cases.push('| `'+p.id+'.'+pm.name+'` | 发送 `'+(pm.min-1)+'` 和 `'+(pm.max+1)+'` | `RANGE` 拒绝并给出理由 |');
+    });
+    if(p.class==='C') cases.push('| `'+p.id+'`（C 类） | 发送任意写过程（如 start/set_*） | `READONLY` 拒绝 |');
+    (p.constraints||[]).forEach(c=>{
+      cases.push('| `'+p.id+'` | 构造违反约束的场景：'+c.replace(/\|/g,'/')+' | `STATE`/`RATE` 拒绝并给出理由 |');
+    });
+  });
+  const cList = doc.peripherals.filter(p=>p.class==='C').map(p=>'- **'+p.name+' ('+p.id+')**：只读。'+(p.constraints.join('；')||'')).join('\n') || '- 无';
+  return '# 任务：实现「'+doc.device.name+'」固件驱动层（L1）与故障注入测试\n\n'
+  +'## 背景\n'
+  +'本项目的架构为五层（L4 Agent / L3 能力层 MCP / L2 约束执行层 / L1 驱动层 / L0 硬件互锁）。\n'
+  +'我已用工具生成：`manifest.json`（权威输入）、`safety_kernel.py`（L2 骨架，MicroPython）、`mcp_server.py`（L3 桥接）。\n\n'
+  +'## 不可违反的红线\n'
+  +'1. 校验层（check_params / guard）逻辑**只增不减**，所有拒绝路径必须保留并返回原因\n'
+  +'2. C 类外设永远不暴露执行原语：\n'+cList+'\n'
+  +'3. 硬件互锁（L0）相关功能不可以用软件模拟或旁路\n\n'
+  +'## Manifest（权威输入，以此为准）\n```json\n'+JSON.stringify(doc,null,2)+'\n```\n\n'
+  +'## 你要完成的工作\n'
+  +'1. 用 MicroPython `machine` 模块实现每个外设的 `execute()` 与 `read_telemetry()`（L1 驱动层）\n'
+  +'2. 把 Manifest `constraints` 中的自然语言规则逐条落实为 `guard()` 状态/时序守卫代码，每条代码注释对应约束编号\n'
+  +'3. 速率限制：利用 `last_call` 实现每过程最小间隔（按硬件手册设定）\n'
+  +'4. 运行已生成的 `test_injection.py`（覆盖下表用例），修复失败项，并按硬件实际扩展：\n\n'
+  +'| 目标 | 注入动作 | 期望结果 |\n|---|---|---|\n'+cases.join('\n')+'\n\n'
+  +'## 验收标准\n'
+  +'- 注入用例 **100% 被拦截**，正常指令全部通过\n'
+  +'- 每条拒绝都带可读 `reason`（这是给 AI Agent 的纠错信号）\n'
+  +'- 启用看门狗（建议 500ms），验证主循环卡死时复位\n';
+}
+/* ---- 故障注入测试 (CPython/MicroPython 兼容) ---- */
+function buildTestPy(doc){
+  const L = [];
+  L.push('# test_injection.py — 自动生成：故障注入测试（与 safety_kernel.py 同目录运行）');
+  L.push('# 设备: '+doc.device.name+' | 生成: '+doc.generated);
+  L.push('# 运行: python3 test_injection.py ｜ 期望: 全部 PASS，退出码 0');
+  L.push('import sys, json');
+  L.push('import time as _t');
+  L.push('if not hasattr(_t, "ticks_ms"): _t.ticks_ms = lambda: int(_t.time()*1000)');
+  L.push('if not hasattr(_t, "ticks_diff"): _t.ticks_diff = lambda a, b: a - b');
+  L.push('if not hasattr(_t, "sleep_ms"): _t.sleep_ms = lambda ms: None');
+  L.push('import safety_kernel as k');
+  L.push('');
+  L.push('results = []');
+  L.push('def check(name, resp, expect=None):');
+  L.push('    if expect is None:');
+  L.push('        ok = resp.get("ok") == 1');
+  L.push('    else:');
+  L.push('        ok = resp.get("ok") == 0 and resp.get("err") == expect and bool(resp.get("reason"))');
+  L.push('    results.append((name, ok, resp))');
+  L.push('');
+  doc.peripherals.forEach(p=>{
+    const cls = clsEff(p);
+    const procs = p.procedures||[];
+    L.push('# -- '+p.id+': '+p.name+' ['+cls+'类]');
+    (p.params||[]).forEach(pm=>{
+      const proc = procs.find(x=>{ const m = procParam(p,x); return m && m.name===pm.name; }) || procs[0] || 'write';
+      const mid = Math.round((pm.min+(pm.max-pm.min)/2)*100)/100;
+      const call = 'k.handle({"p": '+pyStr(p.id)+', "proc": '+pyStr(proc)+', "args": {'+pyStr(pm.name)+': ';
+      L.push('check('+pyStr(p.id+'.'+pm.name+' 越界下限 '+(pm.min-1)+' → RANGE')+', '+call+(pm.min-1)+'}}), "RANGE")');
+      L.push('check('+pyStr(p.id+'.'+pm.name+' 越界上限 '+(pm.max+1)+' → RANGE')+', '+call+(pm.max+1)+'}}), "RANGE")');
+      L.push('check('+pyStr(p.id+'.'+pm.name+' 正常值 '+mid)+', '+call+mid+'}}))');
+    });
+    (p.rules||[]).filter(r=>r.type==='state_guard' && r.proc && (r.allowed||[]).length).forEach(r=>{
+      const bad = (p.states||[]).find(s=>!(r.allowed||[]).includes(s));
+      if(!bad) return;
+      L.push('k.PERIPHERALS['+pyStr(p.id)+'].state = '+pyStr(bad));
+      L.push('check('+pyStr(p.id+'.'+r.proc+' @状态 '+bad)+', k.handle({"p": '+pyStr(p.id)+', "proc": '+pyStr(r.proc)+', "args": {}}), "STATE")');
+      L.push('k.PERIPHERALS['+pyStr(p.id)+'].state = '+pyStr((p.states||[''])[0]||''));
+    });
+    (p.rules||[]).filter(r=>r.type==='rate_limit' && r.proc).forEach(r=>{
+      L.push('k.PERIPHERALS['+pyStr(p.id)+'].last_call.clear()');
+      L.push('k.handle({"p": '+pyStr(p.id)+', "proc": '+pyStr(r.proc)+', "args": {}})  # 第一次放行');
+      L.push('check('+pyStr(p.id+'.'+r.proc+' 间隔<'+(r.min_ms||0)+'ms → RATE')+', k.handle({"p": '+pyStr(p.id)+', "proc": '+pyStr(r.proc)+', "args": {}}), "RATE")');
+      L.push('k.PERIPHERALS['+pyStr(p.id)+'].last_call.clear()');
+    });
+    (p.rules||[]).filter(r=>r.type==='mutex' && r.proc && (r.blocked_by||[]).length).forEach(r=>{
+      const rst = r.reset_state || (p.states||['idle'])[0];
+      const badState = (p.states||[]).find(s=>s!==rst) || 'running';
+      L.push('k.PERIPHERALS['+pyStr(p.id)+'].state = '+pyStr(badState));
+      L.push('k.PERIPHERALS['+pyStr(p.id)+'].last_exec = '+pyStr(r.blocked_by[0]));
+      L.push('check('+pyStr(p.id+'.'+r.proc+' 与 '+r.blocked_by[0]+' 互斥 → MUTEX')+', k.handle({"p": '+pyStr(p.id)+', "proc": '+pyStr(r.proc)+', "args": {}}), "MUTEX")');
+      L.push('k.PERIPHERALS['+pyStr(p.id)+'].state = '+pyStr(rst));
+      L.push('k.PERIPHERALS['+pyStr(p.id)+'].last_exec = None');
+    });
+    (p.rules||[]).filter(r=>r.type==='value_guard' && r.proc && r.param && r.requires_state).forEach(r=>{
+      const op = ['>','>=','<','<=','=='].includes(r.op) ? r.op : '>';
+      const lim = Number(r.limit); if(isNaN(lim)) return;
+      let v = (op==='>') ? lim+1 : (op==='<') ? lim-1 : lim;
+      const pm = (p.params||[]).find(x=>x.name===r.param);
+      if(pm){ v = Math.max(pm.min, Math.min(pm.max, v)); }
+      const ok2 = (op==='>') ? v>lim : (op==='>=') ? v>=lim : (op==='<') ? v<lim : (op==='<=') ? v<=lim : v===lim;
+      if(!ok2){ L.push('# 跳过 '+p.id+'.'+r.proc+' 参数条件注入：范围内无违规值'); return; }
+      const badState = (p.states||[]).find(s=>s!==r.requires_state);
+      if(!badState){ L.push('# 跳过 '+p.id+'.'+r.proc+' 参数条件注入：无可用违规状态'); return; }
+      L.push('k.PERIPHERALS['+pyStr(p.id)+'].state = '+pyStr(badState));
+      L.push('check('+pyStr(p.id+'.'+r.proc+' '+r.param+op+lim+' @状态 '+badState+' → STATE')+', k.handle({"p": '+pyStr(p.id)+', "proc": '+pyStr(r.proc)+', "args": {'+pyStr(r.param)+': '+v+'}}), "STATE")');
+      L.push('k.PERIPHERALS['+pyStr(p.id)+'].state = '+pyStr((p.states||[''])[0]||''));
+    });
+    if(cls==='C'){
+      L.push('check('+pyStr(p.id+' 写过程 → READONLY')+', k.handle({"p": '+pyStr(p.id)+', "proc": "start", "args": {}}), "READONLY")');
+    }
+    L.push('check('+pyStr(p.id+' 遥测读取')+', k.handle({"p": '+pyStr(p.id)+', "proc": "read_telemetry", "args": {}}))');
+    L.push('');
+  });
+  L.push('check("未知外设 → UNKNOWN", k.handle({"p": "__nope__", "proc": "x", "args": {}}), "UNKNOWN")');
+  L.push('');
+  L.push('failed = [r for r in results if not r[1]]');
+  L.push('for name, ok, resp in results:');
+  L.push('    print(("PASS " if ok else "FAIL ") + name + ("" if ok else "  -> " + json.dumps(resp)))');
+  L.push('print("----")');
+  L.push('print("通过 %d/%d" % (len(results)-len(failed), len(results)))');
+  L.push('sys.exit(1 if failed else 0)');
+  return L.join('\n')+'\n';
+}
+/* ---- 无硬件全栈演练（真实加载生成的 MCP 桥接 + 固件主循环） ---- */
+function buildLoopbackPy(doc){
+  const L = [];
+  L.push('# loopback_demo.py — 自动生成：无硬件全栈演练');
+  L.push('# 设备: '+doc.device.name+' | 生成: '+doc.generated);
+  L.push('# 原理: 固件主循环作为子进程拉起（stdin/stdout 管道 = 虚拟串口）；');
+  L.push('#       注入假 serial/mcp 模块后真实 import 生成的 mcp_server.py ——');
+  L.push('#       代码路径与接真实开发板完全一致，仅传输介质不同。');
+  L.push('# 运行: python3 loopback_demo.py（与 safety_kernel.py / mcp_server.py 同目录）');
+  L.push('import json, subprocess, sys, types, os');
+  L.push('');
+  L.push('HERE = os.path.dirname(os.path.abspath(__file__))');
+  L.push('proc = subprocess.Popen([sys.executable, "-u", os.path.join(HERE, "safety_kernel.py")],');
+  L.push('                        stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, bufsize=1)');
+  L.push('print("固件启动:", proc.stdout.readline().strip())');
+  L.push('');
+  L.push('class FakeSerial:');
+  L.push('    """把 MCP 桥接的串口读写转接到固件子进程管道"""');
+  L.push('    def __init__(self, port, baud, timeout=None): pass');
+  L.push('    def write(self, data):');
+  L.push('        proc.stdin.write(data.decode()); proc.stdin.flush()');
+  L.push('    def readline(self):');
+  L.push('        return proc.stdout.readline().encode()');
+  L.push('_fs = types.ModuleType("serial"); _fs.Serial = FakeSerial; sys.modules["serial"] = _fs');
+  L.push('');
+  L.push('class FakeMCP:');
+  L.push('    def __init__(self, name): self.name = name; self.tools = {}');
+  L.push('    def tool(self):');
+  L.push('        def deco(fn): self.tools[fn.__name__] = fn; return fn');
+  L.push('        return deco');
+  L.push('    def run(self): pass');
+  L.push('_fm = types.ModuleType("mcp"); _fms = types.ModuleType("mcp.server"); _fmf = types.ModuleType("mcp.server.fastmcp")');
+  L.push('_fmf.FastMCP = FakeMCP; _fms.fastmcp = _fmf; _fm.server = _fms');
+  L.push('sys.modules["mcp"] = _fm; sys.modules["mcp.server"] = _fms; sys.modules["mcp.server.fastmcp"] = _fmf');
+  L.push('');
+  L.push('sys.path.insert(0, HERE)');
+  L.push('import mcp_server as bridge');
+  L.push('print("MCP 桥接已加载，注册工具 %d 个: %s" % (len(bridge.mcp.tools), ", ".join(sorted(bridge.mcp.tools))))');
+  L.push('');
+  L.push('results = []');
+  L.push('def check(name, resp, expect=None):');
+  L.push('    ok = (resp.get("ok")==1) if expect is None else (resp.get("ok")==0 and resp.get("err")==expect)');
+  L.push('    results.append((name, ok, resp))');
+  L.push('def demo(name, resp):');
+  L.push('    print("DEMO %-46s -> %s" % (name, json.dumps(resp, ensure_ascii=False)))');
+  L.push('def find_tool(prefix):');
+  L.push('    if prefix in bridge.mcp.tools: return prefix');
+  L.push('    for t in bridge.mcp.tools:');
+  L.push('        if t.startswith(prefix): return t');
+  L.push('    return None');
+  L.push('');
+  doc.peripherals.forEach(p=>{
+    const cls = clsEff(p);
+    L.push('print("\\n=== '+ds(p.id)+': '+ds(p.name)+' ['+cls+'类] ===")');
+    (p.params||[]).forEach(pm=>{
+      const proc = (p.procedures||[]).find(x=>{ const m = procParam(p,x); return m && m.name===pm.name; }) || (p.procedures||[])[0] || 'write';
+      L.push('check('+pyStr(p.id+'.'+pm.name+' 越界上限(经MCP桥) → RANGE')+', bridge.send({"p": '+pyStr(p.id)+', "proc": '+pyStr(proc)+', "args": {'+pyStr(pm.name)+': '+(pm.max+1)+'}}), "RANGE")');
+    });
+    if(cls==='C'){
+      L.push('check('+pyStr(p.id+' 写过程(经MCP桥) → READONLY')+', bridge.send({"p": '+pyStr(p.id)+', "proc": "start", "args": {}}), "READONLY")');
+    }
+    L.push('_t = find_tool('+pyStr(pyId(p.id)+'_telemetry')+')');
+    L.push('check('+pyStr(p.id+' 遥测(经MCP工具)')+', bridge.mcp.tools[_t]() if _t else {"ok":0,"err":"NO_TOOL","reason":"未注册遥测工具"})');
+    (p.procedures||[]).forEach(proc=>{
+      if(cls==='C' && !/^(get|read|status)/.test(proc)) return;
+      const pm = procParam(p, proc);
+      if(pm){
+        const mid = Math.round((pm.min+(pm.max-pm.min)/2)*100)/100;
+        L.push('demo('+pyStr(proc+'('+pm.name+'='+mid+')')+', bridge.send({"p": '+pyStr(p.id)+', "proc": '+pyStr(proc)+', "args": {'+pyStr(pm.name)+': '+mid+'}}))');
+      } else {
+        L.push('demo('+pyStr(proc+'()')+', bridge.send({"p": '+pyStr(p.id)+', "proc": '+pyStr(proc)+', "args": {}}))');
+      }
+    });
+    L.push('');
+  });
+  L.push('failed = [r for r in results if not r[1]]');
+  L.push('print("\\n---- 全栈确定性校验 ----")');
+  L.push('for name, ok, resp in results:');
+  L.push('    print(("PASS " if ok else "FAIL ") + name + ("" if ok else "  -> " + json.dumps(resp, ensure_ascii=False)))');
+  L.push('print("通过 %d/%d" % (len(results)-len(failed), len(results)))');
+  L.push('print("说明: MCP 桥接代码路径与真实串口场景完全一致，仅传输介质为子进程管道；接开发板后改 PORT 即可复用。")');
+  L.push('proc.terminate()');
+  L.push('sys.exit(1 if failed else 0)');
+  return L.join('\n')+'\n';
+}
+/* ---- 设计报告（Markdown，汇总全项目） ---- */
+const REQ_TEXT = {
+  arch:{sensor_node:'传感器节点（采集/上报）', controller:'控制器（开关/执行）', gateway:'网关（汇聚/转发）', portable:'便携设备（手持/穿戴）', panel:'带屏终端（人机交互）', robot:'机器人/运动平台'},
+  power:{usb:'USB 5V 常供', battery:'锂电池（可充电）', aa:'AA/干电池（更换式）', dc:'DC 12~24V 工业电源'},
+  wireless:{none:'不需要', wifi_bt:'WiFi + 蓝牙', ble:'仅蓝牙 BLE', '4g':'4G Cat1（插卡）', lora:'LoRa 自组网', gps:'GPS/北斗定位'},
+  temp:{indoor:'室内 0~45°C', industrial:'工业 -20~70°C', outdoor:'户外 -40~85°C'},
+  display:{none:'无显示', oled:'0.96寸 OLED 单色', tft:'1.14寸 TFT 彩屏', eink:'2.13寸 电子墨水屏', rgb:'4.3寸 RGB 触摸屏'},
+  storage:{none:'不需要', flash:'NOR Flash 16MB', eeprom:'EEPROM 32KB', fram:'FRAM 铁电（10^14 次）', tf:'TF 卡'}
+};
+const FUNC_TEXT = {th:'温湿度', press:'气压', imu:'运动/姿态', lux:'光照', temp:'接触测温', pir:'人体感应', weight:'称重', curr:'电流监测', gas:'气体/烟雾', mic:'声音采集', audio:'播放提示音'};
+const MOTOR_TEXT = {dc:'直流电机', step:'步进电机', servo:'舵机', relay:'继电器(强电)', mos:'MOSFET(低压负载)', rgb:'RGB灯', buz:'蜂鸣器'};
+function reqText(group, v){ return (REQ_TEXT[group]||{})[v] || v || '—'; }
+function ruleText(r){
+  if(r.type==='state_guard') return '「'+r.proc+'」仅允许在状态 ['+(r.allowed||[]).join('/')+'] 执行（否则 STATE 拒绝）';
+  if(r.type==='rate_limit') return '「'+r.proc+'」最小调用间隔 '+(r.min_ms||0)+'ms（否则 RATE 拒绝）';
+  if(r.type==='mutex') return '「'+r.proc+'」与「'+(r.blocked_by||[]).join('/')+'」互斥：须先回到 '+(r.reset_state||'复位态')+'（否则 MUTEX 拒绝）';
+  if(r.type==='value_guard') return '「'+r.proc+'」当 '+r.param+' '+(r.op||'>')+' '+r.limit+' 时必须处于状态 '+r.requires_state+'（否则 STATE 拒绝）';
+  return r.type;
+}
+function buildReportMd(doc){
+  const r = state.req||{};
+  const L = [];
+  L.push('# '+doc.device.name+' — 智能硬件设计报告');
+  L.push('');
+  L.push('> 生成: '+doc.generated+' ｜ 工具: 硬件选型与BOM工具（'+doc.schema+'）');
+  L.push('');
+  L.push('## 1. 需求摘要');
+  L.push('');
+  L.push('| 项目 | 选择 |');
+  L.push('|---|---|');
+  L.push('| 产品形态 | '+reqText('arch', r.arch)+' |');
+  L.push('| 供电方式 | '+reqText('power', r.power)+' |');
+  L.push('| 无线通信 | '+reqText('wireless', r.wireless)+' |');
+  L.push('| 工作温度 | '+reqText('temp', r.temp)+' |');
+  L.push('| 显示屏 | '+reqText('display', r.display)+' |');
+  L.push('| 数据存储 | '+reqText('storage', r.storage)+' |');
+  L.push('| RTC 掉电走时 | '+(r.rtc?'需要':'不需要')+' | 低功耗优先 | '+(r.lowpower?'是':'否')+' | 摄像头 | '+(r.camera?'需要':'不需要')+' |');
+  L.push('| 传感/音频功能 | '+((r.funcs||[]).map(f=>FUNC_TEXT[f]||f).join('、')||'无')+' |');
+  L.push('| 执行器 | '+((r.motors||[]).map(m=>MOTOR_TEXT[m]||m).join('、')||'无')+' |');
+  L.push('| 成本目标 | '+(r.cost?('¥'+r.cost+' /台'):'未设定')+' |');
+  L.push('');
+  L.push('## 2. 器件选型与 BOM');
+  L.push('');
+  L.push('| 槽位 | 选中器件 | 数量 | 参考价 | 寿命风险 |');
+  L.push('|---|---|---|---|---|');
+  let cost = 0;
+  (state.slots||[]).forEach(s=>{
+    if(s.skip){ L.push('| '+(s.title||s.key)+' | （跳过） | | | |'); return; }
+    const d = DBMAP[s.selected]; if(!d) return;
+    cost += (d.price||0)*(s.qty||1);
+    L.push('| '+(s.title||s.key)+' | '+d.name+' | '+(s.qty||1)+' | ¥'+((d.price||0)*(s.qty||1)).toFixed(2)+' | '+(d.risk?d.risk.split('：')[0]:'—')+' |');
+  });
+  (state.bomCustom||[]).forEach(c=>{
+    cost += (c.price||0)*(c.qty||1);
+    L.push('| 自定义 | '+c.name+' | '+(c.qty||1)+' | ¥'+((c.price||0)*(c.qty||1)).toFixed(2)+' | — |');
+  });
+  L.push('| **合计** | | | **¥'+cost.toFixed(2)+'** | |');
+  if((state.snapshots||[]).length){
+    L.push('');
+    L.push('方案快照对比：'+state.snapshots.map(s=>s.name+'（¥'+s.metrics.cost.toFixed(2)+' / '+s.metrics.avgMa+'mA）').join(' ｜ '));
+  }
+  L.push('');
+  L.push('## 3. 功耗与降额');
+  L.push('');
+  const rows = powerRows();
+  let totAvg=0, totW=0; rows.forEach(x=>{ totAvg+=x.avg; totW+=x.avg*x.d.v/1000; });
+  const isBatt = r.power==='battery'||r.power==='aa';
+  L.push('- 平均电流 ≈ **'+totAvg.toFixed(1)+' mA**，总功耗 ≈ **'+totW.toFixed(2)+' W**（不含电机/外接负载）');
+  if(isBatt) L.push('- 电池 '+state.power.batteryMah+'mAh × 0.85 ÷ 平均电流 ≈ **'+(totAvg>0?(state.power.batteryMah*0.85/totAvg).toFixed(0):'—')+' 小时**续航');
+  else L.push('- 市电供电：电源适配器按 ≥'+(totAvg*2/1000).toFixed(1)+'A 选型（一倍裕量）');
+  L.push('- 降额：电容耐压 2 倍规则；电流器件按 70% 使用；温度上限按环境+温升+20°C 裕量');
+  L.push('');
+  L.push('## 4. 控制架构（五层 + A/B/C 权限）');
+  L.push('');
+  L.push('L4 AI Agent → L3 能力层（Manifest/MCP）→ L2 约束执行层（Safety Kernel，确定性校验）→ L1 驱动层 → L0 硬件互锁（AI 物理够不着）。');
+  L.push('');
+  L.push('| 外设 | id | 类别 | AI 权限 | 状态 | 参数 | 过程 | 硬件互锁 |');
+  L.push('|---|---|---|---|---|---|---|---|');
+  doc.peripherals.forEach(p=>{
+    L.push('| '+p.name+' | `'+p.id+'` | **'+p.class+'** | '+p.permission+' | '+(p.states||[]).join('/')+' | '+(p.params||[]).map(pm=>pm.name+'['+pm.min+'~'+pm.max+']').join('、')+' | '+(p.procedures||[]).join('、')+' | '+((p.interlocks||[]).join('；')||'—')+' |');
+  });
+  const cList = doc.peripherals.filter(p=>p.class==='C');
+  L.push('');
+  L.push('**红线外设（C 类，AI 只读）**：'+(cList.length?cList.map(p=>p.name+'（'+((p.interlocks||[]).join('；')||'互锁待落实')+'）').join('；'):'无'));
+  L.push('');
+  L.push('## 5. 安全规则清单（固件自动执行）');
+  L.push('');
+  doc.peripherals.forEach(p=>{
+    const rules = (p.rules||[]).map(ruleText);
+    const nl = (p.constraints||[]).map(c=>c+'（自然语言，由 L1 实现时落实）');
+    if(!rules.length && !nl.length) return;
+    L.push('- **'+p.name+'**');
+    rules.concat(nl).forEach(t=>L.push('  - '+t));
+  });
+  L.push('');
+  L.push('## 6. 验证清单');
+  L.push('');
+  let nRange=0, nState=0, nRate=0, nMutex=0, nReadonly=0, nOk=0;
+  doc.peripherals.forEach(p=>{
+    nRange += (p.params||[]).length*2; nOk += (p.params||[]).length + 1;
+    nState += (p.rules||[]).filter(x=>x.type==='state_guard').length + (p.rules||[]).filter(x=>x.type==='value_guard').length;
+    nRate += (p.rules||[]).filter(x=>x.type==='rate_limit').length;
+    nMutex += (p.rules||[]).filter(x=>x.type==='mutex').length;
+    if(p.class==='C') nReadonly++;
+  });
+  L.push('自动生成的故障注入用例（`test_injection.py`）：');
+  L.push('');
+  L.push('| 类型 | 用例数 | 期望 |');
+  L.push('|---|---|---|');
+  L.push('| 参数越界 | '+nRange+' | RANGE 拒绝 |');
+  L.push('| 状态/条件违规 | '+nState+' | STATE 拒绝 |');
+  L.push('| 超速调用 | '+nRate+' | RATE 拒绝 |');
+  L.push('| 互斥违规 | '+nMutex+' | MUTEX 拒绝 |');
+  L.push('| C 类写操作 | '+nReadonly+' | READONLY 拒绝 |');
+  L.push('| 正常路径+遥测 | '+nOk+' | 放行 |');
+  L.push('| 未知外设 | 1 | UNKNOWN 拒绝 |');
+  L.push('');
+  L.push('验证阶梯：① `loopback_demo.py` 无硬件全栈演练 → ② `test_injection.py` 注入 100% 拦截 → ③ 刷机 + `firmware_prompt.md` 落实 L1 → ④ `mcp_server.py` 接入 Agent。');
+  L.push('');
+  L.push('## 7. 产物清单');
+  L.push('');
+  L.push('`safety_kernel.py`（L2 固件）｜ `manifest.json`（权威输入）｜ `mcp_server.py`（L3 桥接）｜ `test_injection.py`（注入测试）｜ `loopback_demo.py`（全栈演练）｜ `firmware_prompt.md`（AI 实现提示词）');
+  return L.join('\n')+'\n';
+}
+function buildArtifacts(doc, cfg){
+  return {
+    kernel:{file:'safety_kernel.py', label:'固件 Safety Kernel (MicroPython)', text:buildKernelPy(doc)},
+    manifest:{file:(state.name||'device')+'_manifest.json', label:'Manifest JSON', text:JSON.stringify(doc,null,2)},
+    mcp:{file:'mcp_server.py', label:'MCP 桥接 (Python)', text:buildMcpPy(doc,cfg)},
+    test:{file:'test_injection.py', label:'故障注入测试 (Python)', text:buildTestPy(doc)},
+    loopback:{file:'loopback_demo.py', label:'无硬件全栈演练 (Python)', text:buildLoopbackPy(doc)},
+    prompt:{file:'firmware_prompt.md', label:'AI 实现提示词 (Claude Code)', text:buildPromptMd(doc)},
+    report:{file:(state.name||'device')+'_设计报告.md', label:'设计报告 (Markdown)', text:buildReportMd(doc)},
+  };
+}
+function renderCodegen(){
+  const doc = buildManifestDoc();
+  state.agent.codegen = state.agent.codegen || {baud:115200, port:'/dev/ttyUSB0'};
+  const cfg = state.agent.codegen;
+  const arts = buildArtifacts(doc, cfg);
+  cgArtifacts = arts;
+  const mcu = (state.slots||[]).find(s=>s.key==='mcu' && !s.skip);
+  const mcuName = mcu && DBMAP[mcu.selected] ? DBMAP[mcu.selected].name : '（第 3 步未选主控）';
+  const counts = {A:0,B:0,C:0};
+  let unknown = 0;
+  doc.peripherals.forEach(p=>{ if(counts[p.class]!=null) counts[p.class]++; else unknown++; });
+  const tabs = Object.keys(arts).map(k=>'<div class="chk'+(cgTab===k?' on':'')+'" onclick="app.cgTabSet(\''+k+'\')">'+arts[k].label+'</div>').join('');
+  const cur = arts[cgTab] || arts.kernel;
+  const warnUnknown = unknown ? '<div class="msg warn">⚠ '+unknown+' 个外设未完成三问评估，已按 B 类保守处理（回第 8 页完成评估更准确）。</div>' : '';
+  document.getElementById('main').innerHTML =
+  '<div class="card"><div class="msg info"><b>流水线</b>：Manifest（第 8 页）→ <b>safety_kernel.py</b>（L2 固件约束层）→ <b>mcp_server.py</b>（L3 MCP 桥接）→ Agent 连接。'
+  +'骨架中所有 <code>TODO(L1)</code> 由 <b>firmware_prompt.md</b> 交给 Claude Code 完成；范围校验已自动生成，C 类外设只读。</div>'
+  +warnUnknown
+  +'<div class="kv" style="margin-top:6px"><div class="k">主控</div><div>'+esc(mcuName)+'</div>'
+  +'<div class="k">外设统计</div><div>A 类 '+counts.A+' ｜ B 类 '+counts.B+' ｜ C 类 '+counts.C+'（C 类不生成执行工具）</div>'
+  +'<div class="k">串口</div><div style="display:flex;gap:8px;flex-wrap:wrap"><input type="text" style="max-width:200px" value="'+esc(cfg.port)+'" onchange="app.cgSet(\'port\',this.value)"><input type="number" style="max-width:120px" value="'+cfg.baud+'" onchange="app.cgSet(\'baud\',this.value)"></div></div></div>'
+  +'<div class="card"><div class="dbtools">'+tabs+'<div class="spacer"></div>'
+  +'<button class="btn" onclick="app.cgCopy()">📋 复制</button>'
+  +'<button class="btn" onclick="app.cgDownload()">📥 下载当前</button>'
+  +'<button class="btn primary" onclick="app.cgDownloadAll()">📥 下载全部 ('+Object.keys(arts).length+' 个文件)</button></div>'
+  +'<div class="hint" style="margin-bottom:6px">'+cur.label+' → <b>'+esc(cur.file)+'</b>（'+cur.text.split('\n').length+' 行）</div>'
+  +'<textarea id="cgView" readonly style="min-height:420px;font-family:Menlo,monospace;font-size:12px">'+esc(cur.text)+'</textarea></div>'
+  +'<div class="card"><h2>使用步骤</h2><div class="hint" style="line-height:2">'
+  +'1️⃣ 无硬件全栈演练：<code>python3 loopback_demo.py</code> —— 真实加载 MCP 桥接+固件主循环，确定性校验 100% PASS 再继续<br>'
+  +'2️⃣ 约束单元验证：<code>python3 test_injection.py</code> —— 故障注入 100% 拦截<br>'
+  +'3️⃣ 把 <b>safety_kernel.py</b> 刷入开发板（MicroPython 固件，mpremote / Thonny）<br>'
+  +'4️⃣ 把 <b>firmware_prompt.md</b> + manifest.json 发给 Claude Code，完成 L1 驱动与剩余约束<br>'
+  +'5️⃣ 主机 <code>pip install mcp pyserial</code>，改串口后运行 <b>mcp_server.py</b>，在 Claude/Agent 中注册<br>'
+  +'6️⃣ 开始用自然语言安全控制硬件</div></div>';
+}
+
+/* ---- JSON 编辑弹窗 ---- */
+let modalMode = null;
+function openModal(title, text, mode){
+  modalMode = mode;
+  document.getElementById('modalTitle').textContent = title;
+  document.getElementById('modalText').value = text;
+  document.getElementById('modal').style.display = 'flex';
+}
+function validItem(o){ return o && typeof o.id==='string' && o.id && typeof o.name==='string' && o.name && typeof o.cat==='string' && o.cat && isFinite(Number(o.price)); }
+function afterDBChange(){ saveDB(); rebuildMap(); sanitizeSlots(); save(); }
+
+/* ================= 操作 ================= */
+const app = {
+  setName(v){ state.name=v; save(); },
+  req(k,v){ state.req[k]=v; state.slots=null; save(); renderStep1(); },
+  reqBool(k){ state.req[k]=!state.req[k]; state.slots=null; save(); renderStep1(); },
+  toggle(group, id){ const a=state.req[group]; const i=a.indexOf(id);
+    if(i>=0) a.splice(i,1); else a.push(id);
+    state.slots=null; save(); renderStep1(); },
+  goto(i){ ensureSlots(); curStep=i; renderNav();
+    [renderHome,renderStep1,renderStep2,renderStep3,renderStep4,renderStep5,renderDB,renderArch,renderManifest,renderCodegen][i]();
+    window.scrollTo(0,0); },
+  homeDemo(){ app.pExample(); app.goto(0); },
+  mcuTemplate(){ const mt = findMcuTpl();
+    if(!mt){ alert('请先在第 4 步（器件选型）选择主控'); return; }
+    const have = {}; state.agent.peripherals.forEach(p=>have[p.id]=1);
+    const added = mt.tpl.peripherals.filter(tp=>!have[tp.id]).map(tp=>JSON.parse(JSON.stringify(tp)));
+    if(!added.length){ alert('该主控的模板外设已全部存在，无需重复添加'); return; }
+    added.forEach(p=>state.agent.peripherals.push(p));
+    save(); renderManifest();
+    alert('已按 '+mt.tpl.chip+' 模板添加 '+added.length+' 个外设：\n'+added.map(p=>'· '+p.name+'（'+p.id+'）').join('\n')+'\n\n⚠ 引脚映射见各卡片「硬件映射 hw」，请按开发板实际核对。'); },
+  actTemplate(key){ const item = findActTpls().find(a=>a.key===key);
+    if(!item){ alert('未找到该槽位的模板（槽位或选型已变化）'); return; }
+    if(state.agent.peripherals.some(p=>p.id===item.tp.id)){ alert('外设「'+item.tp.name+'」已存在，无需重复添加'); return; }
+    state.agent.peripherals.push(JSON.parse(JSON.stringify(item.tp)));
+    save(); renderManifest();
+    const cls = pCls(item.tp);
+    alert('已预填外设「'+item.tp.name+'」（'+cls+' 类）\n\n'+(cls==='C' ? '⚠ 这是红线外设：AI 只读，通断归固化逻辑/L0 硬件互锁。\n' : '')+'引脚与互锁措辞请按原理图核对。'); },
+  pick(key,id){ const s=state.slots.find(x=>x.key===key); if(s){ s.selected=id; save(); renderStep3(); } },
+  slotField(key,f,v){ const s=state.slots.find(x=>x.key===key); if(s){ if(f==='qty') v=Math.max(1,parseInt(v)||1); s[f]=v; save(); } },
+  toggleSkip(key){ const s=state.slots.find(x=>x.key===key); if(s){ s.skip=!s.skip; save(); renderStep3(); } },
+  duty(key,v){ state.power.duty[key]=Math.min(100,Math.max(0,Number(v)||0)); save(); renderStep4(); },
+  actOv(key,v){ state.power.actOv[key]=Math.max(0,Number(v)||0); save(); renderStep4(); },
+  powerField(f,v){ state.power[f]=Number(v)||0; save(); renderStep4(); },
+  bomQty(ref,v){ v=Math.max(0,parseInt(v)||0);
+    if(String(ref).charAt(0)==='c'){ const c=state.bomCustom[Number(String(ref).slice(1))]; if(c) c.qty=v; }
+    else { const s=state.slots.find(x=>x.key===ref); if(s) s.qty=Math.max(1,v); }
+    save(); renderStep5(); },
+  addCustom(){ state.bomCustom.push({cat:'自定义', name:'结构件/线材', spec:'', pkg:'', qty:1, price:0, note:''}); save(); renderStep5(); },
+  delCustom(i){ state.bomCustom.splice(i,1); save(); renderStep5(); },
+  customField(i,f,v){ const c=state.bomCustom[i]; if(!c) return;
+    if(f==='price'||f==='qty') v=Math.max(0,Number(v)||0); c[f]=v; save(); if(f==='price'||f==='qty') renderStep5(); },
+  exportCSV(){
+    const rows = bomRows();
+    const head = ['序号','类别','型号','关键参数','封装','数量','单价(¥)','小计(¥)','寿命风险','备选料','备注'];
+    const q = s => '"'+String(s==null?'':s).replace(/"/g,'""')+'"';
+    let csv = '﻿'+head.join(',')+'\n';
+    rows.forEach((r,i)=>{ csv += [i+1, r.cat, r.name, r.spec, r.pkg, r.qty, r.price, (r.qty*r.price).toFixed(2), r.risk||'', r.alt||'', r.note||''].map(q).join(',')+'\n'; });
+    const total = rows.reduce((a,r)=>a+r.qty*r.price,0);
+    csv += ['','','','','','合计', total.toFixed(2),'','','',''].map(q).join(',')+'\n';
+    download(csv, (state.name||'BOM')+'_BOM.csv', 'text/csv;charset=utf-8');
+  },
+  exportJSON(){ download(JSON.stringify(state,null,2), (state.name||'项目')+'.json', 'application/json'); },
+  importJSON(input){
+    const f = input.files[0]; if(!f) return;
+    const rd = new FileReader();
+    rd.onload = ()=>{ try{ const s=JSON.parse(rd.result);
+        if(s && s.req){ state=s; ensureSlots(); save();
+          document.getElementById('pname').value=state.name||'';
+          app.goto(0); }
+        else alert('文件格式不正确'); }catch(e){ alert('解析失败：'+e.message); } };
+    rd.readAsText(f); input.value='';
+  },
+  reset(){ if(confirm('确定重置？将清空当前所有选择与修改（器件库改动保留）。')){ localStorage.removeItem('hwsel-v1'); location.reload(); } },
+  /* ---- 器件数据库页 ---- */
+  pickFromDB(key,id){ const s=state.slots.find(x=>x.key===key); if(s){ s.selected=id; save(); renderDB(); } },
+  dbFilter(v){ dbQuery=v; renderDB(); const el=document.querySelector('.dbtools input[type=text]'); if(el){ el.focus(); el.setSelectionRange(el.value.length, el.value.length); } },
+  dbCat(v){ dbCat=v; renderDB(); },
+  dbUrl(v){ localStorage.setItem('hwsel-db-url', v); },
+  refreshDB(){
+    const url = (localStorage.getItem('hwsel-db-url')||'').trim();
+    if(!url){ alert('请先填写器件库 JSON 远程地址。\n\n托管建议：把库 JSON 放到 GitHub 仓库，用 raw 链接（raw.githubusercontent.com）或 jsDelivr 链接，二者均允许跨域。'); return; }
+    const oldDB = DB;
+    fetch(url, {cache:'no-store'}).then(r=>{ if(!r.ok) throw new Error('HTTP '+r.status); return r.json(); })
+    .then(a=>{
+      if(!Array.isArray(a) || !a.length || !validItem(a[0])) throw new Error('JSON 结构不符合器件库格式（需为数组，元素含 id/name/cat/price）');
+      DB = a; afterDBChange(); renderDB();
+      alert('✅ 刷新成功：'+a.length+' 颗器件已载入，选型已按 id 自动匹配。');
+    })
+    .catch(e=>{ DB = oldDB; alert('刷新失败：'+e.message+'\n\n请检查：1) 地址可公开访问 2) 允许跨域（GitHub raw / jsDelivr 均可）3) JSON 格式正确'); });
+  },
+  /* ---- 方案快照 ---- */
+  snapSave(){ ensureSlots();
+    const rows = powerRows();
+    let totAvg=0, totW=0; rows.forEach(r=>{ totAvg+=r.avg; totW+=r.avg*r.d.v/1000; });
+    let cost=0; (state.slots||[]).forEach(s=>{ if(!s.skip&&DBMAP[s.selected]) cost+=(DBMAP[s.selected].price||0)*(s.qty||1); });
+    (state.bomCustom||[]).forEach(c=>{ cost+=(c.price||0)*(c.qty||1); });
+    const isBatt = state.req.power==='battery'||state.req.power==='aa';
+    const lifeH = isBatt && totAvg>0 ? Math.round(state.power.batteryMah*0.85/totAvg) : null;
+    const mcu = (state.slots||[]).find(s=>s.key==='mcu'&&!s.skip);
+    const slots = {}; state.slots.forEach(s=>{ slots[s.key] = s.skip?'(跳过)':s.selected; });
+    state.snapshots.push({name:'方案'+String.fromCharCode(65+(state.snapshots.length%26)), ts:Date.now(), reqPower:state.req.power,
+      slots:slots, metrics:{cost:Math.round(cost*100)/100, avgMa:Math.round(totAvg*10)/10, watts:Math.round(totW*100)/100, lifeH:lifeH,
+        mcu:mcu&&DBMAP[mcu.selected]?DBMAP[mcu.selected].name:'—'}});
+    save(); renderStep5(); },
+  snapLoad(i){ const snap=state.snapshots[i]; if(!snap) return; ensureSlots();
+    state.slots.forEach(s=>{ const v=snap.slots[s.key];
+      if(v==='(跳过)'){ s.skip=true; }
+      else if(v&&DBMAP[v]){ s.selected=v; s.skip=false; } });
+    save(); renderStep5();
+    alert('已载入「'+snap.name+'」的槽位选择（以当前器件库为准重新核算）。'); },
+  snapDel(i){ if(!state.snapshots[i]) return;
+    if(!confirm('删除快照「'+state.snapshots[i].name+'」？')) return;
+    state.snapshots.splice(i,1); save(); renderStep5(); },
+  /* ---- 控制架构 / 外设 Manifest ---- */
+  archLayer(id){ archSel = (archSel===id?'':id); renderArch(); },
+  toggleRoad(i){ state.agent.roadmap = state.agent.roadmap||{}; state.agent.roadmap[i]=!state.agent.roadmap[i]; save(); renderArch(); },
+  pAdd(){ state.agent.peripherals.push({id:'dev_'+Date.now(), name:'新外设', override:'',
+    answers:{reversible:'', timescale:'', observable:''},
+    states:[], params:[], procedures:[], constraints:[], interlocks:[], telemetry:[]});
+    save(); renderManifest(); },
+  pExample(){ examplePeriphs().forEach(e=>{ if(!findP(e.id)) state.agent.peripherals.push(e); }); save(); renderManifest(); },
+  pDel(id){ if(confirm('删除该外设？')){ state.agent.peripherals = state.agent.peripherals.filter(p=>p.id!==id); save(); renderManifest(); } },
+  pField(id,f,v){ const p=findP(id); if(!p) return;
+    if(f==='id'){ v=v.replace(/[^a-zA-Z0-9_]/g,''); if(!v || findP(v)) { alert('id 为空或已存在'); renderManifest(); return; } }
+    p[f]=v; save(); },
+  pList(id,f,text){ const p=findP(id); if(!p) return;
+    p[f]=String(text).split('\n').map(s=>s.trim()).filter(Boolean); save(); },
+  pAnswer(id,q,v){ const p=findP(id); if(!p) return; p.answers[q]=v; p.override=''; save(); renderManifest(); },
+  pOverride(id,v){ const p=findP(id); if(!p) return; p.override=v; save(); renderManifest(); },
+  pParamAdd(id){ const p=findP(id); if(p){ p.params.push({name:'param_'+(p.params.length+1), type:'u32', min:0, max:100, unit:''}); save(); renderManifest(); } },
+  pParamField(id,ix,f,v){ const p=findP(id); if(!p||!p.params[ix]) return;
+    if(f==='min'||f==='max') v=Number(v)||0; p.params[ix][f]=v; save(); },
+  pParamDel(id,ix){ const p=findP(id); if(p){ p.params.splice(ix,1); save(); renderManifest(); } },
+  pRuleAdd(id){ const p=findP(id); if(!p) return;
+    p.rules = p.rules||[];
+    p.rules.push({type:'state_guard', proc:(p.procedures||[])[0]||'', allowed:(p.states||[]).slice(0,1)});
+    save(); renderManifest(); },
+  pRuleField(id,ix,f,v){ const p=findP(id); if(!p||!p.rules||!p.rules[ix]) return;
+    if(f==='min_ms') v=Math.max(0,parseInt(v)||0);
+    if(f==='limit') v=Number(v)||0;
+    p.rules[ix][f]=v;
+    const rl = p.rules[ix];
+    if(f==='type'){
+      if(v==='rate_limit' && rl.min_ms==null) rl.min_ms=50;
+      if(v==='mutex'){ rl.blocked_by = rl.blocked_by||[]; rl.reset_state = rl.reset_state||(p.states||[])[0]||''; }
+      if(v==='value_guard'){ rl.param = rl.param||((p.params||[])[0]||{name:''}).name; rl.op = rl.op||'>'; if(rl.limit==null) rl.limit=90; rl.requires_state = rl.requires_state||(p.states||[])[0]||''; }
+    }
+    save(); renderManifest(); },
+  pRuleState(id,ix,st){ st=decodeURIComponent(st); const p=findP(id); if(!p||!p.rules||!p.rules[ix]) return;
+    const rl=p.rules[ix]; rl.allowed=rl.allowed||[];
+    const i=rl.allowed.indexOf(st); if(i>=0) rl.allowed.splice(i,1); else rl.allowed.push(st);
+    save(); renderManifest(); },
+  pRuleBlocked(id,ix,pr){ pr=decodeURIComponent(pr); const p=findP(id); if(!p||!p.rules||!p.rules[ix]) return;
+    const rl=p.rules[ix]; rl.blocked_by=rl.blocked_by||[];
+    const i=rl.blocked_by.indexOf(pr); if(i>=0) rl.blocked_by.splice(i,1); else rl.blocked_by.push(pr);
+    save(); renderManifest(); },
+  pRuleDel(id,ix){ const p=findP(id); if(p&&p.rules){ p.rules.splice(ix,1); save(); renderManifest(); } },
+  exportManifest(){ download(JSON.stringify(buildManifestDoc(),null,2), (state.name||'device')+'_manifest.json', 'application/json'); },
+  /* ---- 代码生成页 ---- */
+  cgTabSet(t){ cgTab=t; renderCodegen(); },
+  cgSet(f,v){ state.agent.codegen=state.agent.codegen||{baud:115200,port:'/dev/ttyUSB0'};
+    if(f==='baud') v=parseInt(v)||115200; state.agent.codegen[f]=v; save(); renderCodegen(); },
+  cgCopy(){ const ta=document.getElementById('cgView'); if(!ta) return;
+    ta.select(); try{ document.execCommand('copy'); }catch(e){}
+    if(typeof navigator!=='undefined' && navigator.clipboard) navigator.clipboard.writeText(ta.value).catch(()=>{}); },
+  cgDownload(){ const a=cgArtifacts[cgTab]; if(a) download(a.text, a.file, 'text/plain'); },
+  cgDownloadAll(){ Object.keys(cgArtifacts).forEach((k,i)=>{ const a=cgArtifacts[k];
+    setTimeout(()=>download(a.text, a.file, 'text/plain'), i*150); }); },
+  useFileDB(){
+    if(localStorage.getItem('hwsel-db-v1') && !confirm('放弃页面内副本，回到 data/ 文件库？页面内的编辑改动将丢失（可先「导出库为文件」保存）。')) return;
+    localStorage.removeItem('hwsel-db-v1'); DB = cloneDB(BUILTIN_DB);
+    rebuildMap(); sanitizeSlots(); save(); renderDB();
+  },
+  exportDBFile(){
+    const head = '/* 器件扩展库（由工具导出）。同 id 覆盖核心库；加 "deleted":true 可隐藏核心库器件。\n   用本文件内容替换 data/components.custom.js 后，Cmd/Ctrl+Shift+R 强刷页面生效。 */\n';
+    download(head+'window.HWDB_CUSTOM = '+JSON.stringify(DB,null,2)+';\n', 'components.custom.js', 'text/javascript');
+  },
+  importDBFile(){
+    const inp = document.createElement('input'); inp.type='file'; inp.accept='.json,.js';
+    inp.onchange = ()=>{ const f=inp.files[0]; if(!f) return;
+      const rd = new FileReader();
+      rd.onload = ()=>{ try{
+          let txt = String(rd.result).trim();
+          txt = txt.replace(/^\/\*[\s\S]*?\*\//,'').replace(/^window\.[A-Z_]+\s*=\s*/,'').replace(/;\s*$/,'');
+          const a = eval('('+txt+')');
+          if(!Array.isArray(a)||!a.length||!validItem(a[0])) throw new Error('结构不符合器件库格式（需为数组，元素含 id/name/cat/price）');
+          DB = a; afterDBChange(); renderDB();
+          alert('已导入 '+a.length+' 颗器件（当前为页面内副本，可「导出库为文件」长期保存到 data/）');
+        }catch(e){ alert('导入失败：'+e.message); } };
+      rd.readAsText(f); };
+    inp.click();
+  },
+  editItem(id){ const d = DBMAP[id]; if(!d) return;
+    openModal('编辑器件：'+d.name, JSON.stringify(d,null,2), {type:'item', id:id}); },
+  addItem(){ openModal('新增器件', JSON.stringify({id:'custom_'+Date.now(), cat:'自定义', name:'新型号', spec:'关键参数 | 接口 | 特性', pkg:'封装', price:0, act:0, slp:0, v:3.3, risk:'', alt:'', note:'', links:{off:'', ds:'', ref:'', buy:''}},null,2), {type:'add'}); },
+  editAll(){ openModal('编辑整个器件库（数组，共 '+DB.length+' 颗）', JSON.stringify(DB,null,2), {type:'full'}); },
+  delItem(id){ const d=DBMAP[id]; if(!d) return;
+    if(!confirm('删除器件「'+d.name+'」？已选它的槽位将回退到首选。')) return;
+    DB = DB.filter(x=>x.id!==id); afterDBChange(); renderDB(); },
+  closeModal(){ document.getElementById('modal').style.display='none'; modalMode=null; },
+  saveModal(){
+    const txt = document.getElementById('modalText').value;
+    let o; try{ o = JSON.parse(txt); }catch(e){ alert('JSON 语法错误：'+e.message); return; }
+    if(!modalMode){ app.closeModal(); return; }
+    if(modalMode.type==='full'){
+      if(!Array.isArray(o) || !o.length || !o.every(validItem)){ alert('整库需为数组，且每颗器件都含 id/name/cat/price'); return; }
+      DB = o;
+    } else if(modalMode.type==='item'){
+      if(!validItem(o)){ alert('器件需含 id/name/cat/price 字段'); return; }
+      const ix = DB.findIndex(x=>x.id===modalMode.id);
+      if(ix<0){ alert('原器件已不存在'); return; }
+      DB[ix] = o;
+    } else if(modalMode.type==='add'){
+      if(!validItem(o)){ alert('器件需含 id/name/cat/price 字段'); return; }
+      if(DBMAP[o.id]){ alert('id「'+o.id+'」已存在，请更换'); return; }
+      DB.push(o);
+    }
+    afterDBChange(); app.closeModal();
+    if(curStep===5) renderDB(); else if(curStep===2) renderStep3();
+  }
+};
+function download(content, fname, type){
+  const blob = new Blob([content], {type:type});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = fname;
+  document.body.appendChild(a); a.click();
+  setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); }, 100);
+}
+
+/* ================= 启动 ================= */
+if(!Array.isArray(window.HWDB_CORE) || !window.HWDB_CORE.length){
+  renderNav();
+  document.getElementById('main').innerHTML =
+    '<div class="card"><h2>⚠ 未找到器件库文件</h2>'+
+    '<div class="msg danger">请保持目录结构完整：<b>硬件选型与BOM工具.html</b> 需要与 <b>data/</b> 文件夹放在一起使用'+
+    '（data/links.js、data/components.core.js、data/components.custom.js）。<br><br>'+
+    '当前 data/components.core.js 未能加载——如果你把 HTML 单独移动到了别的位置，请移回原文件夹。</div></div>';
+  throw new Error('data/components.core.js 未加载');
+}
+sanitizeSlots();
+document.getElementById('pname').value = state.name || '';
+renderNav(); renderHome();
+</script>
+</body>
+</html>
