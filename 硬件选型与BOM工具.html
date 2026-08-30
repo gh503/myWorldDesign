@@ -222,6 +222,9 @@ function migrateState(st){
   ['arch','power','wireless','display','storage','temp','volume'].forEach(k=>{ if(typeof st.req[k]!=='string') st.req[k] = REQ_DEF[k]; });
   ['lowpower','rtc','camera'].forEach(k=>{ if(typeof st.req[k]!=='boolean') st.req[k] = false; });   // 只认真布尔, 字符串'yes'/数字1 一律毒档归 false
   st.req.cost = (typeof st.req.cost==='number' && isFinite(st.req.cost)) ? st.req.cost : (String(st.req.cost||'').trim() && isFinite(Number(st.req.cost)) ? Number(st.req.cost) : '');
+  st.agent = (st.agent && typeof st.agent==='object') ? st.agent : {peripherals:[], roadmap:{}};
+  if(!Array.isArray(st.agent.peripherals)) st.agent.peripherals = [];
+  if(!st.agent.roadmap || typeof st.agent.roadmap!=='object') st.agent.roadmap = {};
   // codegen 矫正：毒档可绕过 cgSet 输入校验直入 state（PORT 对象/BAUD 非法值会进固件产物，迟到爆炸）
   if(st.agent.codegen && typeof st.agent.codegen==='object'){
     const STD_BAUD = [300,600,1200,2400,4800,9600,14400,19200,28800,38400,57600,115200,230400,460800,921600];
@@ -229,9 +232,6 @@ function migrateState(st){
     st.agent.codegen.baud = STD_BAUD.includes(b) ? b : 115200;
     if(typeof st.agent.codegen.port!=='string' || !/^\/dev\/|[A-Za-z]:\\|COM\d/i.test(st.agent.codegen.port)) st.agent.codegen.port = '/dev/ttyUSB0';
   } else if(st.agent.codegen!=null){ st.agent.codegen = undefined; }
-  st.agent = (st.agent && typeof st.agent==='object') ? st.agent : {peripherals:[], roadmap:{}};
-  if(!Array.isArray(st.agent.peripherals)) st.agent.peripherals = [];
-  if(!st.agent.roadmap || typeof st.agent.roadmap!=='object') st.agent.roadmap = {};
   st.snapshots = Array.isArray(st.snapshots) ? st.snapshots.filter(sn=>sn && typeof sn==='object') : [];
   st.snapshots.forEach(sn=>{   // 毒 metrics 矫正：渲染层 s.metrics.cost.toFixed(2) 遇 null/字符串/Infinity 即崩
     if(!sn.metrics || typeof sn.metrics!=='object') sn.metrics = {cost:0, avgMa:0, watts:0, lifeH:null, mcu:'—'};
