@@ -876,8 +876,8 @@ function renderDB(){
       '<td class="right">¥'+d.price+'</td><td style="white-space:nowrap">'+pwr+'</td>'+
       '<td>'+(d.risk?'<span class="tag orange" title="'+esc(d.risk)+'">'+esc(d.risk.split('：')[0])+'</span>':'')+'</td>'+
       '<td style="min-width:230px">'+linkBtns(d)+'</td>'+
-      '<td style="white-space:nowrap"><button class="btn" onclick="app.editItem(\''+d.id+'\')">编辑</button> '+
-      '<button class="btn danger" onclick="app.delItem(\''+d.id+'\')">删</button></td></tr>';
+      '<td style="white-space:nowrap"><button class="btn" onclick="app.editItem(\''+jsArg(d.id)+'\')">编辑</button> '+
+      '<button class="btn danger" onclick="app.delItem(\''+jsArg(d.id)+'\')">删</button></td></tr>';
   }).join('');
   document.getElementById('main').innerHTML =
   '<div class="card"><h2>器件数据库<span style="float:right;font-size:12.5px;color:var(--sub)">来源：'+src+' ｜ 共 '+DB.length+' 颗，显示 '+list.length+' 颗</span></h2>'+
@@ -2384,11 +2384,11 @@ const app = {
       rd.readAsText(f); };
     inp.click();
   },
-  editItem(id){ const d = DBMAP[id]; if(!d) return;
+  editItem(id){ id = decodeURIComponent(id); const d = DBMAP[id]; if(!d) return;
     openModal('编辑器件：'+d.name, JSON.stringify(d,null,2), {type:'item', id:id}); },
   addItem(){ openModal('新增器件', JSON.stringify({id:'custom_'+Date.now(), cat:'自定义', name:'新型号', spec:'关键参数 | 接口 | 特性', pkg:'封装', price:0, act:0, slp:0, v:3.3, risk:'', alt:'', note:'', links:{off:'', ds:'', ref:'', buy:''}},null,2), {type:'add'}); },
   editAll(){ openModal('编辑整个器件库（数组，共 '+DB.length+' 颗）', JSON.stringify(DB,null,2), {type:'full'}); },
-  delItem(id){ const d=DBMAP[id]; if(!d) return;
+  delItem(id){ id = decodeURIComponent(id); const d=DBMAP[id]; if(!d) return;
     if(!confirm('删除器件「'+d.name+'」？已选它的槽位将回退到首选。')) return;
     DB = DB.filter(x=>x.id!==id); afterDBChange(); renderDB(); },
   closeModal(){ document.getElementById('modal').style.display='none'; modalMode=null; },
@@ -2420,6 +2420,8 @@ function download(content, fname, type){
   document.body.appendChild(a); a.click();
   setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); }, 100);
 }
+/* onclick 字符串参数安全编码：encodeURIComponent 不转义单引号，须补 %27 */
+function jsArg(s){ return encodeURIComponent(String(s==null?'':s)).replace(/'/g,'%27'); }
 /* 数值卫生统一入口：NaN/Infinity 一律回退默认值（Number(x)||0 拦不住 Infinity） */
 function num(v, def){ const n = Number(v); return isFinite(n) ? n : (def||0); }
 /* 文件名消毒：去路径分隔与控制符（防 zip-slip / 目录穿越），限长 60，空则 device */
