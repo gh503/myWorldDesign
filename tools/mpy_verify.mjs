@@ -7,6 +7,11 @@
 // 退出码:      与注入测试一致（0 = 全部 PASS）
 import fs from 'fs';
 
+const [kernelPath, testPath] = process.argv.slice(2);
+if (!kernelPath || !testPath) {
+  console.error('用法: node tools/mpy_verify.mjs <safety_kernel.py> <test_injection.py>');
+  process.exit(2);
+}
 // 依赖解析：优先脚本相邻 node_modules，其次 MPY_DEPS 指定目录
 let loadMicroPython = null;
 const tries = [
@@ -23,11 +28,6 @@ if (!loadMicroPython) {
   process.exit(2);
 }
 
-const [kernelPath, testPath] = process.argv.slice(2);
-if (!kernelPath || !testPath) {
-  console.error('用法: node tools/mpy_verify.mjs <safety_kernel.py> <test_injection.py>');
-  process.exit(2);
-}
 const kernel = fs.readFileSync(kernelPath, 'utf-8');
 const test = fs.readFileSync(testPath, 'utf-8');
 

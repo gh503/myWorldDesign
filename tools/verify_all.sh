@@ -4,7 +4,8 @@
 # 用法: bash tools/verify_all.sh <固件包目录>
 # 四层: ① CPython 全栈 loopback  ② 故障注入  ③ 真实 MicroPython 语义  ④ 真实 MCP 协议全链路
 # 缺依赖的层自动跳过并提示（不视为失败）；已执行的层必须全过。
-DIR="$(cd "${1:?用法: bash tools/verify_all.sh <固件包目录>}" && pwd)"
+if [ $# -ne 1 ] || [ ! -d "$1" ]; then echo "用法: bash tools/verify_all.sh <存在的固件包目录>"; exit 2; fi
+DIR="$(cd "$1" && pwd)"
 TOOLS="$(cd "$(dirname "$0")" && pwd)"
 fail=0; ran=0
 
