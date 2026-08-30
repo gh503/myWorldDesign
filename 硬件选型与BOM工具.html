@@ -1301,6 +1301,7 @@ function buildKernelPy(doc){
   L.push('        self.params = params        # {名称: (min, max)}');
   L.push('        self.last_call = {}         # 速率限制计时 {proc: ticks_ms}');
   L.push('        self.last_exec = None       # 最近一次执行的过程（互斥判定用）');
+  L.push('        self.last_args = {}         # 最近一次被接受的参数（遥测回显用）');
   L.push('    def check_params(self, args):');
   L.push('        for k, v in (args or {}).items():');
   L.push('            if k in self.params:');
@@ -1314,7 +1315,11 @@ function buildKernelPy(doc){
   L.push('        # TODO(L1): 调用实际硬件驱动（machine.Pin / PWM / ADC / UART ...）');
   L.push('        return True');
   L.push('    def read_telemetry(self):');
-  L.push('        return {"state": self.state}  # TODO(L1): 附加实际回读量');
+  L.push('        # 确定性默认：状态 + 最近接受的参数 + 距上次调用毫秒数（零硬件依赖）');
+  L.push('        now = time.ticks_ms()');
+  L.push('        return {"state": self.state, "last_args": self.last_args,');
+  L.push('                "last_call_ms_ago": {k: time.ticks_diff(now, v) for k, v in self.last_call.items()},');
+  L.push('                "sim": True}  # TODO(L1): 叠加硬件实际回读后移除 sim 标记');
   L.push('');
   L.push('class ReadOnlyPeripheral(Peripheral):');
   L.push('    """C 类外设：只读。执行权归确定性系统/人，L0 硬件互锁不可被软件旁路。"""');
@@ -1381,8 +1386,9 @@ function buildKernelPy(doc){
       L.push('        #   遥测回读: '+ds((p.telemetry||[]).join(', ')||'state')+'（在 read_telemetry 中返回）');
       L.push('        return True');
       L.push('    def read_telemetry(self):');
-      L.push('        # TODO(L1): 回读 '+ds((p.telemetry||[]).join(', ')||'实际状态'));
-      L.push('        return {"state": self.state}');
+      L.push('        t = super().read_telemetry()');
+      L.push('        # TODO(L1): 叠加实际回读: '+ds((p.telemetry||[]).map(t=>'t["'+t+'"] = ...').join('；')||'t["value"] = ...'));
+      L.push('        return t');
     }
     L.push('');
   });
@@ -1404,6 +1410,7 @@ function buildKernelPy(doc){
   L.push('        p.execute(proc, args)');
   L.push('        p.last_call[proc] = time.ticks_ms()');
   L.push('        p.last_exec = proc');
+  L.push('        p.last_args[proc] = args');
   L.push('        return {"ok":1}');
   L.push('    except Exception as e:');
   L.push('        return {"ok":0, "err":"EXCEPTION", "reason":str(e)}');
