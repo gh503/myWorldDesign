@@ -225,6 +225,20 @@ function migrateState(st){
     if(!isFinite(sn.ts)) sn.ts = Date.now();
   });
   st.bomCustom = Array.isArray(st.bomCustom) ? st.bomCustom.filter(c=>c && typeof c==='object') : [];
+  if(st.slots != null){
+    if(!Array.isArray(st.slots)) st.slots = null;   // 毒形态 → 重建
+    else {
+      const seenKeys = {};
+      st.slots = st.slots.filter(sl=>{   // key 必须是安全字符集(工具生成的槽位键为字母数字), 引号/尖括号一律视为毒档
+        if(!sl || typeof sl!=='object' || typeof sl.key!=='string' || !/^[a-z0-9_]+$/i.test(sl.key) || seenKeys[sl.key]) return false;
+        seenKeys[sl.key] = 1;
+        if(!Array.isArray(sl.candidates)) sl.candidates = [];
+        sl.qty = Math.max(1, Math.round(num(sl.qty, 1)));
+        sl.skip = !!sl.skip;
+        return true;
+      });
+    }
+  }
   st.power = (st.power && typeof st.power==='object') ? st.power : {duty:{}, actOv:{}, batteryMah:2000, loadA:1, tempRise:15};
   if(!st.power.duty || typeof st.power.duty!=='object') st.power.duty = {};
   if(!st.power.actOv || typeof st.power.actOv!=='object') st.power.actOv = {};
@@ -658,7 +672,7 @@ function slotCard(s){
       '</div>'+
     '</div>'+ risk +
     '<div class="msg info" style="margin-top:8px">💡 '+esc(d.note)+'</div>';
-  return '<div class="slot open'+(s.skip?' off':'')+'" id="slot-'+s.key+'">'+
+  return '<div class="slot open'+(s.skip?' off':'')+'" id="slot-'+esc(s.key)+'">'+
     '<div class="slot-head"><span class="t">'+esc(s.title)+'</span>'+
     (s.optional?'<span class="tag">可选</span>':'<span class="tag blue">必需</span>')+
     '<span class="tag green">'+esc(d.cat)+'</span>'+
