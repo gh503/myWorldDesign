@@ -1387,7 +1387,7 @@ function buildManifestDoc(){
   return {schema:'pmanifest/0.1', device:{name:state.name||'未命名产品'}, generated:new Date().toISOString(),
     permissionModel:{A:PERM.A, B:PERM.B, C:PERM.C},
     peripherals: state.agent.peripherals.map(p=>{
-      const cls = pCls(p);
+      const cls = (pCls(p)==='?') ? 'B' : pCls(p);   // 未评估按 B 保守处理；class 是生成器的权威输入
       const seen = {};
       const params = (p.params||[]).filter(pm=>{   // 唯一性：重复参数名会使 MCP 签名 def f(x, x) 语法错误
         if(!pm || typeof pm.name!=='string' || !pm.name || seen[pm.name]) return false;
@@ -1399,6 +1399,8 @@ function buildManifestDoc(){
         return Object.assign({}, pm, {min:mn, max:mx});
       });
       const procs = [...new Set((p.procedures||[]).filter(x=>typeof x==='string'&&x))];
+      const procsSet = {};
+      procs.forEach(x=>procsSet[x]=1);
       const rules = (p.rules||[]).filter(r=>{   // 规则数值必须有限：非有限 limit/min_ms 是垃圾规则，宁缺毋滥
         if(!r || typeof r!=='object') return false;
         if(r.limit!=null && !isFinite(Number(r.limit))) return false;
@@ -1407,7 +1409,20 @@ function buildManifestDoc(){
       }).map(r=>{ const c = Object.assign({}, r);
         if(c.limit!=null) c.limit = Number(c.limit);
         if(c.min_ms!=null) c.min_ms = Number(c.min_ms);
-        return c; });
+        // 结构矫正：字段类型毒（敌意导入）不影响生成器
+        const asArr = v => Array.isArray(v) ? v : (typeof v==='string' && v ? [v] : []);
+        if(c.type==='state_guard'){ c.allowed = asArr(c.allowed).filter(s=>typeof s==='string'&&s); if(!c.allowed.length) return null; }
+        if(c.type==='mutex'){ c.blocked_by = asArr(c.blocked_by).filter(x=>typeof x==='string'&&x); if(typeof c.reset_state!=='string'||!c.reset_state) c.reset_state = (p.states||[])[0]||'idle'; }
+        if(c.type==='value_guard'){
+          if(!['>','>=','<','<=','=='].includes(c.op)) c.op = '>';
+          if(typeof c.param!=='string'||!c.param) return null;
+          if(typeof c.requires_state!=='string'||!c.requires_state) c.requires_state = (p.states||[])[0]||'idle';
+        }
+        if(c.type==='rate_limit') c.min_ms = Math.max(0, num(c.min_ms, 50));
+        if(!c.type || !['state_guard','rate_limit','mutex','value_guard'].includes(c.type)) return null;
+        if(typeof c.proc!=='string'||!c.proc || !procsSet[c.proc]) return null;   // 悬空 proc：守卫静默失效，宁删
+        return c;
+      }).filter(Boolean);
       return {id:p.id, name:p.name, class:cls, permission:(PERM[cls]||{}).tag||'待评估',
         constraintMechanism:(PERM[cls]||{}).mech||'', answers:p.answers,
         states:p.states, params:params, procedures:procs,
@@ -1480,7 +1495,7 @@ function buildKernelPy(doc){
   L.push('        return True  # 只读过程由 read_telemetry 处理，无执行通道');
   L.push('');
   doc.peripherals.forEach(p=>{
-    const cls = clsEff(p);
+    const cls = (p.class==='A'||p.class==='B'||p.class==='C') ? p.class : 'B';
     const base = cls==='C' ? 'ReadOnlyPeripheral' : 'Peripheral';
     const procs = cls==='C' ? (p.procedures||[]).filter(x=>/^(get|read|status)/.test(x)) : (p.procedures||[]);
     L.push('# -- '+p.id+': '+p.name+' ['+cls+'类: '+ds(p.permission)+']'+(p.class!==cls?'（未完成三问评估，按 B 类保守处理）':''));
@@ -1657,7 +1672,7 @@ function buildMcpPy(doc, cfg){
   L.push('        return mcp.tool()');
   L.push('');
   doc.peripherals.forEach(p=>{
-    const cls = clsEff(p);
+    const cls = (p.class==='A'||p.class==='B'||p.class==='C') ? p.class : 'B';
     const cons = (p.constraints||[]).length ? '\n    约束: '+ds(p.constraints.join('；')) : '';
     L.push('# -- '+p.id+': '+p.name+' ['+cls+'类]');
     const used = {};
@@ -1764,11 +1779,18 @@ function buildTestPy(doc){
   L.push('    results.append((name, ok, resp))');
   L.push('');
   doc.peripherals.forEach(p=>{
-    const cls = clsEff(p);
+    const cls = (p.class==='A'||p.class==='B'||p.class==='C') ? p.class : 'B';
     const procs = p.procedures||[];
     const midOf = x => Math.round((x.min+(x.max-x.min)/2)*100)/100;
     const vArgs = proc => '{'+procParams(p, proc).map(x=>pyStr(x.name)+': '+midOf(x)).join(', ')+'}';
     L.push('# -- '+p.id+': '+p.name+' ['+cls+'类]');
+    if(cls==='C'){   // C 类只读：无执行原语，只验遥测 + "写过程必须 READONLY"红线反向用例
+      L.push('check('+pyStr(p.id+' 遥测读取')+', k.handle({"p": '+pyStr(p.id)+', "proc": "read_telemetry", "args": {}}))');
+      const anyWrite = (p.procedures||[]).find(x=>!/^(get|read|status)/.test(x));
+      if(anyWrite) L.push('check('+pyStr(p.id+'.'+anyWrite+' 写过程 → READONLY(红线)')+', k.handle({"p": '+pyStr(p.id)+', "proc": '+pyStr(anyWrite)+', "args": '+vArgs(anyWrite)+'}), "READONLY")');
+      else L.push('check('+pyStr(p.id+' 写过程 → READONLY(红线)')+', k.handle({"p": '+pyStr(p.id)+', "proc": "write", "args": {}}), "READONLY")');
+      return;
+    }
     (p.params||[]).forEach(pm=>{
       const proc = (pm.proc && procs.includes(pm.proc)) ? pm.proc : (procs.find(x=>{ const m = procParam(p,x); return m && m.name===pm.name; }) || procs[0] || 'write');
       const mid = midOf(pm);
@@ -1885,7 +1907,7 @@ function buildLoopbackPy(doc){
   L.push('    return None');
   L.push('');
   doc.peripherals.forEach(p=>{
-    const cls = clsEff(p);
+    const cls = (p.class==='A'||p.class==='B'||p.class==='C') ? p.class : 'B';
     L.push('print("\\n=== '+ds(p.id)+': '+ds(p.name)+' ['+cls+'类] ===")');
     (p.params||[]).forEach(pm=>{
       const proc = (pm.proc && (p.procedures||[]).includes(pm.proc)) ? pm.proc : ((p.procedures||[]).find(x=>{ const m = procParam(p,x); return m && m.name===pm.name; }) || (p.procedures||[])[0] || 'write');
