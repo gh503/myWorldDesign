@@ -246,8 +246,13 @@ const SLOT_DEFS = {
 };
 
 function mcuCands(req){
-  if(req.camera || req.display==='rgb' || req.arch==='panel' || req.arch==='robot'){
+  if(req.camera || req.display==='rgb' || req.arch==='robot'){
     return ['rk3566','rk3588','rpi_cm4'];
+  }
+  if(req.arch==='panel'){
+    // 小屏面板：MCU 即可，Linux SoC 保留可选（RGB 触摸屏/摄像头才强制）
+    const base = req.wireless==='wifi_bt' ? ['esp32s3','esp32c3'] : ['esp32s3','stm32f103'];
+    return base.concat(['rk3566','rk3588','rpi_cm4']);
   }
   if(req.wireless==='wifi_bt'){
     return req.lowpower ? ['esp32c3','esp32s3','nrf52832'] : ['esp32s3','esp32c3'];
@@ -1156,6 +1161,8 @@ generic: {chip:'通用主控', note:'未匹配到专用模板，按通用外设�
    hw:['adc = （按原理图填写）']}
 ]}
 };
+const LINUX_MCUS = ['rk3566','rk3588','rpi_cm4'];
+function isLinuxMcu(){ const mcu=(state.slots||[]).find(s=>s.key==='mcu' && !s.skip); return !!(mcu && LINUX_MCUS.includes(mcu.selected)); }
 function findMcuTpl(){ const mcu=(state.slots||[]).find(s=>s.key==='mcu' && !s.skip);
   if(!mcu || !DBMAP[mcu.selected]) return null;
   return {tpl: MCU_TPL[mcu.selected] || MCU_TPL.generic, mcuName: DBMAP[mcu.selected].name, matched: !!MCU_TPL[mcu.selected]};
@@ -1229,7 +1236,27 @@ batt: {tag:'电池电压监测', make: comp=>({id:'battery_mon', name:'电池电
   procedures:['read_once'], rules:[],
   constraints:['分压比与校准系数由固化驱动实现'],
   interlocks:[],
-  telemetry:['vbat_mv','soc_pct'], hw:['分压 = （按原理图，100k+100k）','ADC 通道 = （按原理图）']})}
+  telemetry:['vbat_mv','soc_pct'], hw:['分压 = （按原理图，100k+100k）','ADC 通道 = （按原理图）']})},
+disp: {tag:'显示屏', make: comp=>({id:'display1', name:'显示屏（'+comp.name+'）', override:'', answers:{reversible:'yes', timescale:'s', observable:'full'},
+  states:['off','on'], params:[{name:'backlight', type:'u32', min:0, max:100, unit:'%', proc:'set_backlight'}],
+  procedures:['show_text','clear','set_backlight','turn_off'],
+  rules:[{type:'rate_limit', proc:'show_text', min_ms:100}],
+  constraints: comp.id==='eink21' ? ['全刷次数受限（寿命约百万次），优先局部刷新','刷屏波形由固化驱动实现'] : ['刷屏时序由固化驱动实现（SPI/RGB）'],
+  interlocks:[],
+  telemetry:['state','backlight'], hw:['总线 = （按原理图：SPI/RGB）','背光 = （按原理图）']})},
+rtc: {tag:'RTC 时钟', make: comp=>({id:'rtc1', name:'RTC 时钟（'+comp.name+'）', override:'', answers:{reversible:'yes', timescale:'s', observable:'full'},
+  states:['ready'], params:[],
+  procedures:['get_time','sync_now'], rules:[],
+  constraints:['走时由硬件 RTC 电池保持，对时由固件从主机/NTP 同步'],
+  interlocks:[],
+  telemetry:['iso_time','drift_ppm'], hw:['I2C 地址 0x68','INT = （按原理图）']})},
+stor: {tag:'数据存储', make: comp=>({id:'data_logger', name:'数据记录（'+comp.name+'）', override:'', answers:{reversible:'partial', timescale:'s', observable:'full'},
+  states:['ready','logging'], params:[],
+  procedures:['start_log','stop_log','read_tail','get_status'],
+  rules:[{type:'rate_limit', proc:'read_tail', min_ms:200}],
+  constraints:['Flash 磨损均衡与滚动覆盖由固化驱动实现','日志大小上限与滚动策略由固化执行'],
+  interlocks:[],
+  telemetry:['log_size_kb','write_count'], hw:['总线 = （按原理图：SPI/SDIO）']})}
 };
 function sensorTpl(comp){
   const h = SEN_HINT[comp.id] || {name:comp.name, tele:['value'], bus:'（按器件资料：I2C/1-Wire/ADC/GPIO）'};
@@ -1248,6 +1275,7 @@ function findActTpls(){
     let tp = null;
     if(ACT_TPL[s.key]) tp = ACT_TPL[s.key].make(comp);
     else if(/^s_/.test(s.key)) tp = sensorTpl(comp);
+    else if(s.key==='a_out') tp = ACT_TPL.m_buz.make(comp);
     if(tp && !seen[tp.id]){ seen[tp.id]=1; out.push({key:s.key, comp:comp, tp:tp}); }
   });
   return out;
@@ -1970,9 +1998,12 @@ function renderCodegen(){
   +'<div class="hint" style="margin-bottom:6px">'+cur.label+' → <b>'+esc(cur.file)+'</b>（'+cur.text.split('\n').length+' 行）</div>'
   +'<textarea id="cgView" readonly style="min-height:420px;font-family:Menlo,monospace;font-size:12px">'+esc(cur.text)+'</textarea></div>'
   +'<div class="card"><h2>使用步骤</h2><div class="hint" style="line-height:2">'
+  +(isLinuxMcu() ? '⓪ 检测到 <b>Linux 主控</b>：safety_kernel.py 已跨平台，可直接以 CPython 跑在主控本机；mcp_server 同机经管道桥接（参考 loopback_demo.py 的模式），无需串口<br>' : '')
   +'1️⃣ 无硬件全栈演练：<code>python3 loopback_demo.py</code> —— 真实加载 MCP 桥接+固件主循环，确定性校验 100% PASS 再继续<br>'
   +'2️⃣ 约束单元验证：<code>python3 test_injection.py</code> —— 故障注入 100% 拦截<br>'
-  +'3️⃣ 把 <b>safety_kernel.py</b> 刷入开发板（MicroPython 固件，mpremote / Thonny）<br>'
+  +(isLinuxMcu()
+    ? '3️⃣ 把 <b>safety_kernel.py</b> 部署为主控本机服务（CPython，systemd 守护）<br>'
+    : '3️⃣ 把 <b>safety_kernel.py</b> 刷入开发板（MicroPython 固件，mpremote / Thonny）<br>')
   +'4️⃣ 把 <b>firmware_prompt.md</b> + manifest.json 发给 Claude Code，完成 L1 驱动与剩余约束<br>'
   +'5️⃣ 主机 <code>pip install mcp pyserial</code>，改 mcp_server.py 串口；把「Claude 注册片段」合并到配置（macOS: <code>~/Library/Application Support/Claude/claude_desktop_config.json</code>），或用 Claude Code：<code>claude mcp add 设备名 -- python3 /绝对路径/mcp_server.py</code><br>'
   +'6️⃣ 开始用自然语言安全控制硬件</div></div>';
