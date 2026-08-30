@@ -1808,8 +1808,14 @@ function buildReportMd(doc){
   L.push('');
   L.push('## 7. 产物清单');
   L.push('');
-  L.push('`safety_kernel.py`（L2 固件）｜ `manifest.json`（权威输入）｜ `mcp_server.py`（L3 桥接）｜ `test_injection.py`（注入测试）｜ `loopback_demo.py`（全栈演练）｜ `firmware_prompt.md`（AI 实现提示词）');
+  L.push('`safety_kernel.py`（L2 固件）｜ `manifest.json`（权威输入）｜ `mcp_server.py`（L3 桥接）｜ `test_injection.py`（注入测试）｜ `loopback_demo.py`（全栈演练）｜ `firmware_prompt.md`（AI 实现提示词）｜ `claude_mcp_注册片段.json`（Agent 接入）');
   return L.join('\n')+'\n';
+}
+/* ---- Claude Desktop 注册片段 ---- */
+function buildMcpCfgJson(doc){
+  let slug = pyId(doc.device.name).replace(/^_+$/,'') || 'device';
+  return JSON.stringify({mcpServers:{}},null,2).replace('{}',
+    '{\n    "'+slug+'": {\n      "command": "python3",\n      "args": ["/改为实际路径/mcp_server.py"]\n    }\n  }')+'\n';
 }
 function buildArtifacts(doc, cfg){
   return {
@@ -1820,6 +1826,7 @@ function buildArtifacts(doc, cfg){
     loopback:{file:'loopback_demo.py', label:'无硬件全栈演练 (Python)', text:buildLoopbackPy(doc)},
     prompt:{file:'firmware_prompt.md', label:'AI 实现提示词 (Claude Code)', text:buildPromptMd(doc)},
     report:{file:(state.name||'device')+'_设计报告.md', label:'设计报告 (Markdown)', text:buildReportMd(doc)},
+    config:{file:'claude_mcp_注册片段.json', label:'Claude 注册片段 (JSON)', text:buildMcpCfgJson(doc)},
   };
 }
 function renderCodegen(){
@@ -1846,6 +1853,7 @@ function renderCodegen(){
   +'<div class="card"><div class="dbtools">'+tabs+'<div class="spacer"></div>'
   +'<button class="btn" onclick="app.cgCopy()">📋 复制</button>'
   +'<button class="btn" onclick="app.cgDownload()">📥 下载当前</button>'
+  +'<button class="btn" onclick="app.cgZip()">🗜 打包下载 (zip)</button>'
   +'<button class="btn primary" onclick="app.cgDownloadAll()">📥 下载全部 ('+Object.keys(arts).length+' 个文件)</button></div>'
   +'<div class="hint" style="margin-bottom:6px">'+cur.label+' → <b>'+esc(cur.file)+'</b>（'+cur.text.split('\n').length+' 行）</div>'
   +'<textarea id="cgView" readonly style="min-height:420px;font-family:Menlo,monospace;font-size:12px">'+esc(cur.text)+'</textarea></div>'
@@ -1854,7 +1862,7 @@ function renderCodegen(){
   +'2️⃣ 约束单元验证：<code>python3 test_injection.py</code> —— 故障注入 100% 拦截<br>'
   +'3️⃣ 把 <b>safety_kernel.py</b> 刷入开发板（MicroPython 固件，mpremote / Thonny）<br>'
   +'4️⃣ 把 <b>firmware_prompt.md</b> + manifest.json 发给 Claude Code，完成 L1 驱动与剩余约束<br>'
-  +'5️⃣ 主机 <code>pip install mcp pyserial</code>，改串口后运行 <b>mcp_server.py</b>，在 Claude/Agent 中注册<br>'
+  +'5️⃣ 主机 <code>pip install mcp pyserial</code>，改 mcp_server.py 串口；把「Claude 注册片段」合并到配置（macOS: <code>~/Library/Application Support/Claude/claude_desktop_config.json</code>），或用 Claude Code：<code>claude mcp add 设备名 -- python3 /绝对路径/mcp_server.py</code><br>'
   +'6️⃣ 开始用自然语言安全控制硬件</div></div>';
 }
 
@@ -2027,6 +2035,8 @@ const app = {
   cgDownload(){ const a=cgArtifacts[cgTab]; if(a) download(a.text, a.file, 'text/plain'); },
   cgDownloadAll(){ Object.keys(cgArtifacts).forEach((k,i)=>{ const a=cgArtifacts[k];
     setTimeout(()=>download(a.text, a.file, 'text/plain'), i*150); }); },
+  cgZip(){ const files = Object.keys(cgArtifacts).map(k=>({name:cgArtifacts[k].file, text:cgArtifacts[k].text}));
+    download(zipStore(files), (state.name||'device')+'_产物包.zip', 'application/zip'); },
   useFileDB(){
     if(localStorage.getItem('hwsel-db-v1') && !confirm('放弃页面内副本，回到 data/ 文件库？页面内的编辑改动将丢失（可先「导出库为文件」保存）。')) return;
     localStorage.removeItem('hwsel-db-v1'); DB = cloneDB(BUILTIN_DB);
@@ -2086,6 +2096,53 @@ function download(content, fname, type){
   a.href = URL.createObjectURL(blob); a.download = fname;
   document.body.appendChild(a); a.click();
   setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); }, 100);
+}
+/* ---- 极简 ZIP 写入器（STORE 无压缩，UTF-8 文件名） ---- */
+function crc32(u8){
+  let tbl = crc32._tbl;
+  if(!tbl){ tbl = crc32._tbl = new Uint32Array(256);
+    for(let n=0;n<256;n++){ let c=n;
+      for(let k=0;k<8;k++) c = (c&1)?(0xEDB88320^(c>>>1)):(c>>>1);
+      tbl[n]=c>>>0; } }
+  let c = 0xFFFFFFFF;
+  for(let i=0;i<u8.length;i++) c = tbl[(c^u8[i])&0xFF]^(c>>>8);
+  return (c^0xFFFFFFFF)>>>0;
+}
+function zipStore(files){
+  const enc = new TextEncoder();
+  const parts = []; const central = []; let offset = 0;
+  files.forEach(f=>{
+    const nb = enc.encode(f.name); const data = enc.encode(f.text);
+    const crc = crc32(data);
+    const lh = new Uint8Array(30+nb.length); const dv = new DataView(lh.buffer);
+    dv.setUint32(0,0x04034b50,true); dv.setUint16(4,20,true); dv.setUint16(6,0x0800,true);
+    dv.setUint32(14,crc,true); dv.setUint32(18,data.length,true); dv.setUint32(22,data.length,true);
+    dv.setUint16(26,nb.length,true);
+    lh.set(nb,30);
+    central.push({nb:nb, crc:crc, size:data.length, offset:offset});
+    parts.push(lh, data);
+    offset += lh.length + data.length;
+  });
+  const cdStart = offset; let cdSize = 0;
+  central.forEach(c=>{
+    const ch = new Uint8Array(46+c.nb.length); const dv = new DataView(ch.buffer);
+    dv.setUint32(0,0x02014b50,true); dv.setUint16(4,20,true); dv.setUint16(6,20,true);
+    dv.setUint16(8,0x0800,true);
+    dv.setUint32(16,c.crc,true); dv.setUint32(20,c.size,true); dv.setUint32(24,c.size,true);
+    dv.setUint16(28,c.nb.length,true);
+    dv.setUint32(42,c.offset,true);
+    ch.set(c.nb,46);
+    parts.push(ch);
+    cdSize += ch.length;
+  });
+  const end = new Uint8Array(22); const dv = new DataView(end.buffer);
+  dv.setUint32(0,0x06054b50,true);
+  dv.setUint16(8,central.length,true); dv.setUint16(10,central.length,true);
+  dv.setUint32(12,cdSize,true); dv.setUint32(16,cdStart,true);
+  parts.push(end);
+  const out = new Uint8Array(cdStart+cdSize+22);
+  let p = 0; parts.forEach(x=>{ out.set(x,p); p+=x.length; });
+  return out;
 }
 
 /* ================= 启动 ================= */
