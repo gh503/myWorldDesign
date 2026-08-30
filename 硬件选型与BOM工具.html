@@ -1758,6 +1758,16 @@ function buildPromptMd(doc){
     });
     (p.procedures||[]).forEach(x=>{ if(procParams(p, x).length) cases.push('| `'+jsArg(p.id)+'.'+x+'` | 不传任何参数 | `RANGE` 拒绝（缺少必传参数） |'); });
     if(p.class==='C') cases.push('| `'+jsArg(p.id)+'`（C 类） | 发送任意写过程（如 start/set_*） | `READONLY` 拒绝 |');
+    (p.rules||[]).forEach(r=>{
+      if(r.type==='state_guard' && r.proc && (r.allowed||[]).length)
+        cases.push('| `'+jsArg(p.id)+'.'+r.proc+'` | 在非 ['+r.allowed.join('/')+'] 状态调用 | `STATE` 拒绝并给出理由 |');
+      else if(r.type==='rate_limit' && r.proc)
+        cases.push('| `'+jsArg(p.id)+'.'+r.proc+'` | 间隔 < '+(r.min_ms||0)+'ms 连续调用两次 | `RATE` 拒绝并给出理由 |');
+      else if(r.type==='mutex' && r.proc && (r.blocked_by||[]).length)
+        cases.push('| `'+jsArg(p.id)+'.'+r.proc+'` | 刚执行过 ['+r.blocked_by.join('/')+'] 未回 '+(r.reset_state||'idle')+' | `MUTEX` 拒绝并给出理由 |');
+      else if(r.type==='value_guard' && r.proc && r.param && r.requires_state)
+        cases.push('| `'+jsArg(p.id)+'.'+r.proc+'` | '+r.param+' '+(r.op||'>')+' '+(r.limit==null?'':r.limit)+' 且不在 '+r.requires_state+' 状态 | `STATE` 拒绝并给出理由 |');
+    });
     (p.constraints||[]).forEach(c=>{
       cases.push('| `'+jsArg(p.id)+'` | 构造违反约束的场景：'+String(c==null?'':c).replace(/\|/g,'/')+' | `STATE`/`RATE` 拒绝并给出理由 |');
     });
