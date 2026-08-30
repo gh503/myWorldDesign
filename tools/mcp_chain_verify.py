@@ -76,8 +76,10 @@ try:
     ann = {t['name']: t.get('annotations', {}) for t in tools}
     ro = [n for n in names if ann[n].get('readOnlyHint') is True]
     wr = [n for n in names if ann[n].get('destructiveHint') is True]
-    check('协议层注解分级（只读/危险都有）', len(ro) > 0 and len(wr) > 0,
-          'ro=%d wr=%d' % (len(ro), len(wr)))
+    # 注解自洽：有写工具必有危险标注；纯只读项目（全 C 类）合法，跳过分级断言
+    bare = [n for n in names if not ann[n].get('readOnlyHint') and not ann[n].get('destructiveHint')]
+    check('协议层注解自洽', (len(ro) > 0 and len(wr) > 0) or (wr == [] and bare == []),
+          'ro=%d wr=%d bare=%d' % (len(ro), len(wr), len(bare)))
 
     # 只读工具调用 —— 经 PTY 到真实内核
     resp = call(3, ro[0], {})
