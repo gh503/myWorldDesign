@@ -2146,8 +2146,8 @@ const app = {
   slotField(key,f,v){ const s=state.slots.find(x=>x.key===key); if(s){ if(f==='qty') v=Math.max(1,parseInt(v)||1); s[f]=v; save(); } },
   toggleSkip(key){ const s=state.slots.find(x=>x.key===key); if(s){ s.skip=!s.skip; save(); renderStep3(); } },
   duty(key,v){ state.power.duty[key]=Math.min(100,Math.max(0,Number(v)||0)); save(); renderStep4(); },
-  actOv(key,v){ state.power.actOv[key]=Math.max(0,Number(v)||0); save(); renderStep4(); },
-  powerField(f,v){ state.power[f]=Number(v)||0; save(); renderStep4(); },
+  actOv(key,v){ state.power.actOv[key]=Math.max(0,num(v)); save(); renderStep4(); },
+  powerField(f,v){ state.power[f]=Math.max(0,num(v)); save(); renderStep4(); },
   bomQty(ref,v){ v=Math.max(0,parseInt(v)||0);
     if(String(ref).charAt(0)==='c'){ const c=state.bomCustom[Number(String(ref).slice(1))]; if(c) c.qty=v; }
     else { const s=state.slots.find(x=>x.key===ref); if(s) s.qty=Math.max(1,v); }
@@ -2155,7 +2155,7 @@ const app = {
   addCustom(){ state.bomCustom.push({cat:'自定义', name:'结构件/线材', spec:'', pkg:'', qty:1, price:0, note:''}); save(); renderStep5(); },
   delCustom(i){ state.bomCustom.splice(i,1); save(); renderStep5(); },
   customField(i,f,v){ const c=state.bomCustom[i]; if(!c) return;
-    if(f==='price'||f==='qty') v=Math.max(0,Number(v)||0); c[f]=v; save(); if(f==='price'||f==='qty') renderStep5(); },
+    if(f==='price'||f==='qty') v=Math.max(0,num(v)); c[f]=v; save(); if(f==='price'||f==='qty') renderStep5(); },
   exportCSV(){
     const rows = bomRows();
     const head = ['序号','类别','型号','关键参数','封装','数量','单价(¥)','小计(¥)','寿命风险','备选料','备注'];
@@ -2262,7 +2262,7 @@ const app = {
   pOverride(id,v){ const p=findP(id); if(!p) return; p.override=v; save(); renderManifest(); },
   pParamAdd(id){ const p=findP(id); if(p){ p.params.push({name:'param_'+(p.params.length+1), type:'u32', min:0, max:100, unit:'', proc:''}); save(); renderManifest(); } },
   pParamField(id,ix,f,v){ const p=findP(id); if(!p||!p.params[ix]) return;
-    if(f==='min'||f==='max') v=Number(v)||0;
+    if(f==='min'||f==='max') v=num(v);
     if(f==='name'){
       v=String(v||'').trim();
       if(!v){ renderManifest(); return; }
@@ -2286,7 +2286,7 @@ const app = {
     save(); renderManifest(); },
   pRuleField(id,ix,f,v){ const p=findP(id); if(!p||!p.rules||!p.rules[ix]) return;
     if(f==='min_ms') v=Math.max(0,parseInt(v)||0);
-    if(f==='limit') v=Number(v)||0;
+    if(f==='limit') v=num(v);
     p.rules[ix][f]=v;
     const rl = p.rules[ix];
     if(f==='type'){
@@ -2381,6 +2381,8 @@ function download(content, fname, type){
   document.body.appendChild(a); a.click();
   setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); }, 100);
 }
+/* 数值卫生统一入口：NaN/Infinity 一律回退默认值（Number(x)||0 拦不住 Infinity） */
+function num(v, def){ const n = Number(v); return isFinite(n) ? n : (def||0); }
 /* 文件名消毒：去路径分隔与控制符（防 zip-slip / 目录穿越），限长 60，空则 device */
 function fileSafe(s){
   s = String(s==null?'':s).replace(/[\/\\:*?"<>|]/g,'_').replace(/[\x00-\x1f]/g,'').replace(/^\.+/,'').slice(0,60);
