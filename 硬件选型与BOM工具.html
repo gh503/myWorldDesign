@@ -2187,7 +2187,7 @@ const app = {
   toggle(group, id){ const a=state.req[group]; const i=a.indexOf(id);
     if(i>=0) a.splice(i,1); else a.push(id);
     state.slots=null; save(); renderStep1(); },
-  goto(i){ ensureSlots(); curStep=i; renderNav();
+  goto(i){ ensureSlots(); i=Math.max(0, Math.min(9, Math.round(num(i,0)))); curStep=i; renderNav();
     [renderHome,renderStep1,renderStep2,renderStep3,renderStep4,renderStep5,renderDB,renderArch,renderManifest,renderCodegen][i]();
     window.scrollTo(0,0); },
   homeDemo(){ app.pExample(); app.goto(0); },
