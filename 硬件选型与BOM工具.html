@@ -170,7 +170,10 @@ function rebuildMap(){
   DB.forEach(d=>{
     if(!d || typeof d!=='object' || typeof d.id!=='string') return;
     // 数值字段矫正（远程/共享库 act:"abc" 等毒值不污染功耗与成本计算）
-    ['act','slp','peak','price','v'].forEach(k=>{ if(!(typeof d[k]==='number' && isFinite(d[k]))) d[k] = (k in d) ? (isFinite(Number(d[k]))?Number(d[k]):0) : undefined; });   // 字段存在但毒才钳; 合法缺省不动(往返保真) — 但 undefined 不落盘则字段自然消失
+    ['act','slp','peak','price','v'].forEach(k=>{   // 字段存在但值毒才钳；合法缺省整键不写(往返保真 — 写 undefined 会让 'k in d' 变 true)
+      if(!(k in d)) return;
+      if(!(typeof d[k]==='number' && isFinite(d[k]))) d[k] = isFinite(Number(d[k]))?Number(d[k]):0;
+    });
     DBMAP[d.id]=d;
   });
 }
