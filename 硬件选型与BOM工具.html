@@ -2198,7 +2198,8 @@ const app = {
       alert('⚠ '+k+' 是多选字段，应走 toggle(); 已忽略本次赋值。'); return; }
     state.req[k]=v; state.slots=null; save(); renderStep1(); },
   reqBool(k){ state.req[k]=!state.req[k]; state.slots=null; save(); renderStep1(); },
-  toggle(group, id){ const a=state.req[group]; const i=a.indexOf(id);
+  toggle(group, id){ if(!Array.isArray(state.req[group])) state.req[group]=[].concat(state.req[group]||[]);
+    const a=state.req[group]; const i=a.indexOf(id);
     if(i>=0) a.splice(i,1); else a.push(id);
     state.slots=null; save(); renderStep1(); },
   goto(i){ ensureSlots(); i=Math.max(0, Math.min(9, Math.round(num(i,0)))); curStep=i; renderNav();
