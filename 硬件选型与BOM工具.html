@@ -1342,7 +1342,11 @@ let cgTab = 'kernel';
 let cgArtifacts = {};
 function pyStr(s){ return JSON.stringify(s==null?'':s); }
 function pyId(s){ s=String(s||'').toLowerCase().replace(/[^a-z0-9_]/g,'_').replace(/_+/g,'_').replace(/^([0-9])/,'_$1'); return s.replace(/^_+$/,'')||'dev'; }
-function pyClsName(id){ const s=pyId(id).split('_').filter(Boolean).map(w=>w.charAt(0).toUpperCase()+w.slice(1)).join(''); return s||'Dev'; }
+function pyClsName(id){ const s=pyId(id).split('_').filter(Boolean).map(w=>w.charAt(0).toUpperCase()+w.slice(1)).join(''); if(!s) return 'Dev'; return /^[0-9]/.test(s)?'Dev'+s:s; }
+/* Python 保留字防护：参数名进 def 签名，关键字必须变形 */
+const PY_KW = {};
+('and as assert async await break class continue def del elif else except finally for from global if import in is lambda nonlocal not or pass raise return try while with yield none true false').split(' ').forEach(k=>PY_KW[k]=1);
+function pyVar(s){ const v=pyId(s); return PY_KW[v]?v+'_':v; }
 function pyType(t){ t=String(t||'').toLowerCase(); return /^(u32|i32|u16|i16|u8|i8|int|bool)$/.test(t)?'int':'float'; }
 function ds(s){ return String(s==null?'':s).replace(/"/g,"'").replace(/\\/g,'/').replace(/\s+/g,' ').trim(); }
 function clsEff(p){ return (p.class==='A'||p.class==='B'||p.class==='C') ? p.class : 'B'; }
@@ -1379,6 +1383,13 @@ function buildManifestDoc(){
 /* ---- 固件 Safety Kernel (MicroPython) ---- */
 function buildKernelPy(doc){
   const L = [];
+  // 类名去重：pyId 归一后同名的外设（如 a-b 与 a_b）分配唯一类名，防 PERIPHERALS 互覆
+  const clsNameMap = {}; const usedCls = {};
+  doc.peripherals.forEach(p=>{
+    let n = pyClsName(p.id), i = 2;
+    while(usedCls[n]){ n = pyClsName(p.id)+'_'+i; i++; }
+    usedCls[n] = 1; clsNameMap[p.id] = n;
+  });
   L.push('# safety_kernel.py — 自动生成（'+doc.schema+'），校验框架请勿手改，按 TODO 补充硬件相关部分');
   L.push('# 设备: '+doc.device.name+' | 生成: '+doc.generated);
   L.push('# 架构: L2 约束执行层 —— 所有指令统一入口 handle()，越界拒绝并返回原因（拒绝理由是 AI 的学习信号）');
@@ -1443,7 +1454,7 @@ function buildKernelPy(doc){
     (p.hw||[]).forEach(h=>{ L.push('#   硬件映射: '+ds(h)); });
     (p.constraints||[]).forEach((c,i)=>{ L.push('#   约束'+(i+1)+') '+ds(c)); });
     (p.interlocks||[]).forEach(c=>{ L.push('#   硬件互锁(L0, 软件不可旁路): '+ds(c)); });
-    L.push('class '+pyClsName(p.id)+'('+base+'):');
+    L.push('class '+clsNameMap[p.id]+'('+base+'):');
     L.push('    PROCS = '+pyStr(procs));
     const reqMap = {};
     procs.forEach(proc=>{ const b = procParams(p, proc).map(pm=>pm.name); if(b.length) reqMap[proc]=b; });
@@ -1498,7 +1509,7 @@ function buildKernelPy(doc){
     }
     L.push('');
   });
-  L.push('PERIPHERALS = {'+doc.peripherals.map(p=>pyStr(p.id)+': '+pyClsName(p.id)+'()').join(', ')+'}');
+  L.push('PERIPHERALS = {'+doc.peripherals.map(p=>pyStr(p.id)+': '+clsNameMap[p.id]+'()').join(', ')+'}');
   L.push('');
   L.push('def handle(cmd):');
   L.push('    try:');
@@ -1625,9 +1636,9 @@ function buildMcpPy(doc, cfg){
         const pms = procParams(p, proc);
         if(pms.length){
           L.push(wdec);
-          L.push('def '+fname+'('+pms.map(pm=>pyId(pm.name)+': '+pyType(pm.type)).join(', ')+'):');
+          L.push('def '+fname+'('+pms.map(pm=>pyVar(pm.name)+': '+pyType(pm.type)).join(', ')+'):');
           L.push('    """'+ds(p.name)+' · '+ds(proc)+' · '+pms.map(pm=>pm.name+' ∈ ['+pm.min+', '+pm.max+'] '+ds(pm.unit)).join('，')+procLimits(p,proc)+cons+'"""');
-          L.push('    return send({"p": '+pyStr(p.id)+', "proc": '+pyStr(proc)+', "args": {'+pms.map(pm=>pyStr(pm.name)+': '+pyId(pm.name)).join(', ')+'}})');
+          L.push('    return send({"p": '+pyStr(p.id)+', "proc": '+pyStr(proc)+', "args": {'+pms.map(pm=>pyStr(pm.name)+': '+pyVar(pm.name)).join(', ')+'}})');
         } else {
           L.push(wdec);
           L.push('def '+fname+'():');
