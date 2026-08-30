@@ -294,7 +294,7 @@ function migrateState(st){
     // 元素内字段矫正（先过滤后矫正；只改毒形态，合法缺省不动——往返保真）
     p.params.forEach(pm=>{
       ['min','max'].forEach(k=>{ if(!(typeof pm[k]==='number' && isFinite(pm[k]))) pm[k] = num(pm[k], 0); });
-      if(!(typeof pm.step==='number' && isFinite(pm.step))) pm.step = num(pm.step, 0);   // NaN 毒形态也须钳制(NaN 经 JSON 变 null 污染产物)
+      if('step' in pm && !(typeof pm.step==='number' && isFinite(pm.step))) pm.step = num(pm.step, 0);   // 字段存在但值毒才钳; 合法缺省(undefined)不动 — 往返保真
       if(typeof pm.type!=='string') pm.type = 'num';
       if(typeof pm.unit!=='string') pm.unit = '';
     });
