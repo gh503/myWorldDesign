@@ -22,8 +22,8 @@ const doc = T.buildManifestDoc();
 
 // 结构化规则进入 manifest
 const pwm = doc.peripherals.find(p=>p.id==='pwm_ch1');
-ok(pwm.rules && pwm.rules.length===2, 'manifest 含结构化规则');
-ok(pwm.rules[0].type==='state_guard' && pwm.rules[1].type==='rate_limit', '规则类型正确');
+ok(pwm.rules && pwm.rules.length===3, 'manifest 含结构化规则(3条)');
+ok(pwm.rules[0].type==='state_guard' && pwm.rules[1].type==='rate_limit' && pwm.rules[2].type==='mutex', '规则类型正确(含mutex)');
 
 // guard 自动生成
 const kernel = T.buildKernelPy(doc);
@@ -49,18 +49,20 @@ fs.writeFileSync('/tmp/e2e/manifest.json', arts.manifest.text, 'utf-8');
 fs.writeFileSync('/tmp/e2e/firmware_prompt.md', arts.prompt.text, 'utf-8');
 
 // 规则 UI 操作
+ok(T.findP('ntc_temp').rules.length===1 && T.findP('ntc_temp').rules[0].type==='value_guard', 'ntc 预置 value_guard');
 T.app.pRuleAdd('ntc_temp');
 const nt = T.findP('ntc_temp');
-ok(nt.rules.length===1 && nt.rules[0].type==='state_guard', '加规则');
-T.app.pRuleField('ntc_temp',0,'type','rate_limit');
-ok(nt.rules[0].type==='rate_limit' && nt.rules[0].min_ms===50, '切类型带默认间隔');
-T.app.pRuleField('ntc_temp',0,'type','state_guard');
-T.app.pRuleState('ntc_temp',0,encodeURIComponent('streaming'));
-ok(nt.rules[0].allowed.includes('streaming') && nt.rules[0].allowed.includes('ready'), '勾选状态');
-T.app.pRuleState('ntc_temp',0,encodeURIComponent('streaming'));
-ok(!nt.rules[0].allowed.includes('streaming'), '取消勾选');
-T.app.pRuleDel('ntc_temp',0);
-ok(nt.rules.length===0, '删规则');
+ok(nt.rules.length===2 && nt.rules[1].type==='state_guard', '加规则');
+T.app.pRuleField('ntc_temp',1,'type','rate_limit');
+ok(nt.rules[1].type==='rate_limit' && nt.rules[1].min_ms===50, '切类型带默认间隔');
+T.app.pRuleField('ntc_temp',1,'type','state_guard');
+T.app.pRuleState('ntc_temp',1,encodeURIComponent('streaming'));
+ok(nt.rules[1].allowed.includes('streaming') && nt.rules[1].allowed.includes('ready'), '勾选状态');
+T.app.pRuleState('ntc_temp',1,encodeURIComponent('streaming'));
+ok(!nt.rules[1].allowed.includes('streaming'), '取消勾选');
+global.confirm=()=>true;
+T.app.pRuleDel('ntc_temp',1);
+ok(nt.rules.length===1, '删规则(预置 value_guard 保留)');
 
 // 页面渲染
 try { T.app.goto(8); T.app.goto(9); ok(true, '第8/9页渲染无异常'); } catch(e){ ok(false, '渲染异常: '+e.message); }

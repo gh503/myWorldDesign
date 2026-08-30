@@ -21,7 +21,7 @@ function ok(c,n){ if(c){pass++;} else {fail++; console.log('✗ FAIL:', n);} }
 T.app.pExample();
 const pwm = T.findP('pwm_ch1');
 ok(T.procLimits(pwm, 'set_freq')===' | 限制: 仅状态[idle]可调', 'state_guard 提示');
-ok(T.procLimits(pwm, 'set_duty')===' | 限制: 调用间隔≥50ms', 'rate_limit 提示');
+ok(T.procLimits(pwm, 'set_duty')===' | 限制: 调用间隔≥50ms；与「fault」互斥(须先回idle)', 'rate_limit+mutex 提示');
 ok(T.procLimits(pwm, 'start')==='', '无规则过程无提示');
 
 // 含电机（互斥+值守护）
