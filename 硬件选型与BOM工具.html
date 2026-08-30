@@ -191,15 +191,28 @@ let state = loadState() || {
   slots:null, power:{duty:{}, actOv:{}, batteryMah:2000, loadA:1, tempRise:15},
   bomCustom:[]
 };
-function migrateState(){
-  state.agent = state.agent || {peripherals:[], roadmap:{}};
-  state.snapshots = state.snapshots || [];
-  state.bomCustom = state.bomCustom || [];
-  state.power = state.power || {duty:{}, actOv:{}, batteryMah:2000, loadA:1, tempRise:15};
-  (state.agent.peripherals||[]).forEach(p=>{
-    p.rules = p.rules||[]; p.states = p.states||[]; p.params = p.params||[];
-    p.procedures = p.procedures||[]; p.constraints = p.constraints||[];
-    p.interlocks = p.interlocks||[]; p.telemetry = p.telemetry||[]; p.hw = p.hw||[];
+function migrateState(st){
+  st = st || state;
+  // req 默认值回填 + 类型矫正（旧版缺字段 / 敌意或损坏输入都不崩溃）
+  const REQ_DEF = {arch:'sensor_node', power:'usb', wireless:'none', lowpower:false,
+    funcs:[], display:'none', motors:[], storage:'none', rtc:false, camera:false, temp:'indoor', volume:'proto', cost:''};
+  st.req = Object.assign({}, REQ_DEF, (st.req && typeof st.req==='object') ? st.req : {});
+  if(!Array.isArray(st.req.motors)) st.req.motors = [];
+  if(!Array.isArray(st.req.funcs)) st.req.funcs = [];
+  st.agent = (st.agent && typeof st.agent==='object') ? st.agent : {peripherals:[], roadmap:{}};
+  if(!Array.isArray(st.agent.peripherals)) st.agent.peripherals = [];
+  if(!st.agent.roadmap || typeof st.agent.roadmap!=='object') st.agent.roadmap = {};
+  st.snapshots = Array.isArray(st.snapshots) ? st.snapshots : [];
+  st.bomCustom = Array.isArray(st.bomCustom) ? st.bomCustom : [];
+  st.power = (st.power && typeof st.power==='object') ? st.power : {duty:{}, actOv:{}, batteryMah:2000, loadA:1, tempRise:15};
+  if(!st.power.duty || typeof st.power.duty!=='object') st.power.duty = {};
+  if(!st.power.actOv || typeof st.power.actOv!=='object') st.power.actOv = {};
+  if(!(st.power.batteryMah>0)) st.power.batteryMah = 2000;
+  st.agent.peripherals.forEach(p=>{
+    if(!p || typeof p!=='object') return;
+    ['rules','states','params','procedures','constraints','interlocks','telemetry','hw'].forEach(k=>{
+      if(!Array.isArray(p[k])) p[k] = [];
+    });
   });
 }
 migrateState();
@@ -2116,7 +2129,8 @@ const app = {
     const rd = new FileReader();
     rd.onload = ()=>{ try{ const s=JSON.parse(rd.result);
         if(s && s.req){
-          state=s; migrateState(); ensureSlots(); sanitizeSlots(); save();
+          migrateState(s);   // 先迁移补全+类型矫正，通过后才替换 state（敌意输入不污染当前项目）
+          state=s; ensureSlots(); sanitizeSlots(); save();
           document.getElementById('pname').value=state.name||'';
           app.goto(0);
           alert('✅ 项目「'+(state.name||'未命名产品')+'」已导入（旧版项目文件已自动补全新增字段）。'); }
