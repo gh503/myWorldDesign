@@ -221,7 +221,7 @@ function migrateState(st){
     if(typeof sn.name!=='string') sn.name = '快照';
     if(!isFinite(sn.ts)) sn.ts = Date.now();
   });
-  st.bomCustom = Array.isArray(st.bomCustom) ? st.bomCustom : [];
+  st.bomCustom = Array.isArray(st.bomCustom) ? st.bomCustom.filter(c=>c && typeof c==='object') : [];
   st.power = (st.power && typeof st.power==='object') ? st.power : {duty:{}, actOv:{}, batteryMah:2000, loadA:1, tempRise:15};
   if(!st.power.duty || typeof st.power.duty!=='object') st.power.duty = {};
   if(!st.power.actOv || typeof st.power.actOv!=='object') st.power.actOv = {};
@@ -1713,7 +1713,7 @@ function buildPromptMd(doc){
     (p.procedures||[]).forEach(x=>{ if(procParams(p, x).length) cases.push('| `'+p.id+'.'+x+'` | 不传任何参数 | `RANGE` 拒绝（缺少必传参数） |'); });
     if(p.class==='C') cases.push('| `'+p.id+'`（C 类） | 发送任意写过程（如 start/set_*） | `READONLY` 拒绝 |');
     (p.constraints||[]).forEach(c=>{
-      cases.push('| `'+p.id+'` | 构造违反约束的场景：'+c.replace(/\|/g,'/')+' | `STATE`/`RATE` 拒绝并给出理由 |');
+      cases.push('| `'+p.id+'` | 构造违反约束的场景：'+String(c==null?'':c).replace(/\|/g,'/')+' | `STATE`/`RATE` 拒绝并给出理由 |');
     });
   });
   const cList = doc.peripherals.filter(p=>p.class==='C').map(p=>'- **'+p.name+' ('+p.id+')**：只读。'+(p.constraints.join('；')||'')).join('\n') || '- 无';
