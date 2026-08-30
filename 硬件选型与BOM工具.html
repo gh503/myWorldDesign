@@ -422,11 +422,24 @@ function homeChecks(){
   const unsel = slots.filter(s=>!s.skip && !s.selected);
   const unknown = per.filter(p=>pCls(p)==='?');
   const cNoLock = per.filter(p=>pCls(p)==='C' && !(p.interlocks||[]).length);
+  let costT = 0;
+  slots.forEach(s=>{ if(!s.skip && DBMAP[s.selected]) costT += (DBMAP[s.selected].price||0)*(s.qty||1); });
+  (state.bomCustom||[]).forEach(c=>{ costT += (c.price||0)*(c.qty||1); });
+  const target = Number(req.cost)||0;
+  const costOk = !target || costT<=target;
+  const isBatt = req.power==='battery'||req.power==='aa';
+  let lifeD = null;
+  if(isBatt){ let avg = 0; powerRows().forEach(r=>{ avg += r.avg; }); lifeD = avg>0 ? (state.power.batteryMah||0)*0.85/avg/24 : null; }
+  const powerOk = !isBatt || (lifeD!=null && lifeD>=7);
+  const costTxt = target ? '成本 ¥'+costT.toFixed(0)+(costOk?' ≤ 目标 ¥'+target:' 超目标 ¥'+target) : '未设成本目标';
+  const powerTxt = isBatt ? (lifeD==null?'平均电流为 0':'续航 ≈'+lifeD.toFixed(1)+' 天'+(powerOk?'':' < 7 天')) : '市电供电';
   return [
     {ok: !!(req.funcs||req.power||req.arch), step:1, label:'需求已填写',
       good:(req.funcs||'已填').slice(0,26), bad:'第 2 步填写功能/供电/架构'},
     {ok: slots.length>0 && !unsel.length, step:3, label:'器件选型完成',
       good: slots.filter(s=>!s.skip).length+' 个槽位已定', bad:'未定: '+(unsel.map(s=>s.title||s.key).join('、')||'（未生成槽位，先填需求）')},
+    {ok: costOk && powerOk, step: powerOk?5:4, label:'预算与功耗健康',
+      good: costTxt+'；'+powerTxt, bad: (costOk?'':costTxt)+(!costOk&&!powerOk?'；':'')+(powerOk?'':powerTxt)},
     {ok: per.length>0, step:8, label:'外设已定义（控制对象）',
       good: per.length+' 个外设', bad:'至少 1 个（可一键加载 A/B/C 示例）'},
     {ok: per.length>0 && !unknown.length, step:8, label:'三问评估完成（A/B/C 分级）',
@@ -454,7 +467,7 @@ function renderHome(){
     return '<div style="display:flex;align-items:center;gap:8px;margin:6px 0"><div style="flex:1;height:8px;background:var(--line);border-radius:4px;overflow:hidden">'
       +'<div style="height:100%;width:'+pct+'%;background:var(--'+(f===cs.length?'ok':'accent')+')"></div></div>'
       +'<span class="hint">'+f+'/'+cs.length+'</span></div>'; };
-  const codeReady = checks[2].ok && checks[3].ok;
+  const codeReady = checks[3].ok && checks[4].ok;
   const rows = checks.map((c,i)=>'<div class="msg '+(c.ok?'ok':'warn')+'" style="display:flex;align-items:center;gap:8px">'
     +'<span>'+(c.ok?'✅':'⬜')+'</span><span style="flex:1"><b>'+c.label+'</b><br><span class="hint">'+(c.ok?c.good:c.bad)+'</span></span>'
     +(c.ok?'':'<button class="btn" onclick="app.goto('+c.step+')">去第 '+(c.step+1)+' 步 →</button>')+'</div>').join('');
@@ -468,8 +481,8 @@ function renderHome(){
     : '')
   +'<div class="card"><h2>🧭 项目总览：'+esc(state.name||'未命名产品')+'</h2>'
   +'<div class="hint" style="margin-bottom:8px">三阶段流水线：<b>① 硬件设计</b>（需求→选型→BOM）→ <b>② 控制架构</b>（外设 Manifest + A/B/C 分级）→ <b>③ 代码实现</b>（固件/MCP/测试自动生成）</div>'
-  +'<div class="kv"><div class="k">① 硬件设计</div><div>'+bar(0,2)+'</div>'
-  +'<div class="k">② 控制架构</div><div>'+bar(2,5)+'</div>'
+  +'<div class="kv"><div class="k">① 硬件设计</div><div>'+bar(0,3)+'</div>'
+  +'<div class="k">② 控制架构</div><div>'+bar(3,6)+'</div>'
   +'<div class="k">③ 代码实现</div><div>'+(codeReady?'<span class="msg ok" style="margin:0">✅ 可生成 —— <a href="#" onclick="app.goto(9);return false">去第 10 步下载 8 个产物</a></span>':'<span class="msg warn" style="margin:0">🔒 待「控制架构」完成后解锁</span>')+'</div></div>'
   +(next
     ? '<div class="msg info" style="margin-top:8px;display:flex;align-items:center;gap:10px"><span style="flex:1">▸ <b>下一步</b>：'+next.label+' —— '+next.bad+'</span><button class="btn primary" onclick="app.goto('+next.step+')">立即处理 →</button></div>'
