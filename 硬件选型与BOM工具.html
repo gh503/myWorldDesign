@@ -1015,31 +1015,31 @@ function periphCard(p){
   const perm = PERM[cls];
   const quizHtml = Object.keys(QUIZ).map(qk=>{
     const Q = QUIZ[qk];
-    return '<div class="field"><label>'+Q.label+'</label><select onchange="app.pAnswer(\''+p.id+'\',\''+qk+'\',this.value)">'
+    return '<div class="field"><label>'+Q.label+'</label><select onchange="app.pAnswer(\''+jsArg(p.id)+'\',\''+qk+'\',this.value)">'
       +'<option value="">— 请选择 —</option>'
       +Q.items.map(o=>'<option value="'+o[0]+'"'+(p.answers[qk]===o[0]?' selected':'')+'>'+o[1]+'</option>').join('')+'</select></div>';
   }).join('');
   const reasonHtml = r.reasons.map(t=>'<div class="msg '+(cls==='C'?'danger':(cls==='B'?'warn':'ok'))+'">'+esc(t)+'</div>').join('');
   const paramsRows = p.params.map((pm,ix)=>'<tr class="ptable">'
-    +'<td><input value="'+esc(pm.name)+'" onchange="app.pParamField(\''+p.id+'\','+ix+',\'name\',this.value)"></td>'
-    +'<td><input style="width:56px" value="'+esc(pm.type)+'" onchange="app.pParamField(\''+p.id+'\','+ix+',\'type\',this.value)"></td>'
-    +'<td><input style="width:76px" type="number" value="'+pm.min+'" onchange="app.pParamField(\''+p.id+'\','+ix+',\'min\',this.value)"></td>'
-    +'<td><input style="width:76px" type="number" value="'+pm.max+'" onchange="app.pParamField(\''+p.id+'\','+ix+',\'max\',this.value)"></td>'
-    +'<td><input style="width:56px" value="'+esc(pm.unit)+'" onchange="app.pParamField(\''+p.id+'\','+ix+',\'unit\',this.value)"></td>'
-    +'<td><select onchange="app.pParamField(\''+p.id+'\','+ix+',\'proc\',this.value)"><option value="">自动</option>'
+    +'<td><input value="'+esc(pm.name)+'" onchange="app.pParamField(\''+jsArg(p.id)+'\','+ix+',\'name\',this.value)"></td>'
+    +'<td><input style="width:56px" value="'+esc(pm.type)+'" onchange="app.pParamField(\''+jsArg(p.id)+'\','+ix+',\'type\',this.value)"></td>'
+    +'<td><input style="width:76px" type="number" value="'+pm.min+'" onchange="app.pParamField(\''+jsArg(p.id)+'\','+ix+',\'min\',this.value)"></td>'
+    +'<td><input style="width:76px" type="number" value="'+pm.max+'" onchange="app.pParamField(\''+jsArg(p.id)+'\','+ix+',\'max\',this.value)"></td>'
+    +'<td><input style="width:56px" value="'+esc(pm.unit)+'" onchange="app.pParamField(\''+jsArg(p.id)+'\','+ix+',\'unit\',this.value)"></td>'
+    +'<td><select onchange="app.pParamField(\''+jsArg(p.id)+'\','+ix+',\'proc\',this.value)"><option value="">自动</option>'
     +(p.procedures||[]).map(x=>'<option'+(pm.proc===x?' selected':'')+'>'+esc(x)+'</option>').join('')+'</select></td>'
-    +'<td><button class="btn danger" onclick="app.pParamDel(\''+p.id+'\','+ix+')">删</button></td></tr>').join('');
-  const ta = (f, placeholder)=>'<textarea placeholder="'+placeholder+'" onchange="app.pList(\''+p.id+'\',\''+f+'\',this.value)">'+esc((p[f]||[]).join('\n'))+'</textarea>';
+    +'<td><button class="btn danger" onclick="app.pParamDel(\''+jsArg(p.id)+'\','+ix+')">删</button></td></tr>').join('');
+  const ta = (f, placeholder)=>'<textarea placeholder="'+placeholder+'" onchange="app.pList(\''+jsArg(p.id)+'\',\''+f+'\',this.value)">'+esc((p[f]||[]).join('\n'))+'</textarea>';
   const rulesRows = (p.rules||[]).map((rl,ix)=>{
     const procOpts = '<option value="">—过程—</option>'+(p.procedures||[]).map(x=>'<option'+(rl.proc===x?' selected':'')+'>'+esc(x)+'</option>').join('');
     const typeOpts = [['state_guard','状态守卫: 仅在指定状态允许'],['rate_limit','速率限制: 最小调用间隔'],['mutex','互斥: 与冲突过程不能接力执行'],['value_guard','参数条件: 越阈值需指定状态']].map(t=>'<option value="'+t[0]+'"'+(rl.type===t[0]?' selected':'')+'>'+t[1]+'</option>').join('');
-    const fid = f=>'\''+p.id+'\','+ix+',\''+f+'\'';
+    const fid = f=>'\''+jsArg(p.id)+'\','+ix+',\''+f+'\'';
     let extra = '';
     if(rl.type==='rate_limit'){
       extra = '<input type="number" style="width:90px" value="'+(rl.min_ms==null?50:rl.min_ms)+'" onchange="app.pRuleField('+fid('min_ms')+',this.value)"> ms 最小间隔';
     } else if(rl.type==='mutex'){
       const others = (p.procedures||[]).filter(x=>x!==rl.proc);
-      extra = '冲突过程: '+(others.length? others.map(x=>'<span class="chk'+((rl.blocked_by||[]).includes(x)?' on':'')+'" style="padding:2px 8px;font-size:12px" onclick="app.pRuleBlocked(\''+p.id+'\','+ix+',\''+encodeURIComponent(x)+'\')">'+esc(x)+'</span>').join(' ') : '<span class="hint">（无其他过程）</span>')
+      extra = '冲突过程: '+(others.length? others.map(x=>'<span class="chk'+((rl.blocked_by||[]).includes(x)?' on':'')+'" style="padding:2px 8px;font-size:12px" onclick="app.pRuleBlocked(\''+jsArg(p.id)+'\','+ix+',\''+jsArg(x)+'\')">'+esc(x)+'</span>').join(' ') : '<span class="hint">（无其他过程）</span>')
         +' ｜ 复位状态: <select onchange="app.pRuleField('+fid('reset_state')+',this.value)">'
         +(p.states||[]).map(st=>'<option'+(rl.reset_state===st?' selected':'')+'>'+esc(st)+'</option>').join('')+'</select>';
     } else if(rl.type==='value_guard'){
@@ -1052,22 +1052,22 @@ function periphCard(p){
         +(p.states||[]).map(st=>'<option'+(rl.requires_state===st?' selected':'')+'>'+esc(st)+'</option>').join('')+'</select>';
     } else {
       extra = (p.states||[]).length
-        ? (p.states||[]).map(st=>'<span class="chk'+((rl.allowed||[]).includes(st)?' on':'')+'" style="padding:2px 8px;font-size:12px" onclick="app.pRuleState(\''+p.id+'\','+ix+',\''+encodeURIComponent(st)+'\')">'+esc(st)+'</span>').join(' ')
+        ? (p.states||[]).map(st=>'<span class="chk'+((rl.allowed||[]).includes(st)?' on':'')+'" style="padding:2px 8px;font-size:12px" onclick="app.pRuleState(\''+jsArg(p.id)+'\','+ix+',\''+encodeURIComponent(st)+'\')">'+esc(st)+'</span>').join(' ')
         : '<span class="hint">请先在上方定义 states</span>';
     }
     return '<tr><td><select onchange="app.pRuleField('+fid('type')+',this.value)">'+typeOpts+'</select></td>'
       +'<td><select onchange="app.pRuleField('+fid('proc')+',this.value)">'+procOpts+'</select></td>'
       +'<td>'+extra+'</td>'
-      +'<td><button class="btn danger" onclick="app.pRuleDel(\''+p.id+'\','+ix+')">删</button></td></tr>';
+      +'<td><button class="btn danger" onclick="app.pRuleDel(\''+jsArg(p.id)+'\','+ix+')">删</button></td></tr>';
   }).join('');
   return '<div class="pcard">'
-    +'<div class="slot-head"><input type="text" style="max-width:220px;font-weight:700" value="'+esc(p.name)+'" onchange="app.pField(\''+p.id+'\',\'name\',this.value)">'
-    +' <span class="hint">id:</span><input type="text" style="max-width:130px" value="'+esc(p.id)+'" onchange="app.pField(\''+p.id+'\',\'id\',this.value)">'
-    +badge+'<div class="spacer"></div><button class="btn danger" onclick="app.pDel(\''+p.id+'\')">删除外设</button></div>'
+    +'<div class="slot-head"><input type="text" style="max-width:220px;font-weight:700" value="'+esc(p.name)+'" onchange="app.pField(\''+jsArg(p.id)+'\',\'name\',this.value)">'
+    +' <span class="hint">id:</span><input type="text" style="max-width:130px" value="'+esc(p.id)+'" onchange="app.pField(\''+jsArg(p.id)+'\',\'id\',this.value)">'
+    +badge+'<div class="spacer"></div><button class="btn danger" onclick="app.pDel(\''+jsArg(p.id)+'\')">删除外设</button></div>'
     +'<div class="quiz" style="margin-top:10px">'+quizHtml+'</div>'
     +'<div style="margin-top:8px">'+reasonHtml
     +(perm?'<div class="msg info"><b>'+perm.tag+'</b><br>约束机制：'+perm.mech+'</div>':'')
-    +'<div class="field" style="max-width:200px"><label>类别覆盖（一般留空=自动判定）</label><select onchange="app.pOverride(\''+p.id+'\',this.value)">'
+    +'<div class="field" style="max-width:200px"><label>类别覆盖（一般留空=自动判定）</label><select onchange="app.pOverride(\''+jsArg(p.id)+'\',this.value)">'
     +'<option value="">自动（按三问判定）</option>'
     +['A','B','C'].map(c=>'<option'+(p.override===c?' selected':'')+'>'+c+'</option>').join('')+'</select></div></div>'
     +'<h3>Manifest 定义</h3><div class="grid2">'
@@ -1078,10 +1078,10 @@ function periphCard(p){
     +'<div class="field"><label>遥测 telemetry（每行一个回读量）</label>'+ta('telemetry','current_ma\ntemp_c')+'</div>'
     +'<div class="field"><label>硬件映射 hw（每行一条：信号 = 引脚/外设，供 L1 固件生成用）</label>'+ta('hw','pwm = GPIO8 / LEDC_CHANNEL_0')+'</div>'
     +'<div class="field"><label>参数 params</label><table><tr><th>名称</th><th>类型</th><th>min</th><th>max</th><th>单位</th><th>所属过程</th><th></th></tr>'
-    +paramsRows+'</table><button class="btn" style="margin-top:6px" onclick="app.pParamAdd(\''+p.id+'\')">+ 加参数</button></div>'
+    +paramsRows+'</table><button class="btn" style="margin-top:6px" onclick="app.pParamAdd(\''+jsArg(p.id)+'\')">+ 加参数</button></div>'
     +'<div class="field" style="grid-column:1/-1"><label>结构化规则 rules（可选 —— 这部分<b>自动生成 guard 代码</b>；表达不了的复杂规则留在上方自然语言 constraints）</label>'
     +'<table><tr><th style="min-width:230px">规则类型</th><th>过程</th><th>条件</th><th></th></tr>'
-    +rulesRows+'</table><button class="btn" style="margin-top:6px" onclick="app.pRuleAdd(\''+p.id+'\')">+ 加规则</button></div>'
+    +rulesRows+'</table><button class="btn" style="margin-top:6px" onclick="app.pRuleAdd(\''+jsArg(p.id)+'\')">+ 加规则</button></div>'
     +'</div></div>';
 }
 /* ---- MCU 外设模板（按第 4 步选的主控一键预填；引脚请按开发板实际核对） ---- */
@@ -1501,7 +1501,7 @@ function buildKernelPy(doc){
     const cls = (p.class==='A'||p.class==='B'||p.class==='C') ? p.class : 'B';
     const base = cls==='C' ? 'ReadOnlyPeripheral' : 'Peripheral';
     const procs = cls==='C' ? (p.procedures||[]).filter(x=>/^(get|read|status)/.test(x)) : (p.procedures||[]);
-    L.push('# -- '+p.id+': '+p.name+' ['+cls+'类: '+ds(p.permission)+']'+(p.class!==cls?'（未完成三问评估，按 B 类保守处理）':''));
+    L.push('# -- '+jsArg(p.id)+': '+p.name+' ['+cls+'类: '+ds(p.permission)+']'+(p.class!==cls?'（未完成三问评估，按 B 类保守处理）':''));
     if((p.telemetry||[]).length) L.push('#   遥测: '+p.telemetry.join(', '));
     (p.hw||[]).forEach(h=>{ L.push('#   硬件映射: '+ds(h)); });
     (p.constraints||[]).forEach((c,i)=>{ L.push('#   约束'+(i+1)+') '+ds(c)); });
@@ -1677,7 +1677,7 @@ function buildMcpPy(doc, cfg){
   doc.peripherals.forEach(p=>{
     const cls = (p.class==='A'||p.class==='B'||p.class==='C') ? p.class : 'B';
     const cons = (p.constraints||[]).length ? '\n    约束: '+ds(p.constraints.join('；')) : '';
-    L.push('# -- '+p.id+': '+p.name+' ['+cls+'类]');
+    L.push('# -- '+jsArg(p.id)+': '+p.name+' ['+cls+'类]');
     const used = {};
     const mkName = base=>{ let n=base, i=2; while(used[n]){ n=base+'_'+i; i++; } used[n]=1; return n; };
     if(cls!=='C'){
@@ -1726,15 +1726,15 @@ function buildPromptMd(doc){
   const cases = [];
   doc.peripherals.forEach(p=>{
     (p.params||[]).forEach(pm=>{
-      cases.push('| `'+p.id+'.'+pm.name+'` | 发送 `'+(pm.min-1)+'` 和 `'+(pm.max+1)+'` | `RANGE` 拒绝并给出理由 |');
+      cases.push('| `'+jsArg(p.id)+'.'+pm.name+'` | 发送 `'+(pm.min-1)+'` 和 `'+(pm.max+1)+'` | `RANGE` 拒绝并给出理由 |');
     });
-    (p.procedures||[]).forEach(x=>{ if(procParams(p, x).length) cases.push('| `'+p.id+'.'+x+'` | 不传任何参数 | `RANGE` 拒绝（缺少必传参数） |'); });
-    if(p.class==='C') cases.push('| `'+p.id+'`（C 类） | 发送任意写过程（如 start/set_*） | `READONLY` 拒绝 |');
+    (p.procedures||[]).forEach(x=>{ if(procParams(p, x).length) cases.push('| `'+jsArg(p.id)+'.'+x+'` | 不传任何参数 | `RANGE` 拒绝（缺少必传参数） |'); });
+    if(p.class==='C') cases.push('| `'+jsArg(p.id)+'`（C 类） | 发送任意写过程（如 start/set_*） | `READONLY` 拒绝 |');
     (p.constraints||[]).forEach(c=>{
-      cases.push('| `'+p.id+'` | 构造违反约束的场景：'+String(c==null?'':c).replace(/\|/g,'/')+' | `STATE`/`RATE` 拒绝并给出理由 |');
+      cases.push('| `'+jsArg(p.id)+'` | 构造违反约束的场景：'+String(c==null?'':c).replace(/\|/g,'/')+' | `STATE`/`RATE` 拒绝并给出理由 |');
     });
   });
-  const cList = doc.peripherals.filter(p=>p.class==='C').map(p=>'- **'+p.name+' ('+p.id+')**：只读。'+(p.constraints.join('；')||'')).join('\n') || '- 无';
+  const cList = doc.peripherals.filter(p=>p.class==='C').map(p=>'- **'+p.name+' ('+jsArg(p.id)+')**：只读。'+(p.constraints.join('；')||'')).join('\n') || '- 无';
   return '# 任务：实现「'+doc.device.name+'」固件驱动层（L1）与故障注入测试\n\n'
   +'## 背景\n'
   +'本项目的架构为五层（L4 Agent / L3 能力层 MCP / L2 约束执行层 / L1 驱动层 / L0 硬件互锁）。\n'
@@ -1786,7 +1786,7 @@ function buildTestPy(doc){
     const procs = p.procedures||[];
     const midOf = x => Math.round((x.min+(x.max-x.min)/2)*100)/100;
     const vArgs = proc => '{'+procParams(p, proc).map(x=>pyStr(x.name)+': '+midOf(x)).join(', ')+'}';
-    L.push('# -- '+p.id+': '+p.name+' ['+cls+'类]');
+    L.push('# -- '+jsArg(p.id)+': '+p.name+' ['+cls+'类]');
     if(cls==='C'){   // C 类只读：无执行原语，只验遥测 + "写过程必须 READONLY"红线反向用例
       L.push('check('+pyStr(p.id+' 遥测读取')+', k.handle({"p": '+pyStr(p.id)+', "proc": "read_telemetry", "args": {}}))');
       const anyWrite = (p.procedures||[]).find(x=>!/^(get|read|status)/.test(x));
@@ -1835,9 +1835,9 @@ function buildTestPy(doc){
       const pm = (p.params||[]).find(x=>x.name===r.param);
       if(pm){ v = Math.max(pm.min, Math.min(pm.max, v)); }
       const ok2 = (op==='>') ? v>lim : (op==='>=') ? v>=lim : (op==='<') ? v<lim : (op==='<=') ? v<=lim : v===lim;
-      if(!ok2){ L.push('# 跳过 '+p.id+'.'+r.proc+' 参数条件注入：范围内无违规值'); return; }
+      if(!ok2){ L.push('# 跳过 '+jsArg(p.id)+'.'+r.proc+' 参数条件注入：范围内无违规值'); return; }
       const badState = (p.states||[]).find(s=>s!==r.requires_state);
-      if(!badState){ L.push('# 跳过 '+p.id+'.'+r.proc+' 参数条件注入：无可用违规状态'); return; }
+      if(!badState){ L.push('# 跳过 '+jsArg(p.id)+'.'+r.proc+' 参数条件注入：无可用违规状态'); return; }
       L.push('k.PERIPHERALS['+pyStr(p.id)+'].state = '+pyStr(badState));
       L.push('check('+pyStr(p.id+'.'+r.proc+' '+r.param+op+lim+' @状态 '+badState+' → STATE')+', k.handle({"p": '+pyStr(p.id)+', "proc": '+pyStr(r.proc)+', "args": '+(()=>{ const m={}; procParams(p,r.proc).forEach(x=>{ m[x.name]=midOf(x); }); m[r.param]=v; return '{'+Object.keys(m).map(k=>pyStr(k)+': '+m[k]).join(', ')+'}'; })()+'}), "STATE")');
       L.push('k.PERIPHERALS['+pyStr(p.id)+'].state = '+pyStr((p.states||[''])[0]||''));
@@ -2026,7 +2026,7 @@ function buildReportMd(doc){
   L.push('| 外设 | id | 类别 | AI 权限 | 状态 | 参数 | 过程 | 硬件互锁 |');
   L.push('|---|---|---|---|---|---|---|---|');
   doc.peripherals.forEach(p=>{
-    L.push('| '+p.name+' | `'+p.id+'` | **'+p.class+'** | '+p.permission+' | '+(p.states||[]).join('/')+' | '+(p.params||[]).map(pm=>pm.name+'['+pm.min+'~'+pm.max+']').join('、')+' | '+(p.procedures||[]).join('、')+' | '+((p.interlocks||[]).join('；')||'—')+' |');
+    L.push('| '+p.name+' | `'+jsArg(p.id)+'` | **'+p.class+'** | '+p.permission+' | '+(p.states||[]).join('/')+' | '+(p.params||[]).map(pm=>pm.name+'['+pm.min+'~'+pm.max+']').join('、')+' | '+(p.procedures||[]).join('、')+' | '+((p.interlocks||[]).join('；')||'—')+' |');
   });
   const cList = doc.peripherals.filter(p=>p.class==='C');
   L.push('');
@@ -2173,7 +2173,7 @@ const app = {
     if(!added.length){ alert('该主控的模板外设已全部存在，无需重复添加'); return; }
     added.forEach(p=>state.agent.peripherals.push(p));
     save(); renderManifest();
-    alert('已按 '+mt.tpl.chip+' 模板添加 '+added.length+' 个外设：\n'+added.map(p=>'· '+p.name+'（'+p.id+'）').join('\n')+'\n\n⚠ 引脚映射见各卡片「硬件映射 hw」，请按开发板实际核对。'); },
+    alert('已按 '+mt.tpl.chip+' 模板添加 '+added.length+' 个外设：\n'+added.map(p=>'· '+p.name+'（'+jsArg(p.id)+'）').join('\n')+'\n\n⚠ 引脚映射见各卡片「硬件映射 hw」，请按开发板实际核对。'); },
   actTemplate(key){ const item = findActTpls().find(a=>a.key===key);
     if(!item){ alert('未找到该槽位的模板（槽位或选型已变化）'); return; }
     if(state.agent.peripherals.some(p=>p.id===item.tp.id)){ alert('外设「'+item.tp.name+'」已存在，无需重复添加'); return; }
@@ -2276,10 +2276,10 @@ const app = {
     save(); renderManifest(); },
   pExample(){ examplePeriphs().forEach(e=>{ if(!findP(e.id)) state.agent.peripherals.push(e); }); save(); renderManifest(); },
   pDel(id){ if(confirm('删除该外设？')){ state.agent.peripherals = state.agent.peripherals.filter(p=>p.id!==id); save(); renderManifest(); } },
-  pField(id,f,v){ const p=findP(id); if(!p) return;
+  pField(id,f,v){  id=jsDecode(id);const p=findP(id); if(!p) return;
     if(f==='id'){ v=v.replace(/[^a-zA-Z0-9_]/g,''); if(!v || findP(v)) { alert('id 为空或已存在'); renderManifest(); return; } }
     p[f]=v; save(); },
-  pList(id,f,text){ const p=findP(id); if(!p) return;
+  pList(id,f,text){  id=jsDecode(id);const p=findP(id); if(!p) return;
     p[f]=String(text).split('\n').map(s=>s.trim()).filter(Boolean);
     // 引用完整性：过程/状态列表被整块替换后，清理悬空规则引用（否则守卫静默失效）
     if(f==='procedures' || f==='states'){
@@ -2297,10 +2297,10 @@ const app = {
       if(p.rules.length<n0) alert('⚠ 已同步移除 '+(n0-p.rules.length)+' 条引用已删'+(f==='procedures'?'过程':'状态')+'的规则（避免守卫静默失效或过度拦截）');
     }
     save(); },
-  pAnswer(id,q,v){ const p=findP(id); if(!p) return; p.answers[q]=v; p.override=''; save(); renderManifest(); },
-  pOverride(id,v){ const p=findP(id); if(!p) return; p.override=v; save(); renderManifest(); },
-  pParamAdd(id){ const p=findP(id); if(p){ p.params.push({name:'param_'+(p.params.length+1), type:'u32', min:0, max:100, unit:'', proc:''}); save(); renderManifest(); } },
-  pParamField(id,ix,f,v){ const p=findP(id); if(!p||!p.params[ix]) return;
+  pAnswer(id,q,v){  id=jsDecode(id);const p=findP(id); if(!p) return; p.answers[q]=v; p.override=''; save(); renderManifest(); },
+  pOverride(id,v){  id=jsDecode(id);const p=findP(id); if(!p) return; p.override=v; save(); renderManifest(); },
+  pParamAdd(id){  id=jsDecode(id);const p=findP(id); if(p){ p.params.push({name:'param_'+(p.params.length+1), type:'u32', min:0, max:100, unit:'', proc:''}); save(); renderManifest(); } },
+  pParamField(id,ix,f,v){  id=jsDecode(id);const p=findP(id); if(!p||!p.params[ix]) return;
     if(f==='min'||f==='max') v=num(v);
     if(f==='name'){
       v=String(v||'').trim();
@@ -2312,18 +2312,18 @@ const app = {
     const pm = p.params[ix];
     if(pm.min>pm.max){ const t=pm.min; pm.min=pm.max; pm.max=t; renderManifest(); }  // 倒置自动交换（否则内核全拒，困惑故障）
     save(); },
-  pParamDel(id,ix){ const p=findP(id); if(!p) return;
+  pParamDel(id,ix){  id=jsDecode(id);const p=findP(id); if(!p) return;
     const gone = (p.params[ix]||{}).name;
     p.params.splice(ix,1);
     if(gone){ const n0=(p.rules||[]).length;
       p.rules = p.rules.filter(r=>!(r.type==='value_guard' && r.param===gone));
       if(p.rules.length<n0) alert('⚠ 已同步移除 '+(n0-p.rules.length)+' 条引用参数「'+gone+'」的 value_guard 规则（避免守卫静默失效）'); }
     save(); renderManifest(); },
-  pRuleAdd(id){ const p=findP(id); if(!p) return;
+  pRuleAdd(id){  id=jsDecode(id);const p=findP(id); if(!p) return;
     p.rules = p.rules||[];
     p.rules.push({type:'state_guard', proc:(p.procedures||[])[0]||'', allowed:(p.states||[]).slice(0,1)});
     save(); renderManifest(); },
-  pRuleField(id,ix,f,v){ const p=findP(id); if(!p||!p.rules||!p.rules[ix]) return;
+  pRuleField(id,ix,f,v){  id=jsDecode(id);const p=findP(id); if(!p||!p.rules||!p.rules[ix]) return;
     if(f==='min_ms') v=Math.max(0,parseInt(v)||0);
     if(f==='limit') v=num(v);
     p.rules[ix][f]=v;
@@ -2342,7 +2342,7 @@ const app = {
     const rl=p.rules[ix]; rl.blocked_by=rl.blocked_by||[];
     const i=rl.blocked_by.indexOf(pr); if(i>=0) rl.blocked_by.splice(i,1); else rl.blocked_by.push(pr);
     save(); renderManifest(); },
-  pRuleDel(id,ix){ const p=findP(id); if(p&&p.rules){ p.rules.splice(ix,1); save(); renderManifest(); } },
+  pRuleDel(id,ix){  id=jsDecode(id);const p=findP(id); if(p&&p.rules){ p.rules.splice(ix,1); save(); renderManifest(); } },
   exportManifest(){ download(JSON.stringify(buildManifestDoc(),null,2), fileSafe(state.name||'device')+'_manifest.json', 'application/json'); },
   /* ---- 代码生成页 ---- */
   cgTabSet(t){ cgTab=t; renderCodegen(); },
@@ -2420,6 +2420,8 @@ function download(content, fname, type){
   document.body.appendChild(a); a.click();
   setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); }, 100);
 }
+/* onclick 参数解码（容错：未编码/双重编码都不崩） */
+function jsDecode(s){ try{ return decodeURIComponent(String(s==null?'':s)); }catch(e){ return String(s==null?'':s); } }
 /* onclick 字符串参数安全编码：encodeURIComponent 不转义单引号，须补 %27 */
 function jsArg(s){ return encodeURIComponent(String(s==null?'':s)).replace(/'/g,'%27'); }
 /* 数值卫生统一入口：NaN/Infinity 一律回退默认值（Number(x)||0 拦不住 Infinity） */
