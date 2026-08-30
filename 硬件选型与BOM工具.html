@@ -216,6 +216,10 @@ function migrateState(st){
   if(!st.power.duty || typeof st.power.duty!=='object') st.power.duty = {};
   if(!st.power.actOv || typeof st.power.actOv!=='object') st.power.actOv = {};
   if(!(st.power.batteryMah>0)) st.power.batteryMah = 2000;
+  if(!Array.isArray(st.agent.peripherals)) st.agent.peripherals = [];
+  { const seenIds = {}; st.agent.peripherals = st.agent.peripherals.filter(p=>{   // 重复 id 会使内核 PERIPHERALS 字典坍缩
+    if(!p || typeof p!=='object' || typeof p.id!=='string' || !p.id || seenIds[p.id]) return false;
+    seenIds[p.id] = 1; return true; }); }
   st.agent.peripherals.forEach(p=>{
     if(!p || typeof p!=='object') return;
     ['rules','states','params','procedures','constraints','interlocks','telemetry','hw'].forEach(k=>{
@@ -1370,13 +1374,18 @@ function buildManifestDoc(){
     permissionModel:{A:PERM.A, B:PERM.B, C:PERM.C},
     peripherals: state.agent.peripherals.map(p=>{
       const cls = pCls(p);
-      const params = (p.params||[]).map(pm=>{   // 规范化：倒置范围在任何来源（含敌意导入）都不进 Manifest
+      const seen = {};
+      const params = (p.params||[]).filter(pm=>{   // 唯一性：重复参数名会使 MCP 签名 def f(x, x) 语法错误
+        if(!pm || typeof pm.name!=='string' || !pm.name || seen[pm.name]) return false;
+        seen[pm.name] = 1; return true;
+      }).map(pm=>{   // 规范化：倒置范围在任何来源（含敌意导入）都不进 Manifest
         const mn = Number(pm.min)||0, mx = Number(pm.max)||0;
         return mn<=mx ? Object.assign({}, pm, {min:mn, max:mx}) : Object.assign({}, pm, {min:mx, max:mn});
       });
+      const procs = [...new Set((p.procedures||[]).filter(x=>typeof x==='string'&&x))];
       return {id:p.id, name:p.name, class:cls, permission:(PERM[cls]||{}).tag||'待评估',
         constraintMechanism:(PERM[cls]||{}).mech||'', answers:p.answers,
-        states:p.states, params:params, procedures:p.procedures,
+        states:p.states, params:params, procedures:procs,
         constraints:p.constraints, rules:p.rules||[], interlocks:p.interlocks, telemetry:p.telemetry, hw:p.hw||[]};
     })};
 }
@@ -2243,7 +2252,12 @@ const app = {
   pParamAdd(id){ const p=findP(id); if(p){ p.params.push({name:'param_'+(p.params.length+1), type:'u32', min:0, max:100, unit:'', proc:''}); save(); renderManifest(); } },
   pParamField(id,ix,f,v){ const p=findP(id); if(!p||!p.params[ix]) return;
     if(f==='min'||f==='max') v=Number(v)||0;
-    if(f==='name'){ const old=p.params[ix].name; if(v && v!==old) (p.rules||[]).forEach(r=>{ if(r.param===old) r.param=v; }); }  // 参数改名级联 value_guard
+    if(f==='name'){
+      v=String(v||'').trim();
+      if(!v){ renderManifest(); return; }
+      if(p.params.some((x,i2)=>i2!==ix && x.name===v)){ alert('参数名「'+v+'」已存在于此外设（重复名会导致生成的 MCP 签名语法错误）'); renderManifest(); return; }
+      const old=p.params[ix].name; if(v!==old) (p.rules||[]).forEach(r=>{ if(r.param===old) r.param=v; });  // 参数改名级联 value_guard
+    }
     p.params[ix][f]=v;
     const pm = p.params[ix];
     if(pm.min>pm.max){ const t=pm.min; pm.min=pm.max; pm.max=t; renderManifest(); }  // 倒置自动交换（否则内核全拒，困惑故障）
