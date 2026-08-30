@@ -286,8 +286,15 @@ function migrateState(st){
     p.procedures = p.procedures.filter(s=>s && typeof s==='object' && typeof s.name==='string');
     p.constraints = p.constraints.filter(s=>typeof s==='string');
     p.interlocks = p.interlocks.filter(s=>typeof s==='string');
-    p.telemetry = p.telemetry.filter(s=>s && typeof s==='object' && typeof s.name==='string');
+    p.telemetry = p.telemetry.filter(s=>typeof s==='string');   // telemetry 全工具为字符串数组(UI/示例/模板一致)
     p.hw = p.hw.filter(s=>s && typeof s==='object' && typeof s.name==='string');
+    // 元素内字段矫正（先过滤后矫正——null 元素会让 forEach 内读取崩）: min/max/step 数值、type/unit/code 串
+    p.params.forEach(pm=>{   // 毒对象会以 [object Object] 直入 kernel docstring
+      ['min','max','step'].forEach(k=>{ pm[k] = num(pm[k], 0); });
+      if(typeof pm.type!=='string') pm.type = 'num';
+      if(typeof pm.unit!=='string') pm.unit = '';
+    });
+    p.procedures.forEach(pr=>{ if(typeof pr.code!=='string') pr.code = ''; });
     p.rules = p.rules.filter(r=>{
       if(!r || typeof r!=='object' || typeof r.type!=='string') return false;
       if(typeof r.proc!=='string' || !r.proc.trim()) return false;   // proc 非 str 会生成非法 Python 字典键
@@ -1575,7 +1582,7 @@ function buildKernelPy(doc){
     const base = cls==='C' ? 'ReadOnlyPeripheral' : 'Peripheral';
     const procs = cls==='C' ? (p.procedures||[]).filter(x=>/^(get|read|status)/.test(x)) : (p.procedures||[]);
     L.push('# -- '+jsArg(p.id)+': '+p.name+' ['+cls+'类: '+ds(p.permission)+']'+(p.class!==cls?'（未完成三问评估，按 B 类保守处理）':''));
-    if((p.telemetry||[]).length) L.push('#   遥测: '+p.telemetry.join(', '));
+    if((p.telemetry||[]).length) L.push('#   遥测: '+(p.telemetry||[]).map(t=>typeof t==='string'?t:(t&&t.name)||'').join(', '));
     (p.hw||[]).forEach(h=>{ L.push('#   硬件映射: '+ds(h)); });
     (p.constraints||[]).forEach((c,i)=>{ L.push('#   约束'+(i+1)+') '+ds(c)); });
     (p.interlocks||[]).forEach(c=>{ L.push('#   硬件互锁(L0, 软件不可旁路): '+ds(c)); });
@@ -1625,11 +1632,11 @@ function buildKernelPy(doc){
       L.push('        return None, None');
       L.push('    def execute(self, proc, args):');
       L.push('        # TODO(L1): 实现硬件操作: '+ds(procs.join(' / ')||'（无过程）'));
-      L.push('        #   遥测回读: '+ds((p.telemetry||[]).join(', ')||'state')+'（在 read_telemetry 中返回）');
+      L.push('        #   遥测回读: '+ds((p.telemetry||[]).map(t=>typeof t==='string'?t:(t&&t.name)||'').join(', ')||'state')+'（在 read_telemetry 中返回）');
       L.push('        return True');
       L.push('    def read_telemetry(self):');
       L.push('        t = super().read_telemetry()');
-      L.push('        # TODO(L1): 叠加实际回读: '+ds((p.telemetry||[]).map(t=>'t["'+t+'"] = ...').join('；')||'t["value"] = ...'));
+      L.push('        # TODO(L1): 叠加实际回读: '+ds((p.telemetry||[]).map(t=>'t["'+(typeof t==='string'?t:(t&&t.name)||'')+'"] = ...').join('；')||'t["value"] = ...'));
       L.push('        return t');
     }
     L.push('');
@@ -1786,7 +1793,7 @@ function buildMcpPy(doc, cfg){
     const tname = mkName(pyId(p.id)+'_telemetry');
     L.push('@_tool(read_only=True)');
     L.push('def '+tname+'():');
-    L.push('    """读取 '+ds(p.name)+' 遥测: '+ds((p.telemetry||[]).join(', ')||'state')+'"""');
+    L.push('    """读取 '+ds(p.name)+' 遥测: '+ds((p.telemetry||[]).map(t=>typeof t==='string'?t:(t&&t.name)||'').join(', ')||'state')+'"""');
     L.push('    return send({"p": '+pyStr(p.id)+', "proc": "read_telemetry", "args": {}})');
     L.push('');
   });
