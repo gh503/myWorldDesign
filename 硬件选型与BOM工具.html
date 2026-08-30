@@ -2221,16 +2221,40 @@ const app = {
     if(f==='id'){ v=v.replace(/[^a-zA-Z0-9_]/g,''); if(!v || findP(v)) { alert('id 为空或已存在'); renderManifest(); return; } }
     p[f]=v; save(); },
   pList(id,f,text){ const p=findP(id); if(!p) return;
-    p[f]=String(text).split('\n').map(s=>s.trim()).filter(Boolean); save(); },
+    p[f]=String(text).split('\n').map(s=>s.trim()).filter(Boolean);
+    // 引用完整性：过程/状态列表被整块替换后，清理悬空规则引用（否则守卫静默失效）
+    if(f==='procedures' || f==='states'){
+      const n0=(p.rules||[]).length;
+      p.rules = (p.rules||[]).filter(r=>{
+        if(f==='procedures') return !(r.proc && !p.procedures.includes(r.proc));
+        if(f==='states'){
+          if(r.requires_state && !p.states.includes(r.requires_state)) return false;
+          if(r.reset_state && !p.states.includes(r.reset_state)) return false;
+          if(Array.isArray(r.allowed)) r.allowed = r.allowed.filter(s=>p.states.includes(s));
+          if(r.type==='state_guard' && !(r.allowed||[]).length) return false;
+        }
+        return true;
+      });
+      if(p.rules.length<n0) alert('⚠ 已同步移除 '+(n0-p.rules.length)+' 条引用已删'+(f==='procedures'?'过程':'状态')+'的规则（避免守卫静默失效或过度拦截）');
+    }
+    save(); },
   pAnswer(id,q,v){ const p=findP(id); if(!p) return; p.answers[q]=v; p.override=''; save(); renderManifest(); },
   pOverride(id,v){ const p=findP(id); if(!p) return; p.override=v; save(); renderManifest(); },
   pParamAdd(id){ const p=findP(id); if(p){ p.params.push({name:'param_'+(p.params.length+1), type:'u32', min:0, max:100, unit:'', proc:''}); save(); renderManifest(); } },
   pParamField(id,ix,f,v){ const p=findP(id); if(!p||!p.params[ix]) return;
-    if(f==='min'||f==='max') v=Number(v)||0; p.params[ix][f]=v;
+    if(f==='min'||f==='max') v=Number(v)||0;
+    if(f==='name'){ const old=p.params[ix].name; if(v && v!==old) (p.rules||[]).forEach(r=>{ if(r.param===old) r.param=v; }); }  // 参数改名级联 value_guard
+    p.params[ix][f]=v;
     const pm = p.params[ix];
     if(pm.min>pm.max){ const t=pm.min; pm.min=pm.max; pm.max=t; renderManifest(); }  // 倒置自动交换（否则内核全拒，困惑故障）
     save(); },
-  pParamDel(id,ix){ const p=findP(id); if(p){ p.params.splice(ix,1); save(); renderManifest(); } },
+  pParamDel(id,ix){ const p=findP(id); if(!p) return;
+    const gone = (p.params[ix]||{}).name;
+    p.params.splice(ix,1);
+    if(gone){ const n0=(p.rules||[]).length;
+      p.rules = p.rules.filter(r=>!(r.type==='value_guard' && r.param===gone));
+      if(p.rules.length<n0) alert('⚠ 已同步移除 '+(n0-p.rules.length)+' 条引用参数「'+gone+'」的 value_guard 规则（避免守卫静默失效）'); }
+    save(); renderManifest(); },
   pRuleAdd(id){ const p=findP(id); if(!p) return;
     p.rules = p.rules||[];
     p.rules.push({type:'state_guard', proc:(p.procedures||[])[0]||'', allowed:(p.states||[]).slice(0,1)});
