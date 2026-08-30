@@ -49,7 +49,7 @@ ok(dist.C===2, 'C 类=充电管理+市电继电器');
 const arts = T.buildArtifacts(doc, {port:'/dev/x', baud:115200});
 fs.mkdirSync('/tmp/e2e_stress', {recursive:true});
 Object.keys(arts).forEach(k=>fs.writeFileSync('/tmp/e2e_stress/'+arts[k].file, arts[k].text));
-ok(Object.keys(arts).length===8, '8 产物');
+ok(Object.keys(arts).length===9, '9 产物(含README)');
 
 // 内核结构抽查
 const kernel = arts.kernel.text;

@@ -37,7 +37,7 @@ ok(lb.includes('demo('), '示范序列');
 
 // 6 个产物
 const arts = T.buildArtifacts(doc, {port:'/dev/x', baud:115200});
-ok(Object.keys(arts).length===8, '8 个产物');
+ok(Object.keys(arts).length===9, '9 个产物(含README)');
 ok(arts.loopback.file==='loopback_demo.py', 'loopback 产物');
 
 // 导出三件套+演练到目录
@@ -49,7 +49,7 @@ fs.writeFileSync('/tmp/e2e_lb/test_injection.py', arts.test.text);
 // 页面
 T.app.goto(9);
 ok(elems['main'].innerHTML.includes('无硬件全栈演练'), '页面含 loopback tab');
-ok(elems['main'].innerHTML.includes('8 个文件'), '下载全部计数');
+ok(elems['main'].innerHTML.includes('9 个文件'), '下载全部计数');
 
 console.log(`\n=== 通过 ${pass} 项, 失败 ${fail} 项 ===`);
 process.exit(fail>0?1:0);

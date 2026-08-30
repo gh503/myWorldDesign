@@ -43,7 +43,7 @@ fs.writeFileSync('/tmp/e2e/test_injection.py', test, 'utf-8');
 
 // 产物变为 5 个
 const arts = T.buildArtifacts(doc, {port:'/dev/x', baud:115200});
-ok(Object.keys(arts).length===8, '8 个产物');
+ok(Object.keys(arts).length===9, '9 个产物(含README)');
 fs.writeFileSync('/tmp/e2e/mcp_server.py', arts.mcp.text, 'utf-8');
 fs.writeFileSync('/tmp/e2e/manifest.json', arts.manifest.text, 'utf-8');
 fs.writeFileSync('/tmp/e2e/firmware_prompt.md', arts.prompt.text, 'utf-8');
@@ -67,7 +67,7 @@ ok(nt.rules.length===1, '删规则(预置 value_guard 保留)');
 // 页面渲染
 try { T.app.goto(8); T.app.goto(9); ok(true, '第8/9页渲染无异常'); } catch(e){ ok(false, '渲染异常: '+e.message); }
 ok(elems['main'].innerHTML.includes('test_injection.py'), '页面含测试产物');
-ok(elems['main'].innerHTML.includes('8 个文件'), '下载全部按钮计数更新');
+ok(elems['main'].innerHTML.includes('9 个文件'), '下载全部按钮计数更新');
 
 console.log(`\n=== 通过 ${pass} 项, 失败 ${fail} 项 ===`);
 process.exit(fail>0?1:0);

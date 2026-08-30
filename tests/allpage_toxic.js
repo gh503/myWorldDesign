@@ -38,7 +38,7 @@ let genErr='';
 try {
   const doc = T.buildManifestDoc();
   const arts = T.buildArtifacts(doc, {port:'/dev/x', baud:115200});
-  ok(Object.keys(arts).length===8, '② 8产物生成');
+  ok(Object.keys(arts).length===9, '② 9产物生成');
   fs.mkdirSync('/tmp/e2e_toxic', {recursive:true});
   Object.keys(arts).forEach(k=>fs.writeFileSync('/tmp/e2e_toxic/'+arts[k].file, arts[k].text));
 } catch(e){ ok(false, '② 生成崩溃 → '+e.message.split('\n')[0]); }

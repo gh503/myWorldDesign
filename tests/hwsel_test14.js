@@ -46,7 +46,7 @@ ok(alerts[alerts.length-1].includes('解析失败'), '坏 JSON 拒绝');
 // 欢迎卡：导入后非全新（name 非默认）→ 无欢迎卡
 T.app.goto(0);
 ok(!elems['main'].innerHTML.includes('👋'), '非全新项目无欢迎卡');
-ok(elems['main'].innerHTML.includes('下载 8 个产物') || elems['main'].innerHTML.includes('待「控制架构」'), '产物计数文案');
+ok(elems['main'].innerHTML.includes('下载 9 个产物') || elems['main'].innerHTML.includes('待「控制架构」'), '产物计数文案');
 
 // 全新状态 → 欢迎卡 → 关闭
 T.getState().name='未命名产品'; T.getState().agent.peripherals=[]; T.getState().snapshots=[];

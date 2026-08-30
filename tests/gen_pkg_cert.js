@@ -1,4 +1,4 @@
-// 发布认证用: 从零构造标准示例项目 → 8产物落盘 /tmp/rel_cert_pkg
+// 发布认证用: 从零构造标准示例项目 → 9产物落盘 /tmp/rel_cert_pkg
 const elems = {};
 function fakeEl(){ return { innerHTML:'', value:'', textContent:'', style:{}, files:[], click(){}, focus(){}, setSelectionRange(){}, select(){}, onchange:null }; }
 global.document = { getElementById: id => (elems[id]=elems[id]||fakeEl()), createElement:()=>fakeEl(), querySelector:()=>null, body:{appendChild(){}}, execCommand:()=>true };
@@ -22,6 +22,6 @@ try {
   fs.rmSync('/tmp/rel_cert_pkg', {recursive:true, force:true});
   fs.mkdirSync('/tmp/rel_cert_pkg', {recursive:true});
   Object.keys(arts).forEach(k=>fs.writeFileSync('/tmp/rel_cert_pkg/'+arts[k].file, arts[k].text));
-  console.log('✓ 全新生成: 8 产物 → /tmp/rel_cert_pkg (schema ' + doc.schema + ', 外设 ' + doc.peripherals.length + ')');
+  console.log('✓ 全新生成: 9 产物(含README) → /tmp/rel_cert_pkg (schema ' + doc.schema + ', 外设 ' + doc.peripherals.length + ')');
   process.exit(0);
 } catch(e){ console.error('✗ 生成失败:', e.message.split('\n')[0]); process.exit(1); }
