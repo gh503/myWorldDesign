@@ -1964,7 +1964,18 @@ function buildReportMd(doc){
   L.push('| 正常路径+遥测 | '+nOk+' | 放行 |');
   L.push('| 未知外设 | 1 | UNKNOWN 拒绝 |');
   L.push('');
-  L.push('验证阶梯：① `loopback_demo.py` 无硬件全栈演练 → ② `test_injection.py` 注入 100% 拦截 → ③ 刷机 + `firmware_prompt.md` 落实 L1 → ④ `mcp_server.py` 接入 Agent。');
+  L.push('### 本地验证（无需硬件，依次执行）');
+  L.push('');
+  L.push('```bash');
+  L.push('python3 loopback_demo.py     # ① 全栈演练：真实加载 MCP 桥+固件主循环，须 100% PASS');
+  L.push('python3 test_injection.py    # ② 故障注入：上表全部用例 100% 拦截');
+  L.push('node tools/mpy_verify.mjs safety_kernel.py test_injection.py   # ③ 可选：真实 MicroPython 语义（刷板前）');
+  L.push('python3 tools/mcp_chain_verify.py <本目录>                      # ④ 可选：真实 MCP 协议全链路（注册 Claude 前）');
+  L.push('```');
+  L.push('');
+  L.push('①② 仅需 Python 3.8+ 标准库；③需 `npm i @micropython/micropython-webassembly-pyscript`；④需 `pip install mcp pyserial`（mcp 1.x/2.x 均兼容）。tools/ 两个脚本在选型工具工作区提供。');
+  L.push('');
+  L.push('上板阶梯：`safety_kernel.py` 刷机（MicroPython，Linux 主控则 CPython 本机服务）→ `firmware_prompt.md` 交 Claude Code 落实 L1 → 改 `mcp_server.py` 串口 → 合并 `claude_mcp_注册片段.json` → 自然语言安全控制。');
   L.push('');
   L.push('## 7. 产物清单');
   L.push('');
@@ -2021,6 +2032,7 @@ function renderCodegen(){
   +(isLinuxMcu() ? '⓪ 检测到 <b>Linux 主控</b>：safety_kernel.py 已跨平台，可直接以 CPython 跑在主控本机；mcp_server 同机经管道桥接（参考 loopback_demo.py 的模式），无需串口<br>' : '')
   +'1️⃣ 无硬件全栈演练：<code>python3 loopback_demo.py</code> —— 真实加载 MCP 桥接+固件主循环，确定性校验 100% PASS 再继续<br>'
   +'2️⃣ 约束单元验证：<code>python3 test_injection.py</code> —— 故障注入 100% 拦截<br>'
+  +'🧪 可选加验（工具工作区 tools/ 提供）：刷板前 <code>node tools/mpy_verify.mjs safety_kernel.py test_injection.py</code>（真实 MicroPython 语义）；注册前 <code>python3 tools/mcp_chain_verify.py 固件包目录</code>（真实 MCP 协议全链路，PTY 模拟串口）<br>'
   +(isLinuxMcu()
     ? '3️⃣ 把 <b>safety_kernel.py</b> 部署为主控本机服务（CPython，systemd 守护）<br>'
     : '3️⃣ 把 <b>safety_kernel.py</b> 刷入开发板（MicroPython 固件，mpremote / Thonny）<br>')
