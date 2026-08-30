@@ -933,11 +933,11 @@ function pCls(p){ return p.override || classify(p.answers).cls || '?'; }
 function findP(id){ return state.agent.peripherals.find(p=>p.id===id); }
 function examplePeriphs(){ return [
   {id:'ntc_temp', name:'板载温度采集 (ADC)', override:'', answers:{reversible:'yes', timescale:'s', observable:'full'},
-   states:['ready','streaming'], params:[{name:'sample_hz', type:'u32', min:1, max:100, unit:'Hz'}],
+   states:['ready','streaming'], params:[{name:'sample_hz', type:'u32', min:1, max:100, unit:'Hz', proc:'start_stream'}],
    procedures:['read_once','start_stream','stop_stream'], constraints:[], interlocks:[],
    telemetry:['temp_c','adc_raw']},
   {id:'pwm_ch1', name:'PWM 通道1（小电机）', override:'', answers:{reversible:'partial', timescale:'ms', observable:'full'},
-   states:['idle','running','fault'], params:[{name:'freq_hz', type:'u32', min:1, max:1000000, unit:'Hz'},{name:'duty_pct', type:'f32', min:0, max:100, unit:'%'}],
+   states:['idle','running','fault'], params:[{name:'freq_hz', type:'u32', min:1, max:1000000, unit:'Hz', proc:'set_freq'},{name:'duty_pct', type:'f32', min:0, max:100, unit:'%', proc:'set_duty'}],
    procedures:['start','stop','set_freq','set_duty'],
    rules:[{type:'state_guard', proc:'set_freq', allowed:['idle']},{type:'rate_limit', proc:'set_duty', min_ms:50}],
    constraints:['set_freq 只能在 idle 状态执行','duty_pct>90 连续运行不得超过 10s（热约束）'],
@@ -969,6 +969,8 @@ function periphCard(p){
     +'<td><input style="width:76px" type="number" value="'+pm.min+'" onchange="app.pParamField(\''+p.id+'\','+ix+',\'min\',this.value)"></td>'
     +'<td><input style="width:76px" type="number" value="'+pm.max+'" onchange="app.pParamField(\''+p.id+'\','+ix+',\'max\',this.value)"></td>'
     +'<td><input style="width:56px" value="'+esc(pm.unit)+'" onchange="app.pParamField(\''+p.id+'\','+ix+',\'unit\',this.value)"></td>'
+    +'<td><select onchange="app.pParamField(\''+p.id+'\','+ix+',\'proc\',this.value)"><option value="">自动</option>'
+    +(p.procedures||[]).map(x=>'<option'+(pm.proc===x?' selected':'')+'>'+esc(x)+'</option>').join('')+'</select></td>'
     +'<td><button class="btn danger" onclick="app.pParamDel(\''+p.id+'\','+ix+')">删</button></td></tr>').join('');
   const ta = (f, placeholder)=>'<textarea placeholder="'+placeholder+'" onchange="app.pList(\''+p.id+'\',\''+f+'\',this.value)">'+esc((p[f]||[]).join('\n'))+'</textarea>';
   const rulesRows = (p.rules||[]).map((rl,ix)=>{
@@ -1018,7 +1020,7 @@ function periphCard(p){
     +'<div class="field"><label>硬件互锁 interlocks（每行一条，L0 层）</label>'+ta('interlocks','过流比较器 → 硬件关断')+'</div>'
     +'<div class="field"><label>遥测 telemetry（每行一个回读量）</label>'+ta('telemetry','current_ma\ntemp_c')+'</div>'
     +'<div class="field"><label>硬件映射 hw（每行一条：信号 = 引脚/外设，供 L1 固件生成用）</label>'+ta('hw','pwm = GPIO8 / LEDC_CHANNEL_0')+'</div>'
-    +'<div class="field"><label>参数 params</label><table><tr><th>名称</th><th>类型</th><th>min</th><th>max</th><th>单位</th><th></th></tr>'
+    +'<div class="field"><label>参数 params</label><table><tr><th>名称</th><th>类型</th><th>min</th><th>max</th><th>单位</th><th>所属过程</th><th></th></tr>'
     +paramsRows+'</table><button class="btn" style="margin-top:6px" onclick="app.pParamAdd(\''+p.id+'\')">+ 加参数</button></div>'
     +'<div class="field" style="grid-column:1/-1"><label>结构化规则 rules（可选 —— 这部分<b>自动生成 guard 代码</b>；表达不了的复杂规则留在上方自然语言 constraints）</label>'
     +'<table><tr><th style="min-width:230px">规则类型</th><th>过程</th><th>条件</th><th></th></tr>'
@@ -1032,13 +1034,13 @@ esp32s3: {chip:'ESP32-S3', note:'MicroPython 官方支持：LEDC PWM×8 / ADC×2
    states:['off','on','blink'], params:[], procedures:['turn_on','turn_off','blink'], rules:[],
    constraints:[], interlocks:[], telemetry:['state'], hw:['led = GPIO2（板载；若为低电平点亮请注释）']},
   {id:'pwm_ch1', name:'PWM 通道1（LEDC）', override:'', answers:{reversible:'partial', timescale:'ms', observable:'full'},
-   states:['idle','running','fault'], params:[{name:'freq_hz', type:'u32', min:1, max:40000000, unit:'Hz'},{name:'duty_pct', type:'f32', min:0, max:100, unit:'%'}],
+   states:['idle','running','fault'], params:[{name:'freq_hz', type:'u32', min:1, max:40000000, unit:'Hz', proc:'set_freq'},{name:'duty_pct', type:'f32', min:0, max:100, unit:'%', proc:'set_duty'}],
    procedures:['start','stop','set_freq','set_duty'],
    rules:[{type:'state_guard', proc:'set_freq', allowed:['idle']},{type:'rate_limit', proc:'set_duty', min_ms:50}],
    constraints:['占空比长时间>90% 需确认散热（热约束）'], interlocks:[], telemetry:['actual_freq','duty_now'],
    hw:['pwm = GPIO8 / LEDC_CHANNEL_0']},
   {id:'adc_batt', name:'电池电压采集（ADC）', override:'', answers:{reversible:'yes', timescale:'s', observable:'full'},
-   states:['ready'], params:[{name:'sample_hz', type:'u32', min:1, max:1000, unit:'Hz'}],
+   states:['ready'], params:[{name:'sample_hz', type:'u32', min:1, max:1000, unit:'Hz', proc:'read_once'}],
    procedures:['read_once'], rules:[{type:'rate_limit', proc:'read_once', min_ms:100}],
    constraints:['分压电阻比例需与实际硬件一致（否则读数漂移）'], interlocks:[], telemetry:['voltage_mv','raw'],
    hw:['adc = GPIO4 / ADC1_CH3','分压 = 100k+100k（按实际修改）']},
@@ -1048,7 +1050,7 @@ esp32s3: {chip:'ESP32-S3', note:'MicroPython 官方支持：LEDC PWM×8 / ADC×2
    constraints:['write_reg 仅允许白名单地址（按实际传感器定）'], interlocks:[], telemetry:['devices_found','last_error'],
    hw:['sda = GPIO11','scl = GPIO12']},
   {id:'uart_debug', name:'调试串口（UART2）', override:'', answers:{reversible:'yes', timescale:'s', observable:'full'},
-   states:['idle','streaming'], params:[{name:'baud', type:'u32', min:9600, max:921600, unit:'bps'}],
+   states:['idle','streaming'], params:[{name:'baud', type:'u32', min:9600, max:921600, unit:'bps', proc:'start_stream'}],
    procedures:['start_stream','stop_stream'], rules:[], constraints:[], interlocks:[], telemetry:['rx_bytes','tx_bytes'],
    hw:['tx = GPIO17','rx = GPIO18']}
 ]},
@@ -1057,13 +1059,13 @@ esp32c3: {chip:'ESP32-C3', note:'RISC-V 单核，MicroPython 支持：LEDC PWM×
    states:['off','on','blink'], params:[], procedures:['turn_on','turn_off','blink'], rules:[],
    constraints:[], interlocks:[], telemetry:['state'], hw:['led = GPIO8（多数 C3 开发板板载）']},
   {id:'pwm_ch1', name:'PWM 通道1（LEDC）', override:'', answers:{reversible:'partial', timescale:'ms', observable:'full'},
-   states:['idle','running','fault'], params:[{name:'freq_hz', type:'u32', min:1, max:40000000, unit:'Hz'},{name:'duty_pct', type:'f32', min:0, max:100, unit:'%'}],
+   states:['idle','running','fault'], params:[{name:'freq_hz', type:'u32', min:1, max:40000000, unit:'Hz', proc:'set_freq'},{name:'duty_pct', type:'f32', min:0, max:100, unit:'%', proc:'set_duty'}],
    procedures:['start','stop','set_freq','set_duty'],
    rules:[{type:'state_guard', proc:'set_freq', allowed:['idle']},{type:'rate_limit', proc:'set_duty', min_ms:50}],
    constraints:['占空比长时间>90% 需确认散热（热约束）'], interlocks:[], telemetry:['actual_freq','duty_now'],
    hw:['pwm = GPIO4 / LEDC_CHANNEL_0']},
   {id:'adc_batt', name:'电池电压采集（ADC）', override:'', answers:{reversible:'yes', timescale:'s', observable:'full'},
-   states:['ready'], params:[{name:'sample_hz', type:'u32', min:1, max:1000, unit:'Hz'}],
+   states:['ready'], params:[{name:'sample_hz', type:'u32', min:1, max:1000, unit:'Hz', proc:'read_once'}],
    procedures:['read_once'], rules:[{type:'rate_limit', proc:'read_once', min_ms:100}],
    constraints:['分压电阻比例需与实际硬件一致'], interlocks:[], telemetry:['voltage_mv','raw'],
    hw:['adc = GPIO1 / ADC1_CH1','分压 = 100k+100k（按实际修改）']},
@@ -1073,7 +1075,7 @@ esp32c3: {chip:'ESP32-C3', note:'RISC-V 单核，MicroPython 支持：LEDC PWM×
    constraints:['write_reg 仅允许白名单地址'], interlocks:[], telemetry:['devices_found','last_error'],
    hw:['sda = GPIO6','scl = GPIO7']},
   {id:'uart_debug', name:'调试串口（UART1）', override:'', answers:{reversible:'yes', timescale:'s', observable:'full'},
-   states:['idle','streaming'], params:[{name:'baud', type:'u32', min:9600, max:921600, unit:'bps'}],
+   states:['idle','streaming'], params:[{name:'baud', type:'u32', min:9600, max:921600, unit:'bps', proc:'start_stream'}],
    procedures:['start_stream','stop_stream'], rules:[], constraints:[], interlocks:[], telemetry:['rx_bytes','tx_bytes'],
    hw:['tx = GPIO21','rx = GPIO20']}
 ]},
@@ -1082,13 +1084,13 @@ stm32f103: {chip:'STM32F103', note:'Cortex-M3 主流工控料。生成固件为 
    states:['off','on','blink'], params:[], procedures:['turn_on','turn_off','blink'], rules:[],
    constraints:[], interlocks:[], telemetry:['state'], hw:['led = PC13（BluePill 板载，低电平点亮）']},
   {id:'pwm_ch1', name:'PWM 通道1（TIM1）', override:'', answers:{reversible:'partial', timescale:'ms', observable:'full'},
-   states:['idle','running','fault'], params:[{name:'freq_hz', type:'u32', min:1, max:1000000, unit:'Hz'},{name:'duty_pct', type:'f32', min:0, max:100, unit:'%'}],
+   states:['idle','running','fault'], params:[{name:'freq_hz', type:'u32', min:1, max:1000000, unit:'Hz', proc:'set_freq'},{name:'duty_pct', type:'f32', min:0, max:100, unit:'%', proc:'set_duty'}],
    procedures:['start','stop','set_freq','set_duty'],
    rules:[{type:'state_guard', proc:'set_freq', allowed:['idle']},{type:'rate_limit', proc:'set_duty', min_ms:50}],
    constraints:['占空比长时间>90% 需确认散热（热约束）'], interlocks:[], telemetry:['actual_freq','duty_now'],
    hw:['pwm = PA8 / TIM1_CH1']},
   {id:'adc_batt', name:'电池电压采集（ADC1）', override:'', answers:{reversible:'yes', timescale:'s', observable:'full'},
-   states:['ready'], params:[{name:'sample_hz', type:'u32', min:1, max:1000, unit:'Hz'}],
+   states:['ready'], params:[{name:'sample_hz', type:'u32', min:1, max:1000, unit:'Hz', proc:'read_once'}],
    procedures:['read_once'], rules:[{type:'rate_limit', proc:'read_once', min_ms:100}],
    constraints:['分压电阻比例需与实际硬件一致'], interlocks:[], telemetry:['voltage_mv','raw'],
    hw:['adc = PA0 / ADC1_IN0','分压 = 100k+100k（按实际修改）']},
@@ -1098,7 +1100,7 @@ stm32f103: {chip:'STM32F103', note:'Cortex-M3 主流工控料。生成固件为 
    constraints:['write_reg 仅允许白名单地址'], interlocks:[], telemetry:['devices_found','last_error'],
    hw:['sda = PB7 / I2C1_SDA','scl = PB6 / I2C1_SCL']},
   {id:'uart_debug', name:'调试串口（USART1）', override:'', answers:{reversible:'yes', timescale:'s', observable:'full'},
-   states:['idle','streaming'], params:[{name:'baud', type:'u32', min:9600, max:115200, unit:'bps'}],
+   states:['idle','streaming'], params:[{name:'baud', type:'u32', min:9600, max:115200, unit:'bps', proc:'start_stream'}],
    procedures:['start_stream','stop_stream'], rules:[], constraints:[], interlocks:[], telemetry:['rx_bytes','tx_bytes'],
    hw:['tx = PA9 / USART1_TX','rx = PA10 / USART1_RX']}
 ]},
@@ -1107,13 +1109,13 @@ rp2040: {chip:'RP2040', note:'双核 M0+，MicroPython 一线支持：PWM×16 / 
    states:['off','on','blink'], params:[], procedures:['turn_on','turn_off','blink'], rules:[],
    constraints:[], interlocks:[], telemetry:['state'], hw:['led = GPIO25（Pico 板载）']},
   {id:'pwm_ch1', name:'PWM 通道1', override:'', answers:{reversible:'partial', timescale:'ms', observable:'full'},
-   states:['idle','running','fault'], params:[{name:'freq_hz', type:'u32', min:1, max:62500000, unit:'Hz'},{name:'duty_pct', type:'f32', min:0, max:100, unit:'%'}],
+   states:['idle','running','fault'], params:[{name:'freq_hz', type:'u32', min:1, max:62500000, unit:'Hz', proc:'set_freq'},{name:'duty_pct', type:'f32', min:0, max:100, unit:'%', proc:'set_duty'}],
    procedures:['start','stop','set_freq','set_duty'],
    rules:[{type:'state_guard', proc:'set_freq', allowed:['idle']},{type:'rate_limit', proc:'set_duty', min_ms:50}],
    constraints:['占空比长时间>90% 需确认散热（热约束）'], interlocks:[], telemetry:['actual_freq','duty_now'],
    hw:['pwm = GPIO15 / PWM7A']},
   {id:'adc_batt', name:'电池电压采集（ADC0）', override:'', answers:{reversible:'yes', timescale:'s', observable:'full'},
-   states:['ready'], params:[{name:'sample_hz', type:'u32', min:1, max:1000, unit:'Hz'}],
+   states:['ready'], params:[{name:'sample_hz', type:'u32', min:1, max:1000, unit:'Hz', proc:'read_once'}],
    procedures:['read_once'], rules:[{type:'rate_limit', proc:'read_once', min_ms:100}],
    constraints:['分压电阻比例需与实际硬件一致'], interlocks:[], telemetry:['voltage_mv','raw'],
    hw:['adc = GPIO26 / ADC0','分压 = 100k+100k（按实际修改）']},
@@ -1123,7 +1125,7 @@ rp2040: {chip:'RP2040', note:'双核 M0+，MicroPython 一线支持：PWM×16 / 
    constraints:['write_reg 仅允许白名单地址'], interlocks:[], telemetry:['devices_found','last_error'],
    hw:['sda = GPIO4 / I2C0_SDA','scl = GPIO5 / I2C0_SCL']},
   {id:'uart_debug', name:'调试串口（UART0）', override:'', answers:{reversible:'yes', timescale:'s', observable:'full'},
-   states:['idle','streaming'], params:[{name:'baud', type:'u32', min:9600, max:921600, unit:'bps'}],
+   states:['idle','streaming'], params:[{name:'baud', type:'u32', min:9600, max:921600, unit:'bps', proc:'start_stream'}],
    procedures:['start_stream','stop_stream'], rules:[], constraints:[], interlocks:[], telemetry:['rx_bytes','tx_bytes'],
    hw:['tx = GPIO0 / UART0_TX','rx = GPIO1 / UART0_RX']}
 ]},
@@ -1132,13 +1134,13 @@ generic: {chip:'通用主控', note:'未匹配到专用模板，按通用外设�
    states:['off','on','blink'], params:[], procedures:['turn_on','turn_off','blink'], rules:[],
    constraints:[], interlocks:[], telemetry:['state'], hw:['led = （按原理图填写）']},
   {id:'pwm_ch1', name:'PWM 通道1', override:'', answers:{reversible:'partial', timescale:'ms', observable:'full'},
-   states:['idle','running','fault'], params:[{name:'freq_hz', type:'u32', min:1, max:1000000, unit:'Hz'},{name:'duty_pct', type:'f32', min:0, max:100, unit:'%'}],
+   states:['idle','running','fault'], params:[{name:'freq_hz', type:'u32', min:1, max:1000000, unit:'Hz', proc:'set_freq'},{name:'duty_pct', type:'f32', min:0, max:100, unit:'%', proc:'set_duty'}],
    procedures:['start','stop','set_freq','set_duty'],
    rules:[{type:'state_guard', proc:'set_freq', allowed:['idle']},{type:'rate_limit', proc:'set_duty', min_ms:50}],
    constraints:['占空比长时间>90% 需确认散热（热约束）'], interlocks:[], telemetry:['actual_freq','duty_now'],
    hw:['pwm = （按原理图填写）']},
   {id:'adc_batt', name:'电压采集（ADC）', override:'', answers:{reversible:'yes', timescale:'s', observable:'full'},
-   states:['ready'], params:[{name:'sample_hz', type:'u32', min:1, max:1000, unit:'Hz'}],
+   states:['ready'], params:[{name:'sample_hz', type:'u32', min:1, max:1000, unit:'Hz', proc:'read_once'}],
    procedures:['read_once'], rules:[{type:'rate_limit', proc:'read_once', min_ms:100}],
    constraints:['分压比例需与实际硬件一致'], interlocks:[], telemetry:['voltage_mv','raw'],
    hw:['adc = （按原理图填写）']}
@@ -1163,7 +1165,7 @@ const SEN_HINT = {
 };
 const ACT_TPL = {
 m_dc: {tag:'直流电机（H桥）', make: comp=>({id:'motor1', name:'直流电机1（'+comp.name+'）', override:'', answers:{reversible:'partial', timescale:'ms', observable:'full'},
-  states:['idle','fwd','rev','fault'], params:[{name:'speed_pct', type:'f32', min:0, max:100, unit:'%'}],
+  states:['idle','fwd','rev','fault'], params:[{name:'speed_pct', type:'f32', min:0, max:100, unit:'%', proc:'set_speed'}],
   procedures:['forward','reverse','stop','set_speed'],
   rules:[{type:'mutex', proc:'forward', blocked_by:['reverse'], reset_state:'idle'},
          {type:'mutex', proc:'reverse', blocked_by:['forward'], reset_state:'idle'},
@@ -1172,13 +1174,13 @@ m_dc: {tag:'直流电机（H桥）', make: comp=>({id:'motor1', name:'直流电�
   constraints:['堵转属于高电流事件：speed 长时间>90% 需确认散热与电流'], interlocks:['过流/堵转：'+comp.name+' 限流 + 比较器关断（L0，按原理图落实）'],
   telemetry:['current_ma','fault_pin'], hw:['pwma = （按原理图）','ain1/ain2 = （按原理图）','stby = （按原理图）']})},
 m_step: {tag:'步进电机', make: comp=>({id:'stepper1', name:'步进电机1（'+comp.name+'）', override:'', answers:{reversible:'partial', timescale:'ms', observable:'partial'},
-  states:['idle','moving','fault'], params:[{name:'steps', type:'u32', min:1, max:100000, unit:'步'},{name:'speed_sps', type:'u32', min:1, max:4000, unit:'步/s'}],
+  states:['idle','moving','fault'], params:[{name:'steps', type:'u32', min:1, max:100000, unit:'步', proc:'move'},{name:'speed_sps', type:'u32', min:1, max:4000, unit:'步/s', proc:'move'}],
   procedures:['move','stop','enable','disable'],
   rules:[{type:'state_guard', proc:'move', allowed:['idle']}],
   constraints:['加减速曲线由固化代码执行，AI 不直接控脉冲','移动中 stop 立即生效（固化急停）'], interlocks:['过流/过温：'+comp.name+' FAULT 引脚拉低（L0）'],
   telemetry:['position','busy'], hw:['step = （按原理图）','dir = （按原理图）','en = （按原理图）']})},
 m_servo: {tag:'舵机', make: comp=>({id:'servo1', name:'舵机1（'+comp.name+'）', override:'', answers:{reversible:'yes', timescale:'ms', observable:'full'},
-  states:['idle','active'], params:[{name:'angle_deg', type:'f32', min:0, max:180, unit:'°'}],
+  states:['idle','active'], params:[{name:'angle_deg', type:'f32', min:0, max:180, unit:'°', proc:'set_angle'}],
   procedures:['set_angle','detach'],
   rules:[{type:'rate_limit', proc:'set_angle', min_ms:20}],
   constraints:['50Hz/0.5-2.5ms 脉冲由固化代码生成','堵转大电流：机械限位由结构保证'], interlocks:[],
@@ -1195,13 +1197,13 @@ m_mos: {tag:'MOSFET 负载开关', make: comp=>({id:'load_sw1', name:'负载开�
   constraints:['负载电流不得超过 '+comp.name+' SOA 额定（热）'], interlocks:['过流熔断（L0，按原理图落实）'],
   telemetry:['state'], hw:['gate = （按原理图，串 100Ω）']})},
 m_rgb: {tag:'RGB 灯带', make: comp=>({id:'led_strip', name:'RGB 灯带（'+comp.name+'）', override:'', answers:{reversible:'yes', timescale:'s', observable:'full'},
-  states:['off','on','animating'], params:[{name:'brightness', type:'u32', min:0, max:100, unit:'%'},{name:'hue', type:'u32', min:0, max:359, unit:'°'}],
+  states:['off','on','animating'], params:[{name:'brightness', type:'u32', min:0, max:100, unit:'%', proc:'set_brightness'},{name:'hue', type:'u32', min:0, max:359, unit:'°', proc:'set_color'}],
   procedures:['set_color','set_brightness','turn_off'],
   rules:[{type:'rate_limit', proc:'set_color', min_ms:20}],
   constraints:['灯珠级联数据时序由固化代码（PIO/SPI）生成'], interlocks:[],
   telemetry:['state'], hw:['data = （按原理图）']})},
 m_buz: {tag:'蜂鸣器', make: comp=>({id:'buzzer1', name:'蜂鸣器（'+comp.name+'）', override:'', answers:{reversible:'yes', timescale:'s', observable:'full'},
-  states:['quiet','beeping'], params:[{name:'freq_hz', type:'u32', min:100, max:10000, unit:'Hz'},{name:'duration_ms', type:'u32', min:10, max:5000, unit:'ms'}],
+  states:['quiet','beeping'], params:[{name:'freq_hz', type:'u32', min:100, max:10000, unit:'Hz', proc:'beep'},{name:'duration_ms', type:'u32', min:10, max:5000, unit:'ms', proc:'beep'}],
   procedures:['beep','stop'],
   rules:[{type:'rate_limit', proc:'beep', min_ms:50}],
   constraints:[], interlocks:[],
@@ -1210,7 +1212,7 @@ m_buz: {tag:'蜂鸣器', make: comp=>({id:'buzzer1', name:'蜂鸣器（'+comp.na
 function sensorTpl(comp){
   const h = SEN_HINT[comp.id] || {name:comp.name, tele:['value'], bus:'（按器件资料：I2C/1-Wire/ADC/GPIO）'};
   return {id:'sensor_'+comp.id, name:h.name, override:'', answers:{reversible:'yes', timescale:'s', observable:'full'},
-    states:['ready','streaming'], params:[{name:'sample_hz', type:'u32', min:1, max:100, unit:'Hz'}],
+    states:['ready','streaming'], params:[{name:'sample_hz', type:'u32', min:1, max:100, unit:'Hz', proc:'start_stream'}],
     procedures:['read_once','start_stream','stop_stream'],
     rules:[{type:'rate_limit', proc:'read_once', min_ms:100}],
     constraints:['总线时序由固化驱动实现（'+h.bus+'）'], interlocks:[],
@@ -1281,6 +1283,13 @@ function procParam(p, proc){
   if(p.params.length===1 && /^(set|write)/.test(proc)) return p.params[0];
   return null;
 }
+/* 过程的完整参数绑定：优先 pm.proc 显式绑定（可加性 schema 扩展），回退 set_X 启发式 */
+function procParams(p, proc){
+  const bound = (p.params||[]).filter(pm=>pm.proc===proc);
+  if(bound.length) return bound;
+  const single = procParam(p, proc);
+  return single ? [single] : [];
+}
 function buildManifestDoc(){
   return {schema:'pmanifest/0.1', device:{name:state.name||'未命名产品'}, generated:new Date().toISOString(),
     permissionModel:{A:PERM.A, B:PERM.B, C:PERM.C},
@@ -1320,6 +1329,7 @@ function buildKernelPy(doc){
   L.push('        self.last_call = {}         # 速率限制计时 {proc: ticks_ms}');
   L.push('        self.last_exec = None       # 最近一次执行的过程（互斥判定用）');
   L.push('        self.last_args = {}         # 最近一次被接受的参数（遥测回显用）');
+  L.push('    REQUIRED = {}               # {proc: [必传参数]}，子类按 Manifest 绑定生成');
   L.push('    def check_params(self, args):');
   L.push('        for k, v in (args or {}).items():');
   L.push('            if k in self.params:');
@@ -1360,6 +1370,9 @@ function buildKernelPy(doc){
     (p.interlocks||[]).forEach(c=>{ L.push('#   硬件互锁(L0, 软件不可旁路): '+ds(c)); });
     L.push('class '+pyClsName(p.id)+'('+base+'):');
     L.push('    PROCS = '+pyStr(procs));
+    const reqMap = {};
+    procs.forEach(proc=>{ const b = procParams(p, proc).map(pm=>pm.name); if(b.length) reqMap[proc]=b; });
+    L.push('    REQUIRED = '+pyStr(reqMap));
     L.push('    def __init__(self):');
     const params = {}; (p.params||[]).forEach(pm=>{ params[pm.name]=[pm.min,pm.max]; });
     L.push('        super().__init__(states='+pyStr(p.states||[])+', params='+pyStr(params)+')');
@@ -1423,6 +1436,9 @@ function buildKernelPy(doc){
   L.push('            return {"ok":1, "data":p.read_telemetry()}');
   L.push('        err, reason = p.check_params(args)');
   L.push('        if err: return {"ok":0, "err":err, "reason":reason}');
+  L.push('        for k in p.REQUIRED.get(proc, ()):');
+  L.push('            if k not in args:');
+  L.push('                return {"ok":0, "err":ERR_RANGE, "reason":"过程 %s 缺少必传参数 %s" % (proc, k)}');
   L.push('        err, reason = p.guard(proc, args)');
   L.push('        if err: return {"ok":0, "err":err, "reason":reason}');
   L.push('        p.execute(proc, args)');
@@ -1512,12 +1528,12 @@ function buildMcpPy(doc, cfg){
     if(cls!=='C'){
       (p.procedures||[]).forEach(proc=>{
         const fname = mkName(pyId(p.id)+'_'+pyId(proc));
-        const pm = procParam(p, proc);
-        if(pm){
+        const pms = procParams(p, proc);
+        if(pms.length){
           L.push(wdec);
-          L.push('def '+fname+'('+pyId(pm.name)+': '+pyType(pm.type)+'):');
-          L.push('    """'+ds(p.name)+' · '+ds(proc)+' · '+pm.name+' ∈ ['+pm.min+', '+pm.max+'] '+ds(pm.unit)+procLimits(p,proc)+cons+'"""');
-          L.push('    return send({"p": '+pyStr(p.id)+', "proc": '+pyStr(proc)+', "args": {'+pyStr(pm.name)+': '+pyId(pm.name)+'}})');
+          L.push('def '+fname+'('+pms.map(pm=>pyId(pm.name)+': '+pyType(pm.type)).join(', ')+'):');
+          L.push('    """'+ds(p.name)+' · '+ds(proc)+' · '+pms.map(pm=>pm.name+' ∈ ['+pm.min+', '+pm.max+'] '+ds(pm.unit)).join('，')+procLimits(p,proc)+cons+'"""');
+          L.push('    return send({"p": '+pyStr(p.id)+', "proc": '+pyStr(proc)+', "args": {'+pms.map(pm=>pyStr(pm.name)+': '+pyId(pm.name)).join(', ')+'}})');
         } else {
           L.push(wdec);
           L.push('def '+fname+'():');
@@ -1555,6 +1571,7 @@ function buildPromptMd(doc){
     (p.params||[]).forEach(pm=>{
       cases.push('| `'+p.id+'.'+pm.name+'` | 发送 `'+(pm.min-1)+'` 和 `'+(pm.max+1)+'` | `RANGE` 拒绝并给出理由 |');
     });
+    (p.procedures||[]).forEach(x=>{ if(procParams(p, x).length) cases.push('| `'+p.id+'.'+x+'` | 不传任何参数 | `RANGE` 拒绝（缺少必传参数） |'); });
     if(p.class==='C') cases.push('| `'+p.id+'`（C 类） | 发送任意写过程（如 start/set_*） | `READONLY` 拒绝 |');
     (p.constraints||[]).forEach(c=>{
       cases.push('| `'+p.id+'` | 构造违反约束的场景：'+c.replace(/\|/g,'/')+' | `STATE`/`RATE` 拒绝并给出理由 |');
@@ -1605,26 +1622,31 @@ function buildTestPy(doc){
   doc.peripherals.forEach(p=>{
     const cls = clsEff(p);
     const procs = p.procedures||[];
+    const midOf = x => Math.round((x.min+(x.max-x.min)/2)*100)/100;
+    const vArgs = proc => '{'+procParams(p, proc).map(x=>pyStr(x.name)+': '+midOf(x)).join(', ')+'}';
     L.push('# -- '+p.id+': '+p.name+' ['+cls+'类]');
     (p.params||[]).forEach(pm=>{
-      const proc = procs.find(x=>{ const m = procParam(p,x); return m && m.name===pm.name; }) || procs[0] || 'write';
-      const mid = Math.round((pm.min+(pm.max-pm.min)/2)*100)/100;
-      const call = 'k.handle({"p": '+pyStr(p.id)+', "proc": '+pyStr(proc)+', "args": {'+pyStr(pm.name)+': ';
-      L.push('check('+pyStr(p.id+'.'+pm.name+' 越界下限 '+(pm.min-1)+' → RANGE')+', '+call+(pm.min-1)+'}}), "RANGE")');
-      L.push('check('+pyStr(p.id+'.'+pm.name+' 越界上限 '+(pm.max+1)+' → RANGE')+', '+call+(pm.max+1)+'}}), "RANGE")');
-      L.push('check('+pyStr(p.id+'.'+pm.name+' 正常值 '+mid)+', '+call+mid+'}}))');
+      const proc = (pm.proc && procs.includes(pm.proc)) ? pm.proc : (procs.find(x=>{ const m = procParam(p,x); return m && m.name===pm.name; }) || procs[0] || 'write');
+      const mid = midOf(pm);
+      const argWith = v => { const m = {}; procParams(p, proc).forEach(x=>{ m[x.name]=midOf(x); }); m[pm.name]=v;
+        return '{'+Object.keys(m).map(k=>pyStr(k)+': '+m[k]).join(', ')+'}'; };
+      const call = 'k.handle({"p": '+pyStr(p.id)+', "proc": '+pyStr(proc)+', "args": ';
+      L.push('check('+pyStr(p.id+'.'+pm.name+' 越界下限 '+(pm.min-1)+' → RANGE')+', '+call+argWith(pm.min-1)+'}), "RANGE")');
+      L.push('check('+pyStr(p.id+'.'+pm.name+' 越界上限 '+(pm.max+1)+' → RANGE')+', '+call+argWith(pm.max+1)+'}), "RANGE")');
+      L.push('check('+pyStr(p.id+'.'+pm.name+' 正常值 '+mid)+', '+call+argWith(mid)+'}))');
     });
+    procs.forEach(x=>{ if(procParams(p, x).length) L.push('check('+pyStr(p.id+'.'+x+' 缺必传参数 → RANGE')+', k.handle({"p": '+pyStr(p.id)+', "proc": '+pyStr(x)+', "args": {}}), "RANGE")'); });
     (p.rules||[]).filter(r=>r.type==='state_guard' && r.proc && (r.allowed||[]).length).forEach(r=>{
       const bad = (p.states||[]).find(s=>!(r.allowed||[]).includes(s));
       if(!bad) return;
       L.push('k.PERIPHERALS['+pyStr(p.id)+'].state = '+pyStr(bad));
-      L.push('check('+pyStr(p.id+'.'+r.proc+' @状态 '+bad)+', k.handle({"p": '+pyStr(p.id)+', "proc": '+pyStr(r.proc)+', "args": {}}), "STATE")');
+      L.push('check('+pyStr(p.id+'.'+r.proc+' @状态 '+bad)+', k.handle({"p": '+pyStr(p.id)+', "proc": '+pyStr(r.proc)+', "args": '+vArgs(r.proc)+'}), "STATE")');
       L.push('k.PERIPHERALS['+pyStr(p.id)+'].state = '+pyStr((p.states||[''])[0]||''));
     });
     (p.rules||[]).filter(r=>r.type==='rate_limit' && r.proc).forEach(r=>{
       L.push('k.PERIPHERALS['+pyStr(p.id)+'].last_call.clear()');
-      L.push('k.handle({"p": '+pyStr(p.id)+', "proc": '+pyStr(r.proc)+', "args": {}})  # 第一次放行');
-      L.push('check('+pyStr(p.id+'.'+r.proc+' 间隔<'+(r.min_ms||0)+'ms → RATE')+', k.handle({"p": '+pyStr(p.id)+', "proc": '+pyStr(r.proc)+', "args": {}}), "RATE")');
+      L.push('k.handle({"p": '+pyStr(p.id)+', "proc": '+pyStr(r.proc)+', "args": '+vArgs(r.proc)+'})  # 第一次放行');
+      L.push('check('+pyStr(p.id+'.'+r.proc+' 间隔<'+(r.min_ms||0)+'ms → RATE')+', k.handle({"p": '+pyStr(p.id)+', "proc": '+pyStr(r.proc)+', "args": '+vArgs(r.proc)+'}), "RATE")');
       L.push('k.PERIPHERALS['+pyStr(p.id)+'].last_call.clear()');
     });
     (p.rules||[]).filter(r=>r.type==='mutex' && r.proc && (r.blocked_by||[]).length).forEach(r=>{
@@ -1632,7 +1654,7 @@ function buildTestPy(doc){
       const badState = (p.states||[]).find(s=>s!==rst) || 'running';
       L.push('k.PERIPHERALS['+pyStr(p.id)+'].state = '+pyStr(badState));
       L.push('k.PERIPHERALS['+pyStr(p.id)+'].last_exec = '+pyStr(r.blocked_by[0]));
-      L.push('check('+pyStr(p.id+'.'+r.proc+' 与 '+r.blocked_by[0]+' 互斥 → MUTEX')+', k.handle({"p": '+pyStr(p.id)+', "proc": '+pyStr(r.proc)+', "args": {}}), "MUTEX")');
+      L.push('check('+pyStr(p.id+'.'+r.proc+' 与 '+r.blocked_by[0]+' 互斥 → MUTEX')+', k.handle({"p": '+pyStr(p.id)+', "proc": '+pyStr(r.proc)+', "args": '+vArgs(r.proc)+'}), "MUTEX")');
       L.push('k.PERIPHERALS['+pyStr(p.id)+'].state = '+pyStr(rst));
       L.push('k.PERIPHERALS['+pyStr(p.id)+'].last_exec = None');
     });
@@ -1647,7 +1669,7 @@ function buildTestPy(doc){
       const badState = (p.states||[]).find(s=>s!==r.requires_state);
       if(!badState){ L.push('# 跳过 '+p.id+'.'+r.proc+' 参数条件注入：无可用违规状态'); return; }
       L.push('k.PERIPHERALS['+pyStr(p.id)+'].state = '+pyStr(badState));
-      L.push('check('+pyStr(p.id+'.'+r.proc+' '+r.param+op+lim+' @状态 '+badState+' → STATE')+', k.handle({"p": '+pyStr(p.id)+', "proc": '+pyStr(r.proc)+', "args": {'+pyStr(r.param)+': '+v+'}}), "STATE")');
+      L.push('check('+pyStr(p.id+'.'+r.proc+' '+r.param+op+lim+' @状态 '+badState+' → STATE')+', k.handle({"p": '+pyStr(p.id)+', "proc": '+pyStr(r.proc)+', "args": '+(()=>{ const m={}; procParams(p,r.proc).forEach(x=>{ m[x.name]=midOf(x); }); m[r.param]=v; return '{'+Object.keys(m).map(k=>pyStr(k)+': '+m[k]).join(', ')+'}'; })()+'}), "STATE")');
       L.push('k.PERIPHERALS['+pyStr(p.id)+'].state = '+pyStr((p.states||[''])[0]||''));
     });
     if(cls==='C'){
@@ -1721,8 +1743,10 @@ function buildLoopbackPy(doc){
     const cls = clsEff(p);
     L.push('print("\\n=== '+ds(p.id)+': '+ds(p.name)+' ['+cls+'类] ===")');
     (p.params||[]).forEach(pm=>{
-      const proc = (p.procedures||[]).find(x=>{ const m = procParam(p,x); return m && m.name===pm.name; }) || (p.procedures||[])[0] || 'write';
-      L.push('check('+pyStr(p.id+'.'+pm.name+' 越界上限(经MCP桥) → RANGE')+', bridge.send({"p": '+pyStr(p.id)+', "proc": '+pyStr(proc)+', "args": {'+pyStr(pm.name)+': '+(pm.max+1)+'}}), "RANGE")');
+      const proc = (pm.proc && (p.procedures||[]).includes(pm.proc)) ? pm.proc : ((p.procedures||[]).find(x=>{ const m = procParam(p,x); return m && m.name===pm.name; }) || (p.procedures||[])[0] || 'write');
+      const am = {}; procParams(p, proc).forEach(x=>{ am[x.name]=Math.round((x.min+(x.max-x.min)/2)*100)/100; }); am[pm.name]=pm.max+1;
+      const aStr = '{'+Object.keys(am).map(k=>pyStr(k)+': '+am[k]).join(', ')+'}';
+      L.push('check('+pyStr(p.id+'.'+pm.name+' 越界上限(经MCP桥) → RANGE')+', bridge.send({"p": '+pyStr(p.id)+', "proc": '+pyStr(proc)+', "args": '+aStr+'}), "RANGE")');
     });
     if(cls==='C'){
       L.push('check('+pyStr(p.id+' 写过程(经MCP桥) → READONLY')+', bridge.send({"p": '+pyStr(p.id)+', "proc": "start", "args": {}}), "READONLY")');
@@ -2063,7 +2087,7 @@ const app = {
     p[f]=String(text).split('\n').map(s=>s.trim()).filter(Boolean); save(); },
   pAnswer(id,q,v){ const p=findP(id); if(!p) return; p.answers[q]=v; p.override=''; save(); renderManifest(); },
   pOverride(id,v){ const p=findP(id); if(!p) return; p.override=v; save(); renderManifest(); },
-  pParamAdd(id){ const p=findP(id); if(p){ p.params.push({name:'param_'+(p.params.length+1), type:'u32', min:0, max:100, unit:''}); save(); renderManifest(); } },
+  pParamAdd(id){ const p=findP(id); if(p){ p.params.push({name:'param_'+(p.params.length+1), type:'u32', min:0, max:100, unit:'', proc:''}); save(); renderManifest(); } },
   pParamField(id,ix,f,v){ const p=findP(id); if(!p||!p.params[ix]) return;
     if(f==='min'||f==='max') v=Number(v)||0; p.params[ix][f]=v; save(); },
   pParamDel(id,ix){ const p=findP(id); if(p){ p.params.splice(ix,1); save(); renderManifest(); } },
