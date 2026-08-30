@@ -159,7 +159,10 @@ const LINKS = window.HWDB_LINKS || {};
 /* ---- 器件库加载/保存（支持本地覆盖与远程刷新） ---- */
 function cloneDB(a){ return JSON.parse(JSON.stringify(a)); }
 function loadDB(){ try{ const s=localStorage.getItem('hwsel-db-v1'); if(!s) return cloneDB(BUILTIN_DB);
-  const a=JSON.parse(s); if(Array.isArray(a)&&a.length&&a[0].id&&a[0].name) return a; }catch(e){} return cloneDB(BUILTIN_DB); }
+  const a=JSON.parse(s);
+  if(Array.isArray(a)&&a.length){ const good=a.filter(validItem);   // 逐元素校验（R36 同型洞：此前只查首元素）
+    if(good.length) return good; }
+}catch(e){} return cloneDB(BUILTIN_DB); }
 let DB = loadDB();
 let DBMAP = {};
 function rebuildMap(){
