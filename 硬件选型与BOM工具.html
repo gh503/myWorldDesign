@@ -191,8 +191,18 @@ let state = loadState() || {
   slots:null, power:{duty:{}, actOv:{}, batteryMah:2000, loadA:1, tempRise:15},
   bomCustom:[]
 };
-state.agent = state.agent || {peripherals:[], roadmap:{}};
-state.snapshots = state.snapshots || [];
+function migrateState(){
+  state.agent = state.agent || {peripherals:[], roadmap:{}};
+  state.snapshots = state.snapshots || [];
+  state.bomCustom = state.bomCustom || [];
+  state.power = state.power || {duty:{}, actOv:{}, batteryMah:2000, loadA:1, tempRise:15};
+  (state.agent.peripherals||[]).forEach(p=>{
+    p.rules = p.rules||[]; p.states = p.states||[]; p.params = p.params||[];
+    p.procedures = p.procedures||[]; p.constraints = p.constraints||[];
+    p.interlocks = p.interlocks||[]; p.telemetry = p.telemetry||[]; p.hw = p.hw||[];
+  });
+}
+migrateState();
 function loadState(){ try{ const s=localStorage.getItem('hwsel-v1'); return s?JSON.parse(s):null; }catch(e){ return null; } }
 function save(){ try{ localStorage.setItem('hwsel-v1', JSON.stringify(state)); }catch(e){} }
 
@@ -420,6 +430,7 @@ function homeChecks(){
       good:'红线达标', bad:'缺互锁: '+cNoLock.map(p=>p.name).join('、')},
   ];
 }
+function isFresh(){ return !state.hideWelcome && state.name==='未命名产品' && !(state.agent.peripherals||[]).length && !(state.snapshots||[]).length; }
 function renderHome(){
   ensureSlots();
   const checks = homeChecks();
@@ -443,11 +454,18 @@ function renderHome(){
     +'<span>'+(c.ok?'✅':'⬜')+'</span><span style="flex:1"><b>'+c.label+'</b><br><span class="hint">'+(c.ok?c.good:c.bad)+'</span></span>'
     +(c.ok?'':'<button class="btn" onclick="app.goto('+c.step+')">去第 '+(c.step+1)+' 步 →</button>')+'</div>').join('');
   document.getElementById('main').innerHTML =
-  '<div class="card"><h2>🧭 项目总览：'+esc(state.name||'未命名产品')+'</h2>'
+  (isFresh()
+    ? '<div class="card" style="border-left:4px solid var(--accent)"><h2>👋 三步做出「AI 能安全控制」的智能硬件</h2>'
+      +'<div class="hint" style="line-height:2">① <b>第 2 步</b>填需求（供电/功能/执行器）→ 槽位自动生成<br>'
+      +'② <b>第 4 步</b>器件选型 → BOM 成本/功耗自动核算，可存快照横向对比<br>'
+      +'③ <b>第 9 步</b>外设权限分级 → <b>第 10 步</b>一键生成 8 个产物（电脑上先跑通再刷机）</div>'
+      +'<div class="row-actions"><button class="btn primary" onclick="app.homeDemo()">🎬 一键载入演示项目</button><button class="btn" onclick="app.dismissWelcome()">我自己来</button></div></div>'
+    : '')
+  +'<div class="card"><h2>🧭 项目总览：'+esc(state.name||'未命名产品')+'</h2>'
   +'<div class="hint" style="margin-bottom:8px">三阶段流水线：<b>① 硬件设计</b>（需求→选型→BOM）→ <b>② 控制架构</b>（外设 Manifest + A/B/C 分级）→ <b>③ 代码实现</b>（固件/MCP/测试自动生成）</div>'
   +'<div class="kv"><div class="k">① 硬件设计</div><div>'+bar(0,2)+'</div>'
   +'<div class="k">② 控制架构</div><div>'+bar(2,5)+'</div>'
-  +'<div class="k">③ 代码实现</div><div>'+(codeReady?'<span class="msg ok" style="margin:0">✅ 可生成 —— <a href="#" onclick="app.goto(9);return false">去第 10 步下载 5 个产物</a></span>':'<span class="msg warn" style="margin:0">🔒 待「控制架构」完成后解锁</span>')+'</div></div>'
+  +'<div class="k">③ 代码实现</div><div>'+(codeReady?'<span class="msg ok" style="margin:0">✅ 可生成 —— <a href="#" onclick="app.goto(9);return false">去第 10 步下载 8 个产物</a></span>':'<span class="msg warn" style="margin:0">🔒 待「控制架构」完成后解锁</span>')+'</div></div>'
   +(next
     ? '<div class="msg info" style="margin-top:8px;display:flex;align-items:center;gap:10px"><span style="flex:1">▸ <b>下一步</b>：'+next.label+' —— '+next.bad+'</span><button class="btn primary" onclick="app.goto('+next.step+')">立即处理 →</button></div>'
     : '<div class="msg ok" style="margin-top:8px">🎉 全部检查通过！设计闭环已贯通 —— 去第 10 步下载产物，按「使用步骤」刷机联调。</div>')
@@ -1889,6 +1907,7 @@ const app = {
     [renderHome,renderStep1,renderStep2,renderStep3,renderStep4,renderStep5,renderDB,renderArch,renderManifest,renderCodegen][i]();
     window.scrollTo(0,0); },
   homeDemo(){ app.pExample(); app.goto(0); },
+  dismissWelcome(){ state.hideWelcome=true; save(); renderHome(); },
   mcuTemplate(){ const mt = findMcuTpl();
     if(!mt){ alert('请先在第 4 步（器件选型）选择主控'); return; }
     const have = {}; state.agent.peripherals.forEach(p=>have[p.id]=1);
@@ -1933,10 +1952,12 @@ const app = {
     const f = input.files[0]; if(!f) return;
     const rd = new FileReader();
     rd.onload = ()=>{ try{ const s=JSON.parse(rd.result);
-        if(s && s.req){ state=s; ensureSlots(); save();
+        if(s && s.req){
+          state=s; migrateState(); ensureSlots(); sanitizeSlots(); save();
           document.getElementById('pname').value=state.name||'';
-          app.goto(0); }
-        else alert('文件格式不正确'); }catch(e){ alert('解析失败：'+e.message); } };
+          app.goto(0);
+          alert('✅ 项目「'+(state.name||'未命名产品')+'」已导入（旧版项目文件已自动补全新增字段）。'); }
+        else alert('文件格式不正确：缺少 req 字段'); }catch(e){ alert('解析失败：'+e.message); } };
     rd.readAsText(f); input.value='';
   },
   reset(){ if(confirm('确定重置？将清空当前所有选择与修改（器件库改动保留）。')){ localStorage.removeItem('hwsel-v1'); location.reload(); } },
