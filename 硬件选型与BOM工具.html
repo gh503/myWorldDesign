@@ -1358,9 +1358,13 @@ function buildManifestDoc(){
     permissionModel:{A:PERM.A, B:PERM.B, C:PERM.C},
     peripherals: state.agent.peripherals.map(p=>{
       const cls = pCls(p);
+      const params = (p.params||[]).map(pm=>{   // 规范化：倒置范围在任何来源（含敌意导入）都不进 Manifest
+        const mn = Number(pm.min)||0, mx = Number(pm.max)||0;
+        return mn<=mx ? Object.assign({}, pm, {min:mn, max:mx}) : Object.assign({}, pm, {min:mx, max:mn});
+      });
       return {id:p.id, name:p.name, class:cls, permission:(PERM[cls]||{}).tag||'待评估',
         constraintMechanism:(PERM[cls]||{}).mech||'', answers:p.answers,
-        states:p.states, params:p.params, procedures:p.procedures,
+        states:p.states, params:params, procedures:p.procedures,
         constraints:p.constraints, rules:p.rules||[], interlocks:p.interlocks, telemetry:p.telemetry, hw:p.hw||[]};
     })};
 }
@@ -2196,7 +2200,10 @@ const app = {
   pOverride(id,v){ const p=findP(id); if(!p) return; p.override=v; save(); renderManifest(); },
   pParamAdd(id){ const p=findP(id); if(p){ p.params.push({name:'param_'+(p.params.length+1), type:'u32', min:0, max:100, unit:'', proc:''}); save(); renderManifest(); } },
   pParamField(id,ix,f,v){ const p=findP(id); if(!p||!p.params[ix]) return;
-    if(f==='min'||f==='max') v=Number(v)||0; p.params[ix][f]=v; save(); },
+    if(f==='min'||f==='max') v=Number(v)||0; p.params[ix][f]=v;
+    const pm = p.params[ix];
+    if(pm.min>pm.max){ const t=pm.min; pm.min=pm.max; pm.max=t; renderManifest(); }  // 倒置自动交换（否则内核全拒，困惑故障）
+    save(); },
   pParamDel(id,ix){ const p=findP(id); if(p){ p.params.splice(ix,1); save(); renderManifest(); } },
   pRuleAdd(id){ const p=findP(id); if(!p) return;
     p.rules = p.rules||[];
