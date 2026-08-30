@@ -280,6 +280,35 @@ function migrateState(st){
     if(typeof p.name!=='string' || !p.name.trim()) p.name = p.id;
     if(typeof p.override!=='string') p.override = '';   // 毒 override:{} 是 truthy → pCls 返回对象 → class:"{}" 直入 manifest
     if(!p.answers || typeof p.answers!=='object' || Array.isArray(p.answers)) p.answers = {};
+    // 子数组元素级矫正：null/标量元素会在渲染层 pm.name / 规则生成 type 分支上崩
+    p.states = p.states.filter(s=>s && typeof s==='object' && typeof s.name==='string');
+    p.params = p.params.filter(s=>s && typeof s==='object' && typeof s.name==='string');
+    p.procedures = p.procedures.filter(s=>s && typeof s==='object' && typeof s.name==='string');
+    p.constraints = p.constraints.filter(s=>typeof s==='string');
+    p.interlocks = p.interlocks.filter(s=>typeof s==='string');
+    p.telemetry = p.telemetry.filter(s=>s && typeof s==='object' && typeof s.name==='string');
+    p.hw = p.hw.filter(s=>s && typeof s==='object' && typeof s.name==='string');
+    p.rules = p.rules.filter(r=>{
+      if(!r || typeof r!=='object' || typeof r.type!=='string') return false;
+      if(typeof r.proc!=='string' || !r.proc.trim()) return false;   // proc 非 str 会生成非法 Python 字典键
+      if(!['state_guard','rate_limit','mutex','value_guard'].includes(r.type)) return false;   // 未知类型直达生成器 default 分支
+      return true;
+    });
+    // 规则字段级矫正（类型对了但值域错）
+    p.rules.forEach(r=>{
+      if(r.type==='state_guard' && !Array.isArray(r.allowed)) r.allowed = [];
+      if(r.type==='rate_limit') r.min_ms = num(r.min_ms, 100);
+      if(r.type==='mutex'){
+        if(!Array.isArray(r.blocked_by)) r.blocked_by = [];
+        if(typeof r.reset_state!=='string') r.reset_state = '';
+      }
+      if(r.type==='value_guard'){
+        if(typeof r.param!=='string') r.param = '';
+        if(!['<','<=','>','>=','==','!='].includes(r.op)) r.op = '<=';
+        r.limit = num(r.limit, 0);
+        if(typeof r.requires_state!=='string') r.requires_state = '';
+      }
+    });
   });
 }
 migrateState();
