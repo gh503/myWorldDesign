@@ -2120,7 +2120,11 @@ const app = {
   exportCSV(){
     const rows = bomRows();
     const head = ['序号','类别','型号','关键参数','封装','数量','单价(¥)','小计(¥)','寿命风险','备选料','备注'];
-    const q = s => '"'+String(s==null?'':s).replace(/"/g,'""')+'"';
+    // 公式注入中和：字符串以 = + - @ 开头会被 Excel/WPS 当公式执行（引号包裹挡不住），前缀 ' 显式转文本；数值不受影响
+    const q = s => {
+      if(typeof s==='string' && /^[\t ]*[=+\-@\t\r]/.test(s)) s = "'"+s;
+      return '"'+String(s==null?'':s).replace(/"/g,'""')+'"';
+    };
     let csv = '﻿'+head.join(',')+'\n';
     rows.forEach((r,i)=>{ csv += [i+1, r.cat, r.name, r.spec, r.pkg, r.qty, r.price, (r.qty*r.price).toFixed(2), r.risk||'', r.alt||'', r.note||''].map(q).join(',')+'\n'; });
     const total = rows.reduce((a,r)=>a+r.qty*r.price,0);
@@ -2153,9 +2157,12 @@ const app = {
     const oldDB = DB;
     fetch(url, {cache:'no-store'}).then(r=>{ if(!r.ok) throw new Error('HTTP '+r.status); return r.json(); })
     .then(a=>{
-      if(!Array.isArray(a) || !a.length || !validItem(a[0])) throw new Error('JSON 结构不符合器件库格式（需为数组，元素含 id/name/cat/price）');
-      DB = a; afterDBChange(); renderDB();
-      alert('✅ 刷新成功：'+a.length+' 颗器件已载入，选型已按 id 自动匹配。');
+      if(!Array.isArray(a) || !a.length) throw new Error('JSON 结构不符合器件库格式（需为非空数组）');
+      const good = a.filter(validItem);   // 逐元素校验（此前只查首元素）
+      if(!good.length) throw new Error('没有符合格式的器件（每颗需含 id/name/cat/数值 price）');
+      const dropped = a.length - good.length;
+      DB = good; afterDBChange(); renderDB();
+      alert('✅ 刷新成功：'+good.length+' 颗器件已载入，选型已按 id 自动匹配。'+(dropped?'\n⚠ '+dropped+' 颗格式不符已跳过':''));
     })
     .catch(e=>{ DB = oldDB; alert('刷新失败：'+e.message+'\n\n请检查：1) 地址可公开访问 2) 允许跨域（GitHub raw / jsDelivr 均可）3) JSON 格式正确'); });
   },
@@ -2258,10 +2265,14 @@ const app = {
       rd.onload = ()=>{ try{
           let txt = String(rd.result).trim();
           txt = txt.replace(/^\/\*[\s\S]*?\*\//,'').replace(/^window\.[A-Z_]+\s*=\s*/,'').replace(/;\s*$/,'');
-          const a = eval('('+txt+')');
-          if(!Array.isArray(a)||!a.length||!validItem(a[0])) throw new Error('结构不符合器件库格式（需为数组，元素含 id/name/cat/price）');
-          DB = a; afterDBChange(); renderDB();
-          alert('已导入 '+a.length+' 颗器件（当前为页面内副本，可「导出库为文件」长期保存到 data/）');
+          if(txt[0]!=='[') throw new Error('内容需为 JSON 数组');   // JSON.parse 取代 eval：杜绝共享库文件的代码执行
+          const a = JSON.parse(txt);
+          if(!Array.isArray(a)||!a.length) throw new Error('结构不符合器件库格式（需为非空数组）');
+          const good = a.filter(validItem);   // 逐元素校验（此前只查首元素）
+          if(!good.length) throw new Error('没有符合格式的器件（每颗需含 id/name/cat/数值 price）');
+          const dropped = a.length - good.length;
+          DB = good; afterDBChange(); renderDB();
+          alert('已导入 '+good.length+' 颗器件（当前为页面内副本，可「导出库为文件」长期保存到 data/）'+(dropped?'\n⚠ '+dropped+' 颗格式不符已跳过':''));
         }catch(e){ alert('导入失败：'+e.message); } };
       rd.readAsText(f); };
     inp.click();
