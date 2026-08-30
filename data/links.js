@@ -3,7 +3,7 @@
  * 另支持 local='docs/器件id/xxx.pdf' 指向本地资料（相对 html 路径）
  * ============================================================ */
 window.HWDB_LINKS = {
-esp32s3:{off:'https://www.espressif.com.cn/zh-hans/products/socs/esp32-s3', ds:'https://www.espressif.com.cn/sites/default/files/documentation/esp32-s3-wroom-1_wroom-1u_datasheet_cn.pdf', ref:'https://docs.espressif.com/projects/esp-hardware-design-guidelines/zh_CN/latest/'},
+esp32s3:{off:'https://www.espressif.com.cn/zh-hans/products/socs/esp32-s3', ds:'https://www.espressif.com.cn/sites/default/files/documentation/esp32-s3-wroom-1_wroom-1u_datasheet_cn.pdf', ref:'https://docs.espressif.com/projects/esp-hardware-design-guidelines/zh_CN/latest/', local:'docs/esp32s3/esp32-s3_datasheet.pdf'},
 esp32c3:{off:'https://www.espressif.com.cn/zh-hans/products/socs/esp32-c3', ds:'https://www.espressif.com.cn/sites/default/files/documentation/esp32-c3-mini-1_datasheet_cn.pdf', ref:'https://docs.espressif.com/projects/esp-hardware-design-guidelines/zh_CN/latest/'},
 nrf52832:{off:'https://www.nordicsemi.com/Products/nRF52832', ref:'https://docs.nordicsemi.com/'},
 stm32f103:{off:'https://www.st.com/zh/microcontrollers-microprocessors/stm32f103c8.html', ds:'https://www.st.com/resource/en/datasheet/stm32f103c8.pdf', ref:'https://www.st.com/resource/en/reference_manual/cd00171190.pdf'},
