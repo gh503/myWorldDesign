@@ -2313,7 +2313,7 @@ const app = {
     states:[], params:[], procedures:[], constraints:[], interlocks:[], telemetry:[]});
     save(); renderManifest(); },
   pExample(){ examplePeriphs().forEach(e=>{ if(!findP(e.id)) state.agent.peripherals.push(e); }); save(); renderManifest(); },
-  pDel(id){ if(confirm('删除该外设？')){ state.agent.peripherals = state.agent.peripherals.filter(p=>p.id!==id); save(); renderManifest(); } },
+  pDel(id){ id=jsDecode(id); if(confirm('删除该外设？')){ state.agent.peripherals = state.agent.peripherals.filter(p=>p.id!==id); save(); renderManifest(); } },
   pField(id,f,v){  id=jsDecode(id);const p=findP(id); if(!p) return;
     if(f==='id'){ v=v.replace(/[^a-zA-Z0-9_]/g,''); if(!v || findP(v)) { alert('id 为空或已存在'); renderManifest(); return; } }
     p[f]=v; save(); },
@@ -2374,11 +2374,11 @@ const app = {
       if(v==='value_guard'){ rl.param = rl.param||((p.params||[])[0]||{name:''}).name; rl.op = rl.op||'>'; if(rl.limit==null) rl.limit=90; rl.requires_state = rl.requires_state||(p.states||[])[0]||''; }
     }
     save(); renderManifest(); },
-  pRuleState(id,ix,st){ st=decodeURIComponent(st); const p=findP(id); if(!p||!p.rules||!p.rules[ix]) return;
+  pRuleState(id,ix,st){ id=jsDecode(id); st=decodeURIComponent(st); const p=findP(id); if(!p||!p.rules||!p.rules[ix]) return;
     const rl=p.rules[ix]; rl.allowed=rl.allowed||[];
     const i=rl.allowed.indexOf(st); if(i>=0) rl.allowed.splice(i,1); else rl.allowed.push(st);
     save(); renderManifest(); },
-  pRuleBlocked(id,ix,pr){ pr=decodeURIComponent(pr); const p=findP(id); if(!p||!p.rules||!p.rules[ix]) return;
+  pRuleBlocked(id,ix,pr){ id=jsDecode(id); pr=decodeURIComponent(pr); const p=findP(id); if(!p||!p.rules||!p.rules[ix]) return;
     const rl=p.rules[ix]; rl.blocked_by=rl.blocked_by||[];
     const i=rl.blocked_by.indexOf(pr); if(i>=0) rl.blocked_by.splice(i,1); else rl.blocked_by.push(pr);
     save(); renderManifest(); },
