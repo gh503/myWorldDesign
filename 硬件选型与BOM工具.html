@@ -212,6 +212,7 @@ let state = loadState() || {
 };
 function migrateState(st){
   st = st || state;
+  if(typeof st.name!=='string' || !st.name.trim()) st.name = '未命名产品';   // 毒档 name 对象 → '[object Object]_manifest.json' 直入产物文件名
   // req 默认值回填 + 类型矫正（旧版缺字段 / 敌意或损坏输入都不崩溃）
   const REQ_DEF = {arch:'sensor_node', power:'usb', wireless:'none', lowpower:false,
     funcs:[], display:'none', motors:[], storage:'none', rtc:false, camera:false, temp:'indoor', volume:'proto', cost:''};
