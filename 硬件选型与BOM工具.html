@@ -1544,25 +1544,43 @@ function buildMcpPy(doc, cfg){
   L.push('# 依赖: pip install mcp pyserial ｜ 运行: python mcp_server.py（在 Claude/Agent 中注册此 MCP）');
   L.push('import json');
   L.push('import serial');
-  L.push('from mcp.server.fastmcp import FastMCP');
+  L.push('try:');
+  L.push('    from mcp.server.fastmcp import FastMCP            # mcp 1.x');
+  L.push('except ModuleNotFoundError:');
+  L.push('    from mcp.server.mcpserver import MCPServer as FastMCP  # mcp 2.x（FastMCP 改名）');
   L.push('');
   L.push('PORT = '+pyStr(cfg.port||'/dev/ttyUSB0')+'  # TODO: 改成实际串口（macOS 形如 /dev/cu.usbserial-*）');
   L.push('BAUD = '+(parseInt(cfg.baud)||115200));
-  L.push('ser = serial.Serial(PORT, BAUD, timeout=2)');
   L.push('mcp = FastMCP('+pyStr(slug)+')');
+  L.push('');
+  L.push('ser = None');
+  L.push('def _open():');
+  L.push('    """懒打开串口：模块导入/工具列举不需要硬件，首次调用才连接；失败给出可读指引"""');
+  L.push('    global ser');
+  L.push('    if ser is None:');
+  L.push('        try:');
+  L.push('            ser = serial.Serial(PORT, BAUD, timeout=2)');
+  L.push('        except Exception as e:');
+  L.push('            raise RuntimeError("串口 %s 打开失败：%s —— 请检查 PORT 配置与开发板连接" % (PORT, e))');
+  L.push('    return ser');
   L.push('');
   L.push('def send(cmd):');
   L.push('    """发一条 JSON 指令并等待一行 JSON 响应（固件 safety_kernel 协议）"""');
-  L.push('    ser.write((json.dumps(cmd) + "\\n").encode())');
-  L.push('    line = ser.readline().decode(errors="replace").strip()');
+  L.push('    s = _open()');
+  L.push('    s.write((json.dumps(cmd) + "\\n").encode())');
+  L.push('    line = s.readline().decode(errors="replace").strip()');
   L.push('    try:');
   L.push('        return json.loads(line)');
   L.push('    except Exception:');
   L.push('        return {"ok":0, "err":"IO", "reason":"无响应或非 JSON: %s" % line[:80]}');
   L.push('');
   L.push('def _tool(read_only=False, destructive=False):');
-  L.push('    """MCP 工具注解（readOnlyHint/destructiveHint，供客户端 UI 区分）；旧版 SDK 不支持时优雅降级"""');
-  L.push('    ann = {"readOnlyHint": bool(read_only), "destructiveHint": bool(destructive)}');
+  L.push('    """MCP 工具注解（readOnlyHint/destructiveHint，供客户端 UI 区分）；各版本 SDK 优雅降级"""');
+  L.push('    try:');
+  L.push('        from mcp.types import ToolAnnotations');
+  L.push('        ann = ToolAnnotations(readOnlyHint=bool(read_only), destructiveHint=bool(destructive))');
+  L.push('    except Exception:');
+  L.push('        ann = {"readOnlyHint": bool(read_only), "destructiveHint": bool(destructive)}');
   L.push('    try:');
   L.push('        return mcp.tool(annotations=ann)');
   L.push('    except TypeError:');
@@ -1571,13 +1589,14 @@ function buildMcpPy(doc, cfg){
   doc.peripherals.forEach(p=>{
     const cls = clsEff(p);
     const cons = (p.constraints||[]).length ? '\n    约束: '+ds(p.constraints.join('；')) : '';
-    const wdec = cls==='B' ? '@_tool(destructive=True)' : '@_tool()';
     L.push('# -- '+p.id+': '+p.name+' ['+cls+'类]');
     const used = {};
     const mkName = base=>{ let n=base, i=2; while(used[n]){ n=base+'_'+i; i++; } used[n]=1; return n; };
     if(cls!=='C'){
       (p.procedures||[]).forEach(proc=>{
         const fname = mkName(pyId(p.id)+'_'+pyId(proc));
+        const isRead = /^(get|read|status)/.test(proc);
+        const wdec = isRead ? '@_tool(read_only=True)' : (cls==='B' ? '@_tool(destructive=True)' : '@_tool()');
         const pms = procParams(p, proc);
         if(pms.length){
           L.push(wdec);
