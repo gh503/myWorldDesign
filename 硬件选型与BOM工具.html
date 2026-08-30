@@ -318,6 +318,8 @@ function cand(key, req){
   return [];
 }
 
+/* 执行器典型负载电流(mA)：驱动芯片自身电流不含负载，按典型值预填（功耗页可改） */
+const LOAD_TYPICAL = {m_dc:800, m_step:1200, m_mos:1000};
 function genSlots(req){
   const keys = ['mcu'];
   if(req.power==='usb'){ keys.push('conn','inprot','reg33'); }
@@ -336,6 +338,9 @@ function genSlots(req){
   const MMAP = {dc:'m_dc', step:'m_step', servo:'m_servo', relay:'m_relay', mos:'m_mos', rgb:'m_rgb', buz:'m_buz'};
   req.motors.forEach(m=>{ if(MMAP[m]) keys.push(MMAP[m]); });
   keys.push('crystal','pcb','passives');
+  if(state.power && state.power.actOv){
+    keys.forEach(k=>{ if(LOAD_TYPICAL[k]!=null && state.power.actOv[k]==null) state.power.actOv[k]=LOAD_TYPICAL[k]; });
+  }
   const old = {}; (state.slots||[]).forEach(s=>old[s.key]=s);
   return keys.map(k=>{
     const def = SLOT_DEFS[k];
@@ -662,12 +667,12 @@ function renderStep4(){
   document.getElementById('main').innerHTML =
   '<div class="card"><h2>功耗预算（可修改电流与占空比）</h2>'+
   '<table><tr><th>器件</th><th>电压域</th><th>工作电流(mA)</th><th>占空比(%)</th><th class="right">平均(mA)</th></tr>'+
-  rows.map(r=>'<tr><td>'+esc(r.d.name)+(r.s.qty>1?' ×'+r.s.qty:'')+'</td><td>'+r.d.v+'V</td>'+
+  rows.map(r=>'<tr><td>'+esc(r.d.name)+(r.s.qty>1?' ×'+r.s.qty:'')+(LOAD_TYPICAL[r.s.key]!=null?' <span class="hint">（含典型负载）</span>':'')+'</td><td>'+r.d.v+'V</td>'+
     '<td><input type="number" class="w80" value="'+r.act+'" onchange="app.actOv(\''+r.s.key+'\',this.value)"></td>'+
     '<td><input type="number" class="w60" value="'+r.duty+'" min="0" max="100" onchange="app.duty(\''+r.s.key+'\',this.value)"></td>'+
     '<td class="right">'+r.avg.toFixed(2)+'</td></tr>').join('')+
-  '<tr class="total-row"><td>合计（不含电机/外接负载）</td><td></td><td></td><td></td><td class="right">'+totAvg.toFixed(1)+' mA ≈ '+totW.toFixed(2)+' W</td></tr></table>'+
-  '<div class="hint">电机、加热丝等大电流负载请按独立回路估算；占空比 = 工作时间占比（如传感器每5秒采一次 ≈ 5%）。</div>'+
+  '<tr class="total-row"><td>合计（执行器含典型负载估算）</td><td></td><td></td><td></td><td class="right">'+totAvg.toFixed(1)+' mA ≈ '+totW.toFixed(2)+' W</td></tr></table>'+
+  '<div class="hint">直流电机/步进/MOSFET 槽位已按<b>典型负载电流</b>（800 / 1200 / 1000mA）计入，请按实际电机额定值直接在表中修改；加热丝等大电流负载请按独立回路估算。占空比 = 工作时间占比（如传感器每5秒采一次 ≈ 5%）。</div>'+
   (isBatt?'<div class="field" style="max-width:260px;margin-top:10px"><label>电池容量 (mAh)</label><input type="number" value="'+p.batteryMah+'" onchange="app.powerField(\'batteryMah\',this.value)"></div>':'')+
   '<div style="margin-top:10px">'+lifeHtml+thermo+'</div></div>'+
   '<div class="card"><h2>降额与设计规则核算</h2><table><tr><th>规则</th><th>计算</th><th>结论</th></tr>'+checksHtml+'</table>'+
@@ -1800,7 +1805,7 @@ function buildReportMd(doc){
   const rows = powerRows();
   let totAvg=0, totW=0; rows.forEach(x=>{ totAvg+=x.avg; totW+=x.avg*x.d.v/1000; });
   const isBatt = r.power==='battery'||r.power==='aa';
-  L.push('- 平均电流 ≈ **'+totAvg.toFixed(1)+' mA**，总功耗 ≈ **'+totW.toFixed(2)+' W**（不含电机/外接负载）');
+  L.push('- 平均电流 ≈ **'+totAvg.toFixed(1)+' mA**，总功耗 ≈ **'+totW.toFixed(2)+' W**（执行器含典型负载估算：直流电机 800 / 步进 1200 / 低压负载 1000mA，可在功耗页修改）');
   if(isBatt) L.push('- 电池 '+state.power.batteryMah+'mAh × 0.85 ÷ 平均电流 ≈ **'+(totAvg>0?(state.power.batteryMah*0.85/totAvg).toFixed(0):'—')+' 小时**续航');
   else L.push('- 市电供电：电源适配器按 ≥'+(totAvg*2/1000).toFixed(1)+'A 选型（一倍裕量）');
   L.push('- 降额：电容耐压 2 倍规则；电流器件按 70% 使用；温度上限按环境+温升+20°C 裕量');
