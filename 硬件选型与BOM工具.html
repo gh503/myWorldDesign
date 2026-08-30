@@ -1378,15 +1378,26 @@ function buildManifestDoc(){
       const params = (p.params||[]).filter(pm=>{   // 唯一性：重复参数名会使 MCP 签名 def f(x, x) 语法错误
         if(!pm || typeof pm.name!=='string' || !pm.name || seen[pm.name]) return false;
         seen[pm.name] = 1; return true;
-      }).map(pm=>{   // 规范化：倒置范围在任何来源（含敌意导入）都不进 Manifest
-        const mn = Number(pm.min)||0, mx = Number(pm.max)||0;
-        return mn<=mx ? Object.assign({}, pm, {min:mn, max:mx}) : Object.assign({}, pm, {min:mx, max:mn});
+      }).map(pm=>{   // 规范化：倒置范围 + 非有限值（Infinity 经 JSON.stringify 变 null → 内核 null 比较崩溃）
+        const fn = x => isFinite(Number(x)) ? Number(x) : 0;
+        let mn = fn(pm.min), mx = fn(pm.max);
+        if(mn>mx){ const t=mn; mn=mx; mx=t; }
+        return Object.assign({}, pm, {min:mn, max:mx});
       });
       const procs = [...new Set((p.procedures||[]).filter(x=>typeof x==='string'&&x))];
+      const rules = (p.rules||[]).filter(r=>{   // 规则数值必须有限：非有限 limit/min_ms 是垃圾规则，宁缺毋滥
+        if(!r || typeof r!=='object') return false;
+        if(r.limit!=null && !isFinite(Number(r.limit))) return false;
+        if(r.min_ms!=null && !isFinite(Number(r.min_ms))) return false;
+        return true;
+      }).map(r=>{ const c = Object.assign({}, r);
+        if(c.limit!=null) c.limit = Number(c.limit);
+        if(c.min_ms!=null) c.min_ms = Number(c.min_ms);
+        return c; });
       return {id:p.id, name:p.name, class:cls, permission:(PERM[cls]||{}).tag||'待评估',
         constraintMechanism:(PERM[cls]||{}).mech||'', answers:p.answers,
         states:p.states, params:params, procedures:procs,
-        constraints:p.constraints, rules:p.rules||[], interlocks:p.interlocks, telemetry:p.telemetry, hw:p.hw||[]};
+        constraints:p.constraints, rules:rules, interlocks:p.interlocks, telemetry:p.telemetry, hw:p.hw||[]};
     })};
 }
 /* ---- 固件 Safety Kernel (MicroPython) ---- */
