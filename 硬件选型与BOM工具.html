@@ -329,7 +329,7 @@ function mcuCands(req){
   if(req.wireless==='4g' || req.wireless==='lora' || req.wireless==='gps'){
     return req.lowpower ? ['stm32l431','stm32f103','gd32f303'] : ['stm32f103','gd32f303','esp32s3'];
   }
-  if(req.motors.length>0 || req.arch==='controller'){
+  if((req.motors||[]).length>0 || req.arch==='controller'){
     return req.lowpower ? ['stm32l431','gd32f303','stm32f103'] : ['stm32f103','gd32f303','stm32f407'];
   }
   if(req.lowpower) return ['stm32l431','nrf52832','esp32c3'];
@@ -401,15 +401,15 @@ function genSlots(req){
     keys.push('conn','charger','batprot','batt','reg33');
   }
   if(req.wireless==='4g' || req.wireless==='lora' || req.wireless==='gps') keys.push('wireless');
-  if(req.wireless==='4g' || req.motors.includes('dc') || req.motors.includes('step')) keys.push('elcap');
+  if(req.wireless==='4g' || (req.motors||[]).includes('dc') || (req.motors||[]).includes('step')) keys.push('elcap');
   keys.push('dbg');
   const FMAP = {th:'s_th', press:'s_press', imu:'s_imu', lux:'s_lux', temp:'s_temp', pir:'s_pir', weight:'s_weight', curr:'s_curr', gas:'s_gas', mic:'s_mic', audio:'a_out'};
-  req.funcs.forEach(f=>{ if(FMAP[f]) keys.push(FMAP[f]); });
+  (req.funcs||[]).forEach(f=>{ if(FMAP[f]) keys.push(FMAP[f]); });
   if(req.display!=='none') keys.push('disp');
   if(req.rtc) keys.push('rtc');
   if(req.storage!=='none') keys.push('stor');
   const MMAP = {dc:'m_dc', step:'m_step', servo:'m_servo', relay:'m_relay', mos:'m_mos', rgb:'m_rgb', buz:'m_buz'};
-  req.motors.forEach(m=>{ if(MMAP[m]) keys.push(MMAP[m]); });
+  (req.motors||[]).forEach(m=>{ if(MMAP[m]) keys.push(MMAP[m]); });
   keys.push('crystal','pcb','passives');
   if(state.power && state.power.actOv){
     keys.forEach(k=>{ if(LOAD_TYPICAL[k]!=null && state.power.actOv[k]==null) state.power.actOv[k]=LOAD_TYPICAL[k]; });
@@ -562,7 +562,7 @@ function renderHome(){
   +'<div class="k">② 控制架构</div><div>'+bar(3,6)+'</div>'
   +'<div class="k">③ 代码实现</div><div>'+(codeReady?'<span class="msg ok" style="margin:0">✅ 可生成 —— <a href="#" onclick="app.goto(9);return false">去第 10 步下载 8 个产物</a></span>':'<span class="msg warn" style="margin:0">🔒 待「控制架构」完成后解锁</span>')+'</div></div>'
   +(next
-    ? '<div class="msg info" style="margin-top:8px;display:flex;align-items:center;gap:10px"><span style="flex:1">▸ <b>下一步</b>：'+next.label+' —— '+next.bad+'</span><button class="btn primary" onclick="app.goto('+next.step+')">立即处理 →</button></div>'
+    ? '<div class="msg info" style="margin-top:8px;display:flex;align-items:center;gap:10px"><span style="flex:1">▸ <b>下一步</b>：'+esc(next.label)+' —— '+esc(next.bad)+'</span><button class="btn primary" onclick="app.goto('+next.step+')">立即处理 →</button></div>'
     : '<div class="msg ok" style="margin-top:8px">🎉 全部检查通过！设计闭环已贯通 —— 去第 10 步下载产物，按「使用步骤」刷机联调。</div>')
   +'</div>'
   +'<div class="grid2"><div class="card"><h2>✅ 检查清单（自动卡点检测）</h2>'+rows+'</div>'
@@ -709,7 +709,7 @@ function renderStep3(){
 
 /* ---- Step4 功耗与降额 ---- */
 function activeItems(){
-  return state.slots.filter(s=>!s.skip && DBMAP[s.selected]);
+  return (state.slots||[]).filter(s=>!s.skip && DBMAP[s.selected]);
 }
 function dutyOf(s){ const d=state.power.duty; if(d[s.key]!=null) return d[s.key];
   const lp = state.req && state.req.lowpower;
