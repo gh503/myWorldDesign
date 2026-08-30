@@ -2014,12 +2014,12 @@ function buildMcpCfgJson(doc){
 function buildArtifacts(doc, cfg){
   return {
     kernel:{file:'safety_kernel.py', label:'固件 Safety Kernel (MicroPython)', text:buildKernelPy(doc)},
-    manifest:{file:(state.name||'device')+'_manifest.json', label:'Manifest JSON', text:JSON.stringify(doc,null,2)},
+    manifest:{file:fileSafe(state.name||'device')+'_manifest.json', label:'Manifest JSON', text:JSON.stringify(doc,null,2)},
     mcp:{file:'mcp_server.py', label:'MCP 桥接 (Python)', text:buildMcpPy(doc,cfg)},
     test:{file:'test_injection.py', label:'故障注入测试 (Python)', text:buildTestPy(doc)},
     loopback:{file:'loopback_demo.py', label:'无硬件全栈演练 (Python)', text:buildLoopbackPy(doc)},
     prompt:{file:'firmware_prompt.md', label:'AI 实现提示词 (Claude Code)', text:buildPromptMd(doc)},
-    report:{file:(state.name||'device')+'_设计报告.md', label:'设计报告 (Markdown)', text:buildReportMd(doc)},
+    report:{file:fileSafe(state.name||'device')+'_设计报告.md', label:'设计报告 (Markdown)', text:buildReportMd(doc)},
     config:{file:'claude_mcp_注册片段.json', label:'Claude 注册片段 (JSON)', text:buildMcpCfgJson(doc)},
   };
 }
@@ -2125,9 +2125,9 @@ const app = {
     rows.forEach((r,i)=>{ csv += [i+1, r.cat, r.name, r.spec, r.pkg, r.qty, r.price, (r.qty*r.price).toFixed(2), r.risk||'', r.alt||'', r.note||''].map(q).join(',')+'\n'; });
     const total = rows.reduce((a,r)=>a+r.qty*r.price,0);
     csv += ['','','','','','合计', total.toFixed(2),'','','',''].map(q).join(',')+'\n';
-    download(csv, (state.name||'BOM')+'_BOM.csv', 'text/csv;charset=utf-8');
+    download(csv, fileSafe(state.name||'BOM')+'_BOM.csv', 'text/csv;charset=utf-8');
   },
-  exportJSON(){ download(JSON.stringify(state,null,2), (state.name||'项目')+'.json', 'application/json'); },
+  exportJSON(){ download(JSON.stringify(state,null,2), fileSafe(state.name||'项目')+'.json', 'application/json'); },
   importJSON(input){
     const f = input.files[0]; if(!f) return;
     const rd = new FileReader();
@@ -2229,7 +2229,7 @@ const app = {
     const i=rl.blocked_by.indexOf(pr); if(i>=0) rl.blocked_by.splice(i,1); else rl.blocked_by.push(pr);
     save(); renderManifest(); },
   pRuleDel(id,ix){ const p=findP(id); if(p&&p.rules){ p.rules.splice(ix,1); save(); renderManifest(); } },
-  exportManifest(){ download(JSON.stringify(buildManifestDoc(),null,2), (state.name||'device')+'_manifest.json', 'application/json'); },
+  exportManifest(){ download(JSON.stringify(buildManifestDoc(),null,2), fileSafe(state.name||'device')+'_manifest.json', 'application/json'); },
   /* ---- 代码生成页 ---- */
   cgTabSet(t){ cgTab=t; renderCodegen(); },
   cgSet(f,v){ state.agent.codegen=state.agent.codegen||{baud:115200,port:'/dev/ttyUSB0'};
@@ -2241,7 +2241,7 @@ const app = {
   cgDownloadAll(){ Object.keys(cgArtifacts).forEach((k,i)=>{ const a=cgArtifacts[k];
     setTimeout(()=>download(a.text, a.file, 'text/plain'), i*150); }); },
   cgZip(){ const files = Object.keys(cgArtifacts).map(k=>({name:cgArtifacts[k].file, text:cgArtifacts[k].text}));
-    download(zipStore(files), (state.name||'device')+'_产物包.zip', 'application/zip'); },
+    download(zipStore(files), fileSafe(state.name||'device')+'_产物包.zip', 'application/zip'); },
   useFileDB(){
     if(localStorage.getItem('hwsel-db-v1') && !confirm('放弃页面内副本，回到 data/ 文件库？页面内的编辑改动将丢失（可先「导出库为文件」保存）。')) return;
     localStorage.removeItem('hwsel-db-v1'); DB = cloneDB(BUILTIN_DB);
@@ -2301,6 +2301,11 @@ function download(content, fname, type){
   a.href = URL.createObjectURL(blob); a.download = fname;
   document.body.appendChild(a); a.click();
   setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); }, 100);
+}
+/* 文件名消毒：去路径分隔与控制符（防 zip-slip / 目录穿越），限长 60，空则 device */
+function fileSafe(s){
+  s = String(s==null?'':s).replace(/[\/\\:*?"<>|]/g,'_').replace(/[\x00-\x1f]/g,'').replace(/^\.+/,'').slice(0,60);
+  return s || 'device';
 }
 /* ---- 极简 ZIP 写入器（STORE 无压缩，UTF-8 文件名） ---- */
 function crc32(u8){
