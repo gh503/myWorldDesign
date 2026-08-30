@@ -635,6 +635,9 @@ function activeItems(){
   return state.slots.filter(s=>!s.skip && DBMAP[s.selected]);
 }
 function dutyOf(s){ const d=state.power.duty; if(d[s.key]!=null) return d[s.key];
+  const lp = state.req && state.req.lowpower;
+  if(lp && s.cat==='主控') return 5;   // 低功耗节点：休眠循环典型值（可改）
+  if(lp && s.cat==='通信') return 5;
   const def = {主控:100, 电源:100, 电池:0, 通信:30, 传感器:20, 显示:50, 执行器:10, 音频:10, 存储:15, 时钟:100, '接口与保护':0, 辅料:0};
   return def[s.cat]!=null?def[s.cat]:30; }
 function actOf(s){ const o=state.power.actOv[s.key]; return o!=null?o:DBMAP[s.selected].act; }
@@ -1207,7 +1210,19 @@ m_buz: {tag:'蜂鸣器', make: comp=>({id:'buzzer1', name:'蜂鸣器（'+comp.na
   procedures:['beep','stop'],
   rules:[{type:'rate_limit', proc:'beep', min_ms:50}],
   constraints:[], interlocks:[],
-  telemetry:['state'], hw:['signal = （按原理图）']})}
+  telemetry:['state'], hw:['signal = （按原理图）']})},
+charger: {tag:'充电管理（锂电）', make: comp=>({id:'charger_ic', name:'锂电池充电管理（'+comp.name+'）', override:'', answers:{reversible:'no', timescale:'us', observable:'partial'},
+  states:['idle','charging','done','fault'], params:[],
+  procedures:['get_status'], rules:[],
+  constraints:['充电使能与电流由固化电源管理逻辑控制，AI 只读（红线）','JEITA 温度区间与充电截止由硬件执行'],
+  interlocks:[comp.name+' 硬件 JEITA/过压保护（L0，软件不可旁路）'],
+  telemetry:['vbat_mv','charge_state','ntc_temp'], hw:['prog 电阻 = （按原理图定电流）','ntc = （按原理图）']})},
+batt: {tag:'电池电压监测', make: comp=>({id:'battery_mon', name:'电池电压监测（'+comp.name+'）', override:'', answers:{reversible:'yes', timescale:'s', observable:'full'},
+  states:['ready'], params:[],
+  procedures:['read_once'], rules:[],
+  constraints:['分压比与校准系数由固化驱动实现'],
+  interlocks:[],
+  telemetry:['vbat_mv','soc_pct'], hw:['分压 = （按原理图，100k+100k）','ADC 通道 = （按原理图）']})}
 };
 function sensorTpl(comp){
   const h = SEN_HINT[comp.id] || {name:comp.name, tele:['value'], bus:'（按器件资料：I2C/1-Wire/ADC/GPIO）'};
@@ -1842,7 +1857,8 @@ function buildReportMd(doc){
   const rows = powerRows();
   let totAvg=0, totW=0; rows.forEach(x=>{ totAvg+=x.avg; totW+=x.avg*x.d.v/1000; });
   const isBatt = r.power==='battery'||r.power==='aa';
-  L.push('- 平均电流 ≈ **'+totAvg.toFixed(1)+' mA**，总功耗 ≈ **'+totW.toFixed(2)+' W**（执行器含典型负载估算：直流电机 800 / 步进 1200 / 低压负载 1000mA，可在功耗页修改）');
+  const hasActLoad = (state.slots||[]).some(x=>!x.skip && LOAD_TYPICAL[x.key]!=null);
+  L.push('- 平均电流 ≈ **'+totAvg.toFixed(1)+' mA**，总功耗 ≈ **'+totW.toFixed(2)+' W**（'+(hasActLoad?'执行器含典型负载估算：直流电机 800 / 步进 1200 / 低压负载 1000mA，可在功耗页修改':'无电机类执行器负载')+'）');
   if(isBatt) L.push('- 电池 '+state.power.batteryMah+'mAh × 0.85 ÷ 平均电流 ≈ **'+(totAvg>0?(state.power.batteryMah*0.85/totAvg).toFixed(0):'—')+' 小时**续航');
   else L.push('- 市电供电：电源适配器按 ≥'+(totAvg*2/1000).toFixed(1)+'A 选型（一倍裕量）');
   L.push('- 降额：电容耐压 2 倍规则；电流器件按 70% 使用；温度上限按环境+温升+20°C 裕量');
