@@ -2377,7 +2377,8 @@ const app = {
   /* ---- 代码生成页 ---- */
   cgTabSet(t){ cgTab=t; renderCodegen(); },
   cgSet(f,v){ state.agent.codegen=state.agent.codegen||{baud:115200,port:'/dev/ttyUSB0'};
-    if(f==='baud') v=parseInt(v)||115200; state.agent.codegen[f]=v; save(); renderCodegen(); },
+    if(f==='baud'){ v=parseInt(v)||115200; if(![300,600,1200,2400,4800,9600,14400,19200,28800,38400,57600,115200,230400,460800,921600].includes(v)){ alert('⚠ 波特率 '+v+' 不是标准值（300~921600 的常用档位）。已回退 115200。'); v=115200; } }
+    state.agent.codegen[f]=v; save(); renderCodegen(); },
   cgCopy(){ const ta=document.getElementById('cgView'); if(!ta) return;
     ta.select(); try{ document.execCommand('copy'); }catch(e){}
     if(typeof navigator!=='undefined' && navigator.clipboard) navigator.clipboard.writeText(ta.value).catch(()=>{}); },
