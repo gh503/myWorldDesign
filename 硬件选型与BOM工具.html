@@ -210,7 +210,17 @@ function migrateState(st){
   st.agent = (st.agent && typeof st.agent==='object') ? st.agent : {peripherals:[], roadmap:{}};
   if(!Array.isArray(st.agent.peripherals)) st.agent.peripherals = [];
   if(!st.agent.roadmap || typeof st.agent.roadmap!=='object') st.agent.roadmap = {};
-  st.snapshots = Array.isArray(st.snapshots) ? st.snapshots : [];
+  st.snapshots = Array.isArray(st.snapshots) ? st.snapshots.filter(sn=>sn && typeof sn==='object') : [];
+  st.snapshots.forEach(sn=>{   // 毒 metrics 矫正：渲染层 s.metrics.cost.toFixed(2) 遇 null/字符串/Infinity 即崩
+    if(!sn.metrics || typeof sn.metrics!=='object') sn.metrics = {cost:0, avgMa:0, watts:0, lifeH:null, mcu:'—'};
+    const m = sn.metrics;
+    m.cost = num(m.cost); m.avgMa = Math.round(num(m.avgMa)); m.watts = num(m.watts);
+    m.lifeH = isFinite(Number(m.lifeH)) ? Number(m.lifeH) : null;
+    m.mcu = typeof m.mcu==='string' ? m.mcu : '—';
+    if(!sn.slots || typeof sn.slots!=='object') sn.slots = {};
+    if(typeof sn.name!=='string') sn.name = '快照';
+    if(!isFinite(sn.ts)) sn.ts = Date.now();
+  });
   st.bomCustom = Array.isArray(st.bomCustom) ? st.bomCustom : [];
   st.power = (st.power && typeof st.power==='object') ? st.power : {duty:{}, actOv:{}, batteryMah:2000, loadA:1, tempRise:15};
   if(!st.power.duty || typeof st.power.duty!=='object') st.power.duty = {};
