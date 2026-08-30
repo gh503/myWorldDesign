@@ -20,9 +20,9 @@ for t in tests/hwsel_test*.js; do
   if node "$t" > /dev/null 2>&1; then PASS=$((PASS+1)); else FAIL=$((FAIL+1)); echo "✗ $t"; fi
 done
 
-# ③ 敌意/边界套件(除 hwsel_test 外全部)
+# ③ 敌意/边界套件(除 hwsel_test 与非套件脚本外全部)
 for t in tests/*.js; do
-  case "$t" in tests/hwsel_test*) continue;; esac
+  case "$t" in tests/hwsel_test*) continue;; tests/gen_pkg_cert.js) continue;; tests/release_cert.sh) continue;; esac
   if node "$t" > /dev/null 2>&1; then PASS=$((PASS+1)); else FAIL=$((FAIL+1)); echo "✗ $t"; fi
 done
 
