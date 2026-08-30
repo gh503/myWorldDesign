@@ -184,10 +184,18 @@ rebuildMap();
 function buyLink(d){ if(d.links&&d.links.buy) return d.links.buy;
   const L=LINKS[d.id]; if(L&&L.buy) return L.buy;
   return 'https://so.szlcsc.com/global.html?k='+encodeURIComponent(d.name.split(' ')[0]); }
+/* 外链协议白名单：javascript:/data: 等协议在 href 中即代码执行（esc 拦不住协议）
+ * 允许：http(s)/mailto 绝对链 + 相对路径（本地资料 docs/xx.pdf）；其余协议一律 # */
+function safeUrl(u){
+  u = String(u==null?'':u).trim();
+  if(/^(https?:|mailto:)/i.test(u)) return esc(u);
+  if(!/^[a-z][a-z0-9+.-]*:/i.test(u)) return esc(u);   // 无协议前缀 = 相对路径
+  return '#';
+}
 function linkBtns(d){
   const L=Object.assign({}, LINKS[d.id]||{}, d.links||{});
   const items=[['🏠 官网',L.off],['📄 数据手册',L.ds],['📐 参考设计/教程',L.ref],['📁 本地资料',L.local],['🛒 购买/立创',buyLink(d)]];
-  return items.filter(x=>x[1]).map(x=>'<a class="lk" target="_blank" rel="noopener" href="'+esc(x[1])+'">'+x[0]+'</a>').join('');
+  return items.filter(x=>x[1]).map(x=>'<a class="lk" target="_blank" rel="noopener" href="'+safeUrl(x[1])+'">'+x[0]+'</a>').join('');
 }
 const CAT_ORDER = ['主控','电源','电池','通信','传感器','显示','存储','时钟','执行器','音频','接口与保护','辅料'];
 
