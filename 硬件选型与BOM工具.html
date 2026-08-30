@@ -1469,9 +1469,18 @@ function buildMcpPy(doc, cfg){
   L.push('    except Exception:');
   L.push('        return {"ok":0, "err":"IO", "reason":"无响应或非 JSON: %s" % line[:80]}');
   L.push('');
+  L.push('def _tool(read_only=False, destructive=False):');
+  L.push('    """MCP 工具注解（readOnlyHint/destructiveHint，供客户端 UI 区分）；旧版 SDK 不支持时优雅降级"""');
+  L.push('    ann = {"readOnlyHint": bool(read_only), "destructiveHint": bool(destructive)}');
+  L.push('    try:');
+  L.push('        return mcp.tool(annotations=ann)');
+  L.push('    except TypeError:');
+  L.push('        return mcp.tool()');
+  L.push('');
   doc.peripherals.forEach(p=>{
     const cls = clsEff(p);
     const cons = (p.constraints||[]).length ? '\n    约束: '+ds(p.constraints.join('；')) : '';
+    const wdec = cls==='B' ? '@_tool(destructive=True)' : '@_tool()';
     L.push('# -- '+p.id+': '+p.name+' ['+cls+'类]');
     const used = {};
     const mkName = base=>{ let n=base, i=2; while(used[n]){ n=base+'_'+i; i++; } used[n]=1; return n; };
@@ -1480,12 +1489,12 @@ function buildMcpPy(doc, cfg){
         const fname = mkName(pyId(p.id)+'_'+pyId(proc));
         const pm = procParam(p, proc);
         if(pm){
-          L.push('@mcp.tool()');
+          L.push(wdec);
           L.push('def '+fname+'('+pyId(pm.name)+': '+pyType(pm.type)+'):');
           L.push('    """'+ds(p.name)+' · '+ds(proc)+' · '+pm.name+' ∈ ['+pm.min+', '+pm.max+'] '+ds(pm.unit)+procLimits(p,proc)+cons+'"""');
           L.push('    return send({"p": '+pyStr(p.id)+', "proc": '+pyStr(proc)+', "args": {'+pyStr(pm.name)+': '+pyId(pm.name)+'}})');
         } else {
-          L.push('@mcp.tool()');
+          L.push(wdec);
           L.push('def '+fname+'():');
           L.push('    """'+ds(p.name)+' · '+ds(proc)+procLimits(p,proc)+cons+'"""');
           L.push('    return send({"p": '+pyStr(p.id)+', "proc": '+pyStr(proc)+', "args": {}})');
@@ -1496,7 +1505,7 @@ function buildMcpPy(doc, cfg){
       L.push('# ❌ C 类外设：只暴露只读工具，执行权归确定性系统/人');
       (p.procedures||[]).filter(x=>/^(get|read|status)/.test(x)).forEach(proc=>{
         const fname = mkName(pyId(p.id)+'_'+pyId(proc));
-        L.push('@mcp.tool()');
+        L.push('@_tool(read_only=True)');
         L.push('def '+fname+'():');
         L.push('    """[只读] '+ds(p.name)+' · '+ds(proc)+cons+'"""');
         L.push('    return send({"p": '+pyStr(p.id)+', "proc": '+pyStr(proc)+', "args": {}})');
@@ -1504,7 +1513,7 @@ function buildMcpPy(doc, cfg){
       });
     }
     const tname = mkName(pyId(p.id)+'_telemetry');
-    L.push('@mcp.tool()');
+    L.push('@_tool(read_only=True)');
     L.push('def '+tname+'():');
     L.push('    """读取 '+ds(p.name)+' 遥测: '+ds((p.telemetry||[]).join(', ')||'state')+'"""');
     L.push('    return send({"p": '+pyStr(p.id)+', "proc": "read_telemetry", "args": {}})');
@@ -1659,7 +1668,7 @@ function buildLoopbackPy(doc){
   L.push('');
   L.push('class FakeMCP:');
   L.push('    def __init__(self, name): self.name = name; self.tools = {}');
-  L.push('    def tool(self):');
+  L.push('    def tool(self, **kwargs):');
   L.push('        def deco(fn): self.tools[fn.__name__] = fn; return fn');
   L.push('        return deco');
   L.push('    def run(self): pass');
