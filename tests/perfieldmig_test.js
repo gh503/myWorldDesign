@@ -24,14 +24,15 @@ const T = global.__t;
 let pass=0, fail=0;
 const ok=(c,n)=>{ if(c){pass++;console.log('✓',n);} else {fail++;console.log('✗',n);} };
 const per = T.state.agent.peripherals;
-ok(per.length===2, '① 非对象外设被滤(2/4存活)');
+ok(per.length===1, '① 非对象+空id外设被滤(R40语义: 空id行不可信, 1/4存活)');
 const p0 = per[0];
 ok(typeof p0.name==='string' && p0.override==='' && typeof p0.answers==='object', '② 毒字段归位(name串/override空/answers对象)');
-const p1 = per[1];
-ok(/^dev_/.test(p1.id) && p1.name===p1.id, '③ 空id/name自动生成: '+p1.id);
-ok(T.pCls(p0)==='?' && T.pCls(p1)==='B', '④ pCls: 毒answers→?(待评估), override B保留');
+ok(T.pCls(p0)==='?', '④ pCls: 毒answers→?(待评估待重答)');
 // manifest 输出
 const doc = T.buildManifestDoc();
 ok(doc.peripherals.every(p=>typeof p.name==='string' && typeof p.class==='string'), '⑤ manifest name/class 全字符串');
+// 合法 override B 的外设保留语义
+T.state.agent.peripherals.push({id:'ok1', name:'好外设', override:'B', answers:{reversible:'partial',timescale:'ms',observable:'full'}, states:['idle'], params:[], procedures:['go'], rules:[], constraints:[], interlocks:[], telemetry:[], hw:[]});
+ok(T.pCls(T.state.agent.peripherals[1])==='B', '⑥ 合法 override B 保留');
 console.log('\n=== 通过 '+pass+', 失败 '+fail+' ===');
 process.exit(fail?1:0);

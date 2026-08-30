@@ -276,7 +276,7 @@ function migrateState(st){
     ['rules','states','params','procedures','constraints','interlocks','telemetry','hw'].forEach(k=>{
       if(!Array.isArray(p[k])) p[k] = [];
     });
-    if(typeof p.id!=='string' || !p.id.trim()) p.id = 'dev_'+Math.random().toString(36).slice(2,8);   // R40 去重前提: id 必须是合法串
+    if(typeof p.id!=='string' || !p.id.trim()) p.id = 'dev_'+Math.random().toString(36).slice(2,8);   // 兜底(R40 过滤器已保证非空; 此行防未来过滤器改动)
     if(typeof p.name!=='string' || !p.name.trim()) p.name = p.id;
     if(typeof p.override!=='string') p.override = '';   // 毒 override:{} 是 truthy → pCls 返回对象 → class:"{}" 直入 manifest
     if(!p.answers || typeof p.answers!=='object' || Array.isArray(p.answers)) p.answers = {};
