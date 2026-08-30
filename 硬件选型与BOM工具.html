@@ -1433,6 +1433,18 @@ function buildKernelPy(doc){
   return L.join('\n')+'\n';
 }
 /* ---- MCP 桥接 (主机侧 Python) ---- */
+/* 把某过程的结构化规则翻译成 AI 可读的边界提示（注入 MCP 工具描述：L3 告知，L2 强制） */
+function procLimits(p, proc){
+  const out = [];
+  (p.rules||[]).forEach(r=>{
+    if(r.proc!==proc) return;
+    if(r.type==='state_guard') out.push('仅状态['+(r.allowed||[]).join('/')+']可调');
+    if(r.type==='rate_limit') out.push('调用间隔≥'+(r.min_ms||0)+'ms');
+    if(r.type==='mutex') out.push('与「'+(r.blocked_by||[]).join('/')+'」互斥(须先回'+(r.reset_state||'复位态')+')');
+    if(r.type==='value_guard') out.push('当'+r.param+' '+(r.op||'>')+' '+r.limit+'时须处于'+r.requires_state);
+  });
+  return out.length ? ' | 限制: '+ds(out.join('；')) : '';
+}
 function buildMcpPy(doc, cfg){
   const L = [];
   let slug = pyId(doc.device.name); if(!slug || /^_+$/.test(slug)) slug='device';
@@ -1470,12 +1482,12 @@ function buildMcpPy(doc, cfg){
         if(pm){
           L.push('@mcp.tool()');
           L.push('def '+fname+'('+pyId(pm.name)+': '+pyType(pm.type)+'):');
-          L.push('    """'+ds(p.name)+' · '+ds(proc)+' · '+pm.name+' ∈ ['+pm.min+', '+pm.max+'] '+ds(pm.unit)+cons+'"""');
+          L.push('    """'+ds(p.name)+' · '+ds(proc)+' · '+pm.name+' ∈ ['+pm.min+', '+pm.max+'] '+ds(pm.unit)+procLimits(p,proc)+cons+'"""');
           L.push('    return send({"p": '+pyStr(p.id)+', "proc": '+pyStr(proc)+', "args": {'+pyStr(pm.name)+': '+pyId(pm.name)+'}})');
         } else {
           L.push('@mcp.tool()');
           L.push('def '+fname+'():');
-          L.push('    """'+ds(p.name)+' · '+ds(proc)+cons+'"""');
+          L.push('    """'+ds(p.name)+' · '+ds(proc)+procLimits(p,proc)+cons+'"""');
           L.push('    return send({"p": '+pyStr(p.id)+', "proc": '+pyStr(proc)+', "args": {}})');
         }
         L.push('');
