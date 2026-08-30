@@ -11,9 +11,9 @@ const fs = require('fs');
 for (const f of ['data/links.js','data/components.core.js','data/components.custom.js']) eval(fs.readFileSync(f,'utf-8'));
 global.localStorage.setItem('hwsel-v1', JSON.stringify({name:'毒elem', req:{power:'usb'},
   agent:{peripherals:[{id:'ntc', name:'NTC', override:'', answers:{},
-    states:[42, 's', {name:42}, {name:'ok'}],
+    states:[42, 's', {name:42}, {name:'ok'}, 'raw_ok'],
     params:[null, 'str', {name:'sample_hz', min:'x', max:Infinity, step:NaN}],
-    procedures:[null, 42, {name:'read_temp', code:{}}],
+    procedures:[null, 42, {name:'read_temp'}, 'raw_p'],
     rules:[null, 'str',
       {type:'state_guard', proc:{}, allowed:'x'},
       {type:'value_guard', proc:'read_temp', param:{}, op:42, limit:'50', requires_state:{x:1}},
@@ -30,9 +30,9 @@ const T = global.__t;
 let pass=0, fail=0;
 const ok=(c,n)=>{ if(c){pass++;console.log('✓',n);} else {fail++;console.log('✗',n);} };
 const p = T.state.agent.peripherals[0];
-ok(p.states.length===1 && p.states[0].name==='ok', '① states 元素过滤(仅合法对象存活)');
-ok(p.params.length===1 && p.params[0].name==='sample_hz', '① params 元素过滤');
-ok(p.procedures.length===1 && p.procedures[0].name==='read_temp', '① procedures 元素过滤');
+ok(JSON.stringify(p.states)===JSON.stringify(['s','ok','raw_ok']), '① states 容错: 对象取name+裸串保留');
+ok(p.params.length===1 && p.params[0].name==='sample_hz', '① params 对象过滤');
+ok(JSON.stringify(p.procedures)===JSON.stringify(['read_temp','raw_p']), '① procedures 容错');
 ok(p.rules.length===3 && p.rules.every(r=>['state_guard','rate_limit','mutex','value_guard'].includes(r.type)) && p.rules.every(r=>typeof r.proc==='string'), '① 规则类型白名单+proc串: '+p.rules.map(r=>r.type).join(','));
 // 页9(外设编辑页)渲染 — R77 主崩点
 let bad=[];

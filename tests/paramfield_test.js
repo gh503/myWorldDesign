@@ -14,7 +14,7 @@ global.localStorage.setItem('hwsel-v1', JSON.stringify({name:'毒param', req:{po
     states:[{name:'idle'}],
     params:[{name:'sample_hz', type:42, min:{a:1}, max:[10], step:'x', unit:{evil:1}},
             {name:'ok_p', type:'num', min:1, max:10, step:1, unit:'Hz'}],
-    procedures:[{name:'read_temp', code:{evil:1}}, {name:'go', code:'ok'}],
+    procedures:['read_temp'],
     rules:[], constraints:[], interlocks:[],
     telemetry:['temp'], hw:[]}], roadmap:{}},
   snapshots:[], bomCustom:[], power:{duty:{}, actOv:{}, batteryMah:2000, loadA:1, tempRise:15}}));
@@ -27,7 +27,7 @@ const ok=(c,n)=>{ if(c){pass++;console.log('✓',n);} else {fail++;console.log('
 const p = T.state.agent.peripherals[0];
 ok(p.params[0].min===0 && p.params[0].step===0 && p.params[0].type==='num' && p.params[0].unit==='', '① 毒参数字段归位(min/max/step数值, type/unit串)');
 ok(p.params[1].min===1 && p.params[1].unit==='Hz', '② 合法参数零误伤');
-ok(p.procedures.every(x=>typeof x.code==='string'), '① 毒code对象归空串');
+ok(p.procedures.every(x=>typeof x==='string'), '① procedures 字符串schema');
 ok(p.telemetry.length===1 && p.telemetry[0]==='temp', '① telemetry字符串语义保留');
 let bad=[];
 for(let i=0;i<10;i++){ let c=''; try{ T.app.goto(i); }catch(e){ c=e.message.split('\n')[0].slice(0,40); } if(c) bad.push((i+1)+':'+c); }
