@@ -218,6 +218,10 @@ function migrateState(st){
   st.req = Object.assign({}, REQ_DEF, (st.req && typeof st.req==='object') ? st.req : {});
   if(!Array.isArray(st.req.motors)) st.req.motors = [];
   if(!Array.isArray(st.req.funcs)) st.req.funcs = [];
+  // 标量字段类型矫正：毒档可把枚举串改成数组/对象、布尔改成 truthy 字符串（'yes' 会扭曲 lowpower 分支）
+  ['arch','power','wireless','display','storage','temp','volume'].forEach(k=>{ if(typeof st.req[k]!=='string') st.req[k] = REQ_DEF[k]; });
+  ['lowpower','rtc','camera'].forEach(k=>{ if(typeof st.req[k]!=='boolean') st.req[k] = false; });   // 只认真布尔, 字符串'yes'/数字1 一律毒档归 false
+  st.req.cost = (typeof st.req.cost==='number' && isFinite(st.req.cost)) ? st.req.cost : (String(st.req.cost||'').trim() && isFinite(Number(st.req.cost)) ? Number(st.req.cost) : '');
   st.agent = (st.agent && typeof st.agent==='object') ? st.agent : {peripherals:[], roadmap:{}};
   if(!Array.isArray(st.agent.peripherals)) st.agent.peripherals = [];
   if(!st.agent.roadmap || typeof st.agent.roadmap!=='object') st.agent.roadmap = {};
