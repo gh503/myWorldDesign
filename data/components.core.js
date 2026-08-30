@@ -28,8 +28,8 @@ window.HWDB_CORE = [
 {id:'lipo2000', cat:'电池', name:'软包锂电 2000mAh', spec:'3.7V 2000mAh | 带保护板 | 300~500次循环', pkg:'软包', price:15, act:0, slp:0, v:3.7, risk:'寿命短板：300~500次循环；鼓包风险，结构留膨胀空间', alt:'103450 1800mAh', note:'便携设备常用形态，注意固定与防刺穿', tags:['battery']},
 {id:'aabat', cat:'电池', name:'AA 电池座×2 (碱性/镍氢)', spec:'3V | 免充电 | 更换式', pkg:'电池座', price:2, act:0, slp:0, v:3, alt:'CR123A', note:'超低功耗节点可跑数年；选防漏液品牌电池', tags:['battery']},
 // ---------- 通信 ----------
-{id:'ec200m', cat:'通信', name:'移远 EC200M 4G Cat1', spec:'LTE Cat1 | 10Mbps | 需SIM | 峰值电流2A!', pkg:'LCC 模组', price:35, act:60, slp:1.2, v:3.8, risk:'峰值电流 2A：电源必须支持，并配 1000µF 低ESR电容', alt:'Air780E', note:'无 WiFi 场景的广域网方案，待机功耗不低', tags:['4g']},
-{id:'air780e', cat:'通信', name:'合宙 Air780E 4G Cat1', spec:'LTE Cat1 | 极致性价比 | 峰值2A!', pkg:'LCC 模组', price:30, act:50, slp:0.9, v:3.8, risk:'峰值电流 2A：电源必须支持，并配 1000µF 低ESR电容', alt:'EC200M', note:'国产性价比之选，LuatOS 可二次开发', tags:['4g']},
+{id:'ec200m', cat:'通信', name:'移远 EC200M 4G Cat1', spec:'LTE Cat1 | 10Mbps | 需SIM | 峰值电流2A!', pkg:'LCC 模组', price:35, act:60, slp:1.2, v:3.8, peak:2000, risk:'峰值电流 2A：电源必须支持，并配 1000µF 低ESR电容', alt:'Air780E', note:'无 WiFi 场景的广域网方案，待机功耗不低', tags:['4g']},
+{id:'air780e', cat:'通信', name:'合宙 Air780E 4G Cat1', spec:'LTE Cat1 | 极致性价比 | 峰值2A!', pkg:'LCC 模组', price:30, act:50, slp:0.9, v:3.8, peak:2000, risk:'峰值电流 2A：电源必须支持，并配 1000µF 低ESR电容', alt:'EC200M', note:'国产性价比之选，LuatOS 可二次开发', tags:['4g']},
 {id:'ra01', cat:'通信', name:'RA-01 (SX1278 LoRa)', spec:'433MHz LoRa | 空旷3~5km | SPI', pkg:'SMD 模组', price:8, act:20, slp:0.001, v:3.3, alt:'Ra-02', note:'自组网/低功耗远传；国内注意频段合规', tags:['lora']},
 {id:'atgm336h', cat:'通信', name:'ATGM336H GPS+北斗', spec:'双模定位 | UART NMEA | 冷启动32s', pkg:'模组', price:12, act:25, slp:0.01, v:3.3, alt:'中科微 ATGM332D', note:'户外定位标配，天线要净空', tags:['gps']},
 {id:'ch340c', cat:'通信', name:'CH340C USB转串口', spec:'USB↔TTL 调试口 | 内置晶振', pkg:'SOP-8', price:1.5, act:12, slp:0, v:3.3, alt:'CP2102', note:'调试/烧录必备，量产可留焊盘不贴', tags:['uart']},

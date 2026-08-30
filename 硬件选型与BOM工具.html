@@ -362,6 +362,10 @@ function runChecks(){
   if(reg && reg.id==='ams1117' && (r.power==='battery'||r.power==='aa')){
     w.push({lv:'warn', text:'AMS1117 压差大(1.1V)、静态电流大，电池供电建议换 XC6220(低压差) 或 Buck。'});
   }
+  const buckIn = sel('buck_in');
+  if(r.power==='dc' && reg && reg.id==='ams1117' && !buckIn){
+    w.push({lv:'danger', text:'DC 12~24V 直供 AMS1117 超耐压（额定 15V）：必须保留 Buck 前置降压级，或换高压 LDO/DC-DC。'});
+  }
   if(has4g){
     w.push({lv:'danger', text:'4G 模组发射峰值电流可达 2A：3.8V 供电必须按 2A 设计，并就近放置 1000µF 低ESR 电解电容（已在BOM中加入）。'});
   }
@@ -663,7 +667,10 @@ function renderStep4(){
     lifeHtml = '<div class="msg '+(hours>24*30?'ok':(hours>24*7?'info':'warn'))+'">🔋 电池 '+p.batteryMah+'mAh × 效率0.85 ÷ 平均 '+totAvg.toFixed(1)+'mA ≈ <b>'+hours.toFixed(0)+' 小时 ≈ '+(hours/24).toFixed(1)+' 天</b>'+
       (hours<24*7 ? '（续航偏短：检查占空比、换低功耗主控/传感器、或加大电池）':'')+'</div>';
   } else {
-    lifeHtml = '<div class="msg info">市电供电：平均电流约 '+totAvg.toFixed(0)+'mA，电源适配器按 ≥'+(totAvg*2/1000).toFixed(1)+'A 选型（留一倍裕量）。</div>';
+    const peakM = rows.reduce((a,r)=>Math.max(a, r.d.peak||0), 0);
+    const psuA = Math.max(totAvg*2, peakM*1.2)/1000;
+    lifeHtml = '<div class="msg '+(peakM?'warn':'info')+'">市电供电：平均电流约 '+totAvg.toFixed(0)+'mA，电源按 ≥<b>'+psuA.toFixed(1)+'A</b> 能力选型（'
+      +(peakM?'含峰值 '+(peakM/1000).toFixed(1)+'A × 1.2 裕量——峰值功率必须够，DC 输入侧可经 Buck 折算电流':'留一倍裕量')+'）。</div>';
   }
   let thermo;
   if(totW<1) thermo = '<div class="msg ok">总功耗 ≈'+totW.toFixed(2)+'W：自然散热即可，无需特别处理。</div>';
@@ -1860,7 +1867,8 @@ function buildReportMd(doc){
   const hasActLoad = (state.slots||[]).some(x=>!x.skip && LOAD_TYPICAL[x.key]!=null);
   L.push('- 平均电流 ≈ **'+totAvg.toFixed(1)+' mA**，总功耗 ≈ **'+totW.toFixed(2)+' W**（'+(hasActLoad?'执行器含典型负载估算：直流电机 800 / 步进 1200 / 低压负载 1000mA，可在功耗页修改':'无电机类执行器负载')+'）');
   if(isBatt) L.push('- 电池 '+state.power.batteryMah+'mAh × 0.85 ÷ 平均电流 ≈ **'+(totAvg>0?(state.power.batteryMah*0.85/totAvg).toFixed(0):'—')+' 小时**续航');
-  else L.push('- 市电供电：电源适配器按 ≥'+(totAvg*2/1000).toFixed(1)+'A 选型（一倍裕量）');
+  else { const peakM = rows.reduce((a,x)=>Math.max(a, x.d.peak||0), 0);
+    L.push('- 市电供电：电源按 ≥'+(Math.max(totAvg*2, peakM*1.2)/1000).toFixed(1)+'A 能力选型（'+(peakM?'含峰值 '+(peakM/1000).toFixed(1)+'A × 1.2 裕量':'一倍裕量')+'）'); }
   L.push('- 降额：电容耐压 2 倍规则；电流器件按 70% 使用；温度上限按环境+温升+20°C 裕量');
   L.push('');
   L.push('## 4. 控制架构（五层 + A/B/C 权限）');
