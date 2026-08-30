@@ -268,7 +268,11 @@ function migrateState(st){
 }
 migrateState();
 function loadState(){ try{ const s=localStorage.getItem('hwsel-v1'); return s?JSON.parse(s):null; }catch(e){ return null; } }
-function save(){ try{ localStorage.setItem('hwsel-v1', JSON.stringify(state)); }catch(e){} }
+/* 保存失败必须可见：Safari 隐私模式/配额满时 setItem 抛错，静默吞掉 = 数小时工作无声丢失 */
+let saveWarned = false;
+function save(){ try{ localStorage.setItem('hwsel-v1', JSON.stringify(state)); saveWarned = false; }
+  catch(e){ if(!saveWarned){ saveWarned = true;
+    alert('⚠ 无法写入浏览器本地存储（' + (e && e.name ? e.name : '存储异常') + '）。\n您的修改将不会持久化——请立即用「导入/导出」页导出项目 JSON 备份！'); } } }
 
 /* ================= 槽位生成（规则引擎） ================= */
 const SLOT_DEFS = {
