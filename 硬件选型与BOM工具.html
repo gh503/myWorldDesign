@@ -688,7 +688,7 @@ function renderStep1(){
       ['proto','原型 <100台'],['small','小批量 100~1k'],['mass','量产 >1k']]}) +
     '<div class="field"><label>目标整机成本 (¥，可选，仅作参考)</label><input type="number" value="'+esc(r.cost)+'" onchange="app.req(\'cost\',this.value)"></div>'+
   '</div></div>'+
-  footNav(0);
+  footNav(1);
 }
 
 /* ---- Step2 架构 ---- */
@@ -717,7 +717,7 @@ function renderStep2(){
   '<div class="card"><h2>系统框图（由需求自动生成）</h2><div class="flow">'+flow+'</div>'+
   '<div class="hint">架构原则：最难的部分（DDR/电源树/射频）交给核心板与预认证模组；自己只设计接口板。修改需求请回到第 1 步。</div></div>'+
   '<div class="card"><h2>自动检查（共 '+warns.length+' 条提示）</h2>'+(msgHtml||'<div class="msg ok">暂无风险项</div>')+'</div>'+
-  footNav(1);
+  footNav(2);
 }
 
 /* ---- Step3 选型 ---- */
@@ -761,7 +761,7 @@ function renderStep3(){
     if(!groups[c]) return;
     html += '<div class="card"><h2>'+c+'</h2>'+groups[c].map(slotCard).join('')+'</div>';
   });
-  html += footNav(2);
+  html += footNav(3);
   document.getElementById('main').innerHTML = html;
 }
 
@@ -831,7 +831,7 @@ function renderStep4(){
   '<div style="margin-top:10px">'+lifeHtml+thermo+'</div></div>'+
   '<div class="card"><h2>降额与设计规则核算</h2><table><tr><th>规则</th><th>计算</th><th>结论</th></tr>'+checksHtml+'</table>'+
   '<div class="hint" style="margin-top:8px">降额原则：器件在满额边界工作，寿命指数级下降。电容耐压×2、电流×0.7、结温留20°C，是最便宜的三份"保险"。</div></div>'+
-  footNav(3);
+  footNav(4);
 }
 
 /* ---- Step5 BOM ---- */
@@ -889,7 +889,7 @@ function renderStep5(){
     '<div class="hint">带 <span class="tag orange">寿命短板</span> 标记的器件是整机寿命最短板的候选：电解电容、电池、继电器、风扇、连接器——量产前逐项确认规格书中的寿命指标。价格为参考价，实际按立创/供应商实时报价。</div></div>'+
   html+buildSnapshotCard()+
   '<div class="card"><button class="btn" onclick="app.addCustom()">+ 添加自定义物料（结构件/包装/线材等）</button>'+
-  '<div class="row-actions"><button class="btn" onclick="app.goto(4)">← 上一步</button><button class="btn primary" onclick="app.exportCSV()">导出 BOM (CSV) ⬇</button></div></div>';
+  '<div class="row-actions"><button class="btn" onclick="app.goto(4)">← 上一步</button><button class="btn primary" onclick="app.exportCSV()">导出 BOM (CSV) ⬇</button><button class="btn" onclick="app.goto(6)">下一步：控制架构 →</button></div></div>';
 }
 /* ---- 方案快照：保存选型组合，横向对比决策 ---- */
 function buildSnapshotCard(){
@@ -921,9 +921,9 @@ function buildSnapshotCard(){
   return head+'<table><tr><th>方案</th><th>BOM 成本</th><th>平均电流</th><th>功耗</th><th>续航</th><th>主控</th><th>操作</th></tr>'+rows+'</table>'+diff+'</div>';
 }
 
-function footNav(step){
+function footNav(step){   // step = 当前页在 STEPS 里的真实索引（需求=1..BOM=5）；next 上限 9=器件库
   const prev = step>0 ? '<button class="btn" onclick="app.goto('+(step-1)+')">← 上一步</button>' : '<span></span>';
-  const next = step<4 ? '<button class="btn primary" onclick="app.goto('+(step+1)+')">下一步 →</button>' : '<span></span>';
+  const next = step<9 ? '<button class="btn primary" onclick="app.goto('+(step+1)+')">下一步 →</button>' : '<span></span>';
   return '<div class="card foot-nav">'+prev+next+'</div>';
 }
 function ensureSlots(){ if(!state.slots) state.slots = genSlots(state.req); }
@@ -1042,7 +1042,8 @@ function renderArch(){
   +'<div class="card"><h2>🚫 红线（永不交给 AI 执行的硬件）</h2>'
     + RED_LINES.map(t=>'<div class="msg danger">'+esc(t)+'</div>').join('')+'</div>'
   +'<div class="card"><h2>落地路线（点击勾选跟踪进度）</h2>'+road
-    +'<div class="hint" style="margin-top:8px">「MCP 传输 + Manifest 描述 + Safety Kernel 执行」与 MHS 官方架构同构——MHS 开源时，这里的 Manifest 与安全限值可直接平移。</div></div>';
+    +'<div class="hint" style="margin-top:8px">「MCP 传输 + Manifest 描述 + Safety Kernel 执行」与 MHS 官方架构同构——MHS 开源时，这里的 Manifest 与安全限值可直接平移。</div></div>'
+  + footNav(6);
 }
 
 /* ================= Step8 外设分类与 Manifest ================= */
@@ -1441,7 +1442,8 @@ function renderManifest(){
   +'<button class="btn" onclick="app.exportManifest()">📥 导出 Manifest JSON</button>'
   +'<span class="hint">导出的 JSON 可直接作为固件 Safety Kernel 与 MCP Server 的配置输入</span></div></div>'
   + cards
-  +(list.length?'<div class="card"><h2>能力矩阵（全外设总览）</h2><table><tr><th>外设</th><th>类别</th><th>AI 权限</th><th>约束机制</th><th>暴露原语</th></tr>'+matrix+'</table></div>':'');
+  +(list.length?'<div class="card"><h2>能力矩阵（全外设总览）</h2><table><tr><th>外设</th><th>类别</th><th>AI 权限</th><th>约束机制</th><th>暴露原语</th></tr>'+matrix+'</table></div>':'')
+  + footNav(7);
 }
 
 /* ================= Step9 代码生成 ================= */
