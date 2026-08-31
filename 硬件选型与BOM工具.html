@@ -213,12 +213,17 @@ const DEFAULT_REQ = {
 let state = loadState() || {
   name:'未命名产品', req:JSON.parse(JSON.stringify(DEFAULT_REQ)),
   slots:null, power:{duty:{}, actOv:{}, batteryMah:2000, loadA:1, tempRise:15},
-  bomCustom:[]
+  bomCustom:[],
+  product:{dtype:'', lifespan:'', useHours:'', standby:'', net:'', size:'', env:'', users:'', senses:[]}
 };
 function migrateState(st){
   st = st || state;
   if(typeof st.name!=='string' || !st.name.trim()) st.name = '未命名产品';   // 毒档 name 对象 → '[object Object]_manifest.json' 直入产物文件名
   st.blocks = Array.isArray(st.blocks) ? [...new Set(st.blocks.filter(id=>typeof id==='string' && BLOCKS.some(b=>b.id===id)))] : [];   // 功能块: 合法块id去重
+  st.product = (st.product && typeof st.product==='object' && !Array.isArray(st.product)) ? st.product : {};   // 产品定义向导答案(毒档对象化/数组化→重置)
+  ['dtype','lifespan','useHours','standby','net','size','env','users'].forEach(k=>{ if(typeof st.product[k]!=='string') st.product[k]=''; });
+  const SENSE_KEYS = ['listen','speak','see','show','touch','temp','hum','force','weather','datetime','geo','lidar','radar','pir','lux','motion','gas'];   // 与 PRODUCT_QUIZ.senses 同步(migrateState 执行早于其定义, 不能引用)
+  st.product.senses = Array.isArray(st.product.senses) ? [...new Set(st.product.senses.filter(x=>typeof x==='string' && SENSE_KEYS.includes(x)))] : [];
   // req 默认值回填 + 类型矫正（旧版缺字段 / 敌意或损坏输入都不崩溃）
   const REQ_DEF = {arch:'sensor_node', power:'usb', wireless:'none', lowpower:false,
     funcs:[], display:'none', motors:[], storage:'none', rtc:false, camera:false, temp:'indoor', volume:'proto', cost:''};
@@ -646,6 +651,35 @@ function renderHome(){
 /* ---- Step1 需求 ---- */
 function renderStep1(){
   const r = state.req;
+  const p = state.product || {};
+  // 产品定义向导: 产品语言问卷 → 实时预览工程推导
+  const pqSel = (k)=>'<div class="field"><label>'+esc(PRODUCT_QUIZ[k].label)+'</label><select onchange="app.product(\''+k+'\',this.value)">'
+    +'<option value="">（请选择）</option>'
+    +PRODUCT_QUIZ[k].items.map(o=>'<option value="'+o[0]+'"'+(p[k]===o[0]?' selected':'')+'>'+esc(o[1])+'</option>').join('')+'</select></div>';
+  const sensesOn = (p.senses||[]);
+  const derived = deriveProduct(p, r);
+  const drvHtml = derived.length
+    ? '<div style="margin-top:10px"><b>→ 将推导出 '+derived.filter(d=>d.field!=='_note').length+' 项工程需求'+(derived.filter(d=>d.field==='_note').length?' + '+derived.filter(d=>d.field==='_note').length+' 条约束提示':'')+'：</b><div class="hint" style="margin-top:6px">分层标注——<b>L0</b>=硬件层限定(物理/结构/安全红线) · <b>L2</b>=安全内核约束 · <b>L3</b>=AI 可调能力 · <b>L1</b>=驱动实现</div>'
+      +'<div style="margin-top:6px">'+derived.map(d=>{
+        const tag = d.field==='_note' ? '<b>'+esc(String(d.val))+'</b> ' : '<span class="tag">'+d.field+'='+esc(String(d.val))+'</span> ';
+        const lv = '<span class="tag" style="background:'+(d.layer==='L0'?'#c0392b':d.layer==='L2'?'#8e44ad':'#2980b9')+';color:#fff">'+d.layer+'</span> ';
+        return '<div style="margin:3px 0;font-size:13px">'+lv+tag+esc(d.why)+'</div>';
+      }).join('')+'</div></div>'
+    : '<div class="hint" style="margin-top:8px">回答上面的问题，这里会实时显示将生成的工程需求（含分层依据）。</div>';
+  const wizardCard =
+  '<div class="card"><h2>⓪ 产品定义向导（不确定需求时，从这开始）</h2>'
+  +'<div class="hint">用产品语言回答「做什么、给谁用、用多久」，自动翻译成下方 ①~④ 的工程需求。<b>不确定的可以先跳过</b>，直接用 ①~④ 手动填。</div>'
+  +'<div class="grid2" style="margin-top:10px">'+pqSel('dtype')+pqSel('users')+pqSel('lifespan')+pqSel('size')+pqSel('env')+pqSel('net')+pqSel('useHours')+pqSel('standby')+'</div>'
+  +'<h3 style="margin-top:14px">'+esc(PRODUCT_QUIZ.senses.label)+'</h3>'
+  +'<div class="checks">'+PRODUCT_QUIZ.senses.items.map(it=>{
+      const on = sensesOn.includes(it[0]);
+      return '<div class="chk'+(on?' on':'')+'" onclick="app.productToggle(\'senses\',\''+it[0]+'\')">'+esc(it[1])+'</div>';
+    }).join('')+'</div>'
+  +drvHtml
+  +'<div class="row-actions" style="margin-top:12px">'
+    +'<button class="btn primary" onclick="app.productApply()">应用推导 + 按需求自动选功能块 →</button>'
+    +'<span class="hint">推导只填空缺项，不覆盖你手动改过的选择；结果可在下方 ①~④ 复核修改</span>'
+  +'</div></div>';
   const selHtml = (id, val, opts)=>'<div class="field"><label>'+opts.label+'</label><select onchange="app.req(\''+id+'\',this.value)">'+
     opts.items.map(o=>'<option value="'+o[0]+'"'+(o[0]===val?' selected':'')+'>'+o[1]+'</option>').join('')+'</select>'+
     (opts.hint?'<div class="hint">'+opts.hint+'</div>':'')+'</div>';
@@ -657,6 +691,7 @@ function renderStep1(){
     }).join('')+'</div>';
   };
   document.getElementById('main').innerHTML =
+  wizardCard+
   '<div class="card"><h2>① 产品定位与供电</h2><div class="grid2">'+
     selHtml('arch', r.arch, {label:'产品形态', items:[
       ['sensor_node','传感器节点（采集/上报）'],['controller','控制器（开关/执行）'],
@@ -1043,6 +1078,9 @@ const ROADMAP = [
  '传输层：UART/USB-CDC 跑 JSON-RPC → MCP Server 桥接 → Agent 连接',
  '故障注入测试：越界指令风暴 + 物理拔插，验证拦截率 100%',
  '扩大包络：加 B 类外设（人审位+可回滚）+ 固化模式（AI 生成代码→沙箱→刷入）',
+ '开发板联调：核心板+面包板搭最小系统，串口跑通 Safety Kernel ↔ MCP 链路（本工具产物 loopback_demo）',
+ '样板打样：第 6 步 BOM 采购 + 接口板 PCB（最难部分交给核心板/模组，自己只画接口）→ 焊接首板',
+ '整机验证：烧写内核 → 真实外设联调（对照第 8 步 Manifest 逐项过）→ 组装 → 老化/跌落/防护测试 → 成品',
 ];
 let archSel = 'L2';
 function renderArch(){
@@ -1080,6 +1118,90 @@ function renderArch(){
   + footNav(6);
 }
 
+/* ================= 产品定义向导（从想法到工程需求） ================= */
+const PRODUCT_QUIZ = {
+  dtype:{label:'这是什么类型的设备？', items:[
+    ['handheld','手持便携（遥控器/检测仪）'],['wearable','可穿戴（手环/挂件）'],
+    ['desktop','桌面固定（台式监测/音箱）'],['wall','墙面/吊装（开关/传感器）'],
+    ['outpost','户外立桩（气象站/桩体）'],['vehicle','车载（12~24V 取电）'],
+    ['robot','移动机器人/小车']]},
+  senses:{label:'需要感知物理世界的哪些能力？（多选）', items:[
+    ['listen','听（声音采集）'],['speak','说（播放提示音）'],
+    ['see','看（拍照/图像识别）'],['show','显示信息给人看'],
+    ['touch','触觉反馈（震动提醒）'],['temp','温度'],['hum','湿度'],
+    ['force','力度/压力'],['weather','天气（温+湿+压组合）'],
+    ['datetime','日期时间（断电也要走）'],['geo','经纬度定位'],
+    ['lidar','激光测距/ToF'],['radar','毫米波雷达'],
+    ['pir','红外人体感应'],['lux','光线强弱'],
+    ['motion','运动/姿态（加速度/陀螺）'],['gas','气体/烟雾']]},
+  lifespan:{label:'期望健康使用多少年？', items:[
+    ['1-2','1~2 年（快消品，换代即弃）'],['3-5','3~5 年（消费电子标准）'],
+    ['5-10','5~10 年（工业级，难维护场景）'],['10+','10 年以上（基础设施）']]},
+  useHours:{label:'单次连续使用多久？', items:[
+    ['0.5','半小时内（拿起来用一下）'],['2','约 2 小时'],
+    ['8','全天（8 小时在用）'],['24','7×24 连续运行']]},
+  standby:{label:'充完电希望待机多久？', items:[
+    ['1','1 天内'],['7','约一周'],['90','约 3 个月'],['365','一年以上']]},
+  net:{label:'怎么联网？', items:[
+    ['none','不需要联网'],['wifi','家里/办公室 WiFi'],
+    ['ble','跟手机蓝牙连'],['4g','插 SIM 卡，哪都能用'],['lora','远距离自组网（公里级）']]},
+  size:{label:'整机大概多大？', items:[
+    ['keychain','钥匙扣级（≤5cm）'],['pocket','口袋级（手机大小）'],
+    ['desktop','桌面级（路由器大小）'],['large','大型设备（机箱/立桩）']]},
+  env:{label:'放在什么环境？', items:[
+    ['indoor','室内洁净干燥'],['dust','室内粉尘/油烟/潮湿'],
+    ['outdoor','户外淋雨日晒'],['underwater','涉水/高湿'],['extreme','防爆/腐蚀等极端']]},
+  users:{label:'主要给谁用？', items:[
+    ['adult','成人消费者'],['child','儿童（安全要求最高）'],
+    ['elderly','老人（适老化）'],['pro','工业/专业用户']]}
+};
+/* 产品语言 → 工程需求推导：每条 {field, val, why, layer} — layer 标注约束落在哪层 */
+function deriveProduct(p, r){
+  const out = [];
+  const F=(field,val,why,layer)=>out.push({field,val,why,layer});
+  const add=(group,v,why)=>{ if(!(r[group]||[]).includes(v)) F(group, [...(r[group]||[]), v], why, 'L3'); };
+  const set=(field,val,why,layer)=>{ if(r[field]!==val) F(field, val, why, layer||'L3'); };
+  // 设备类型 → 架构/供电
+  const DT = {handheld:'portable', wearable:'portable', desktop:'sensor_node', wall:'sensor_node', outpost:'sensor_node', vehicle:'sensor_node', robot:'robot'};
+  if(p.dtype && DT[p.dtype]) set('arch', DT[p.dtype], '设备类型→产品形态架构');
+  if(p.dtype==='vehicle') set('power', 'dc', '车载 12~24V 取电→DC 供电', 'L0');
+  // 感知能力 → funcs/motors/display/rtc/camera/wireless
+  const SN = {listen:['funcs','mic','听→麦克风'], speak:['funcs','audio','说→音频输出'], temp:['funcs','temp','温度→测温'],
+    hum:['funcs','th','湿度→温湿度传感'], force:['funcs','press','力度/压力→气压/压力传感'],
+    lux:['funcs','lux','光线→光照传感'], pir:['funcs','pir','红外人体→PIR'], motion:['funcs','imu','运动→IMU'], gas:['funcs','gas','气体→气体传感']};
+  Object.keys(SN).forEach(k=>{ if((p.senses||[]).includes(k)) add(SN[k][0], SN[k][1], SN[k][2]); });
+  if((p.senses||[]).includes('weather')){ ['temp','th','press'].forEach(f=>add('funcs', f, '天气站=温+湿+压三合一')); }
+  if((p.senses||[]).includes('datetime')) set('rtc', true, '日期时间断电走时→RTC', 'L2');
+  if((p.senses||[]).includes('geo')) set('wireless', 'gps', '经纬度→GPS/北斗模块');
+  if((p.senses||[]).includes('see')) set('camera', true, '看（拍照识别）→摄像头', 'L3');
+  if((p.senses||[]).includes('show')) set('display', r.display==='none'?'oled':r.display, '显示信息→默认 OLED 小屏（可在下方改选）');
+  if((p.senses||[]).includes('touch')) add('motors', 'dc', '震动提醒=微型直流偏心轮马达');
+  if((p.senses||[]).includes('lidar')) F('_note', '激光测距/ToF 暂无内置槽位——到第 10 页器件库新增，或选型页加自定义件', '主动感知扩展', 'L1');
+  if((p.senses||[]).includes('radar')) F('_note', '毫米波雷达暂无内置槽位——同上，按 I2C/UART 接口件处理', '主动感知扩展', 'L1');
+  // 待机/使用时长 → 低功耗/电源
+  if(['7','90','365'].includes(p.standby)) set('lowpower', true, '待机≥一周→低功耗设计（休眠+唤醒源）', 'L2');
+  if(['0.5','2'].includes(p.useHours) && (r.power==='usb')) F('_note', '便携使用场景建议考虑锂电池供电（当前为 USB 常供）', '供电建议', 'L0');
+  if(p.useHours==='24') F('_note', '7×24 连续运行→关注电解电容寿命与降额（第 5 步从严）', '寿命约束', 'L0');
+  // 联网
+  const NET = {none:'none', wifi:'wifi_bt', ble:'ble', '4g':'4g', lora:'lora'};
+  if(p.net && NET[p.net]) set('wireless', NET[p.net], '联网方式→无线通信');
+  // 环境 → 温度等级
+  const ENV = {indoor:'indoor', dust:'industrial', outdoor:'outdoor', underwater:'industrial', extreme:'industrial'};
+  if(p.env && ENV[p.env]) set('temp', ENV[p.env], p.env==='outdoor'?'户外淋雨日晒→-40~85°C 器件+结构防护':'粉尘/潮湿/极端→工业级 -20~70°C', 'L0');
+  if(p.env==='underwater') F('_note', '涉水设备：结构 IP68 + 灌封胶 + 测试治具（L0 物理层）', '防护', 'L0');
+  if(p.env==='extreme') F('_note', '防爆场景有强制国标（GB/T 3836），先做合规评估再谈选型', '合规', 'L0');
+  // 大小 → 产量/封装提示
+  const SZ = {keychain:'proto', pocket:'small', desktop:'small', large:'mass'};
+  if(p.size && SZ[p.size] && r.volume==='proto') set('volume', SZ[p.size], '尺寸约束→产量档位（影响封装/工艺选择）');
+  if(p.size==='keychain') F('_note', '钥匙扣级空间：选型时优先小封装（QFN/0402），电池容量受限与待机目标可能冲突', '空间约束', 'L0');
+  // 使用年限 → 可靠性
+  if(['5-10','10+'].includes(p.lifespan)) F('_note', p.lifespan+' 年寿命目标：第 5 步降额从严一档；连接器插拔寿命、电解电容寿命（2000h@105°C≈8.8万h@45°C）都要对齐', '可靠性', 'L0');
+  // 人群 → 安全等级
+  if(p.users==='child') F('_note', '儿童产品：外壳无小件/圆角、表面温度限值、充电红线从严（C 类不暴露任何写原语）；参照 GB 6675 玩具安全', '安全合规', 'L0');
+  if(p.users==='elderly') F('_note', '适老化：显示字号≥4.5mm、按键≥15mm、声压可调（提示音执行器做限幅）', '可用性', 'L3');
+  if(p.users==='pro') F('_note', '工业用户：接线端子（不焊接）、指示灯状态编码、故障码可导出', '专业适配', 'L3');
+  return out;
+}
 /* ================= Step8 外设分类与 Manifest ================= */
 const QUIZ = {
   reversible:{label:'① 做错了能撤回吗？（可逆性）', items:[['yes','可逆：撤销/重跑即可'],['partial','部分可逆：恢复慢或有损耗'],['no','不可逆：物理损坏/熔断']]},
@@ -2406,6 +2528,31 @@ const app = {
     // 块只预填不锁死: 移除块不回滚已预填的需求/器件/外设 → 有预填的块移除后提示残留去向
     if(b && (Object.keys(b.slots||{}).length>0 || (b.peripherals||[]).length>0))
       alert('已移除「'+b.name+'」。\n预填的需求/器件/外设为"块只预填不锁死"，会保留；如需清理请分别到第 2/4/8 步处理。');
+  },
+  /* 产品定义向导: 答案存 state.product(只存问卷, 不直接改 req — 推导显式应用) */
+  product(k,v){ state.product = state.product||{}; state.product[k]=String(v); save(); renderStep1(); },
+  productToggle(group,id){
+    state.product = state.product||{};
+    if(!Array.isArray(state.product[group])) state.product[group]=[];
+    const a = state.product[group]; const i = a.indexOf(id);
+    if(i>=0) a.splice(i,1); else a.push(id);
+    save(); renderStep1();
+  },
+  /* 应用推导: deriveProduct 的 field=val 逐项写入 req(数组字段并集/标量覆盖) + blocksAuto */
+  productApply(){
+    const r = state.req;
+    const derived = deriveProduct(state.product||{}, r);
+    let applied = 0;
+    derived.forEach(d=>{
+      if(d.field==='_note') return;
+      if(Array.isArray(d.val)) r[d.field] = d.val;
+      else r[d.field] = d.val;
+      applied++;
+    });
+    state.slots = null;
+    save();
+    if(applied) alert('已按产品定义写入 '+applied+' 项工程需求，并自动选功能块。\n推导依据见上方列表；可在 ①~④ 复核修改。');
+    app.blocksAuto();
   },
   /* 按需求自动选块: 互斥类(核心/电源)各应用一个, 非互斥类全部应用, 跳到块规划页看结果
      核心选择确定: 有电机需求或控制器架构→优先 RP2040; 否则成本非空且≤30→优先 C3; 否则→优先 S3;

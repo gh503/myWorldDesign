@@ -1,0 +1,65 @@
+// 产品定义向导: 产品语言→工程需求推导 + 毒档矫正 + 持久化往返
+const elems = {};
+function fakeEl(){ return { innerHTML:'', value:'', textContent:'', style:{}, files:[], click(){}, focus:{}, setSelectionRange(){}, select:{}, onchange:null }; }
+global.document = { getElementById: id => (elems[id]=elems[id]||fakeEl()), createElement:()=>fakeEl(), querySelector:()=>null, body:{appendChild(){}}, execCommand:()=>true };
+global.window = { scrollTo(){} };
+global.URL = { createObjectURL:()=>'blob:x', revokeObjectURL(){} };
+global.setTimeout = fn=>0;
+global.Blob = class {}; global.FileReader = class {};
+global.alert = () => {}; global.confirm = () => true; global.location = { reload(){} };
+global.localStorage = { _s:{}, getItem(k){return this._s[k]||null;}, setItem(k,v){this._s[k]=v;}, removeItem(k){delete this._s[k];} };
+const fs = require('fs');
+for (const f of ['data/links.js','data/components.core.js','data/components.custom.js','data/blocks.js']) eval(fs.readFileSync(f,'utf-8'));
+let src = fs.readFileSync('/tmp/hwsel_check.js','utf-8');
+src += '\nglobal.__t = {get state(){return state;}, app, deriveProduct};';
+eval(src);
+const T = global.__t;
+let pass=0, fail=0;
+const ok=(c,n)=>{ if(c){pass++;console.log('✓',n);} else {fail++;console.log('✗',n);} };
+
+// ① 场景推导: 可穿戴+听+湿度+待机3个月 → arch portable, funcs mic/th, lowpower
+T.state.product = {dtype:'wearable', lifespan:'', useHours:'', standby:'90', net:'', size:'', env:'', users:'', senses:['listen','hum']};
+const d1 = T.deriveProduct(T.state.product, T.state.req);
+ok(d1.some(x=>x.field==='arch'&&x.val==='portable'), '① 可穿戴→arch=portable');
+ok(d1.some(x=>x.field==='funcs'&&x.val.includes('mic')), '① 听→funcs+mic');
+ok(d1.some(x=>x.field==='funcs'&&x.val.includes('th')), '① 湿度→funcs+th');
+ok(d1.some(x=>x.field==='lowpower'&&x.val===true), '① 待机3个月→lowpower=true(L2)');
+
+// ② 经纬度/日期时间/户外/儿童
+T.state.product = {dtype:'', lifespan:'', useHours:'', standby:'', net:'', size:'', env:'outdoor', users:'child', senses:['geo','datetime']};
+const d2 = T.deriveProduct(T.state.product, T.state.req);
+ok(d2.some(x=>x.field==='wireless'&&x.val==='gps'), '② 经纬度→wireless=gps');
+ok(d2.some(x=>x.field==='rtc'&&x.val===true), '② 日期时间→rtc=true(L2)');
+ok(d2.some(x=>x.field==='temp'&&x.val==='outdoor'), '② 户外→temp=outdoor(L0宽温)');
+ok(d2.some(x=>x.field==='_note'&&String(x.val).includes('GB 6675')), '② 儿童→玩具安全红线提示(L0)');
+
+// ③ productApply 全链: 答卷→req写入→blocksAuto
+T.state.product = {dtype:'desktop', lifespan:'', useHours:'', standby:'', net:'wifi', size:'', env:'', users:'', senses:['temp','show']};
+T.app.productApply();
+ok(T.state.req.arch==='sensor_node', '③ 桌面设备→arch=sensor_node');
+ok(T.state.req.wireless==='wifi_bt', '③ WiFi→wireless=wifi_bt');
+ok(T.state.req.funcs.includes('temp'), '③ 温度→funcs含temp');
+ok(T.state.req.display==='oled', '③ 显示信息→display=oled');
+ok(T.state.blocks.length>=1, '③ 自动选块触发: '+T.state.blocks.length+' 块');
+
+// ④ 毒档 product 矫正
+global.localStorage.setItem('hwsel-v1', JSON.stringify({name:'毒', product:{dtype:{evil:1}, senses:[{},'listen','hack_sense',42,'listen'], standby:[]}, req:{power:'usb'}, agent:{peripherals:[],roadmap:{}}, snapshots:[], bomCustom:[], power:{}}));
+const src2 = fs.readFileSync('/tmp/hwsel_check.js','utf-8') + '\nglobal.__t2 = {get state(){return state;}};';
+eval(src2);
+const p2 = global.__t2.state.product;
+ok(typeof p2.dtype==='string' && p2.dtype==='', '④ 毒档dtype对象→重置空串');
+ok(JSON.stringify(p2.senses)===JSON.stringify(['listen']), '④ 毒档senses→仅留合法listen(去重滤非法)');
+
+// ⑤ 持久化往返
+T.state.product = {dtype:'handheld', lifespan:'3-5', useHours:'2', standby:'7', net:'ble', size:'pocket', env:'indoor', users:'adult', senses:['motion','pir']};
+global.localStorage.setItem('hwsel-v1', JSON.stringify(T.state));
+const src3 = fs.readFileSync('/tmp/hwsel_check.js','utf-8') + '\nglobal.__t3 = {get state(){return state;}};';
+eval(src3);
+ok(JSON.stringify(global.__t3.state.product)===JSON.stringify(T.state.product), '⑤ product 往返保真');
+
+// ⑥ 页2渲染不崩 + 向导卡在顶部
+let crashed='';
+try { T.app.goto(1); } catch(e){ crashed = e.message.split('\n')[0]; }
+ok(!crashed && elems['main'].innerHTML.includes('产品定义向导'), '⑥ 页2渲染含向导卡'+(crashed?' → '+crashed:''));
+console.log('\n=== 通过 '+pass+', 失败 '+fail+' ===');
+process.exit(fail?1:0);
