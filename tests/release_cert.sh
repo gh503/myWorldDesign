@@ -4,7 +4,8 @@ set -u
 cd "$(dirname "$0")" >/dev/null 2>&1 || cd "/Users/gh503/Documents/硬件自动化"
 ROOT="/Users/gh503/Documents/硬件自动化"
 fails=0
-echo "════ ① 43 套件回归 ════"
+SUITE_COUNT=$({ ls "$ROOT/tests"/hwsel_test*.js 2>/dev/null; ls "$ROOT/tests"/*.js | grep -v hwsel_test | grep -v gen_pkg_cert.js; } | wc -l | tr -d ' ')
+echo "════ ① ${SUITE_COUNT} 套件回归 ════"
 bash "$ROOT/tests/run.sh" 2>&1 | tail -1 || fails=$((fails+1))
 
 echo "════ ② 全新生成(标准示例项目) ════"

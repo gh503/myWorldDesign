@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 一键回归: 提取 HTML 内联 JS → 语法检查 → 跑全部套件(功能 22 + 敌意 21)
+# 一键回归: 提取 HTML 内联 JS → 语法检查 → 跑全部套件(功能套件 + 敌意/边界套件, 数量动态统计)
 # 用法: bash tests/run.sh   (须在仓库根目录执行)
 set -u
 cd "$(dirname "$0")/.." || exit 2
