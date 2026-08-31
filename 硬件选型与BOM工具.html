@@ -2248,6 +2248,22 @@ function buildReadmeMd(doc, cfg){
   L.push('| **B** | 有限可逆/分钟级/弱观察 | 可写，但受 state_guard / rate_limit / mutex / value_guard 约束 |');
   L.push('| **C** | 不可逆或危险 | **只读**。固件无写原语，MCP 无写工具——物理上就写不了 |');
   L.push('');
+  L.push('## 进阶验证（Claude 改完内核后，刷板前必跑）');
+  L.push('');
+  L.push('> 上面的 `test_injection.py` 验证的是**生成的骨架**。当你把 `firmware_prompt.md` 交给 Claude Code、它补完 `safety_kernel.py` 的 TODO(L1) 之后，**请重新跑一遍**——校验 AI 改动没有破坏安全语义。');
+  L.push('');
+  L.push('验证工具在**本工具的工作区**（生成此包的「硬件自动化」目录）里，不在本下载包中：');
+  L.push('');
+  L.push('```bash');
+  L.push('# 在本工具的工作区根目录下执行（把 <产物目录> 换成你解压本包的位置）');
+  L.push('');
+  L.push('# 1. 真实 MicroPython 语义校验（WASM 解释器跑改后的内核）');
+  L.push('node tools/mpy_verify.mjs <产物目录>/safety_kernel.py <产物目录>/test_injection.py');
+  L.push('');
+  L.push('# 2. 真实 MCP 协议全链路（PTY 模拟串口: Agent→MCP→内核→回读闭环）');
+  L.push('pip install mcp pyserial && python3 tools/mcp_chain_verify.py <产物目录>');
+  L.push('```');
+  L.push('');
   L.push('## 排错');
   L.push('');
   L.push('- `loopback_demo.py` 报缺 `mcp` 包 → 只需 Python 3.8+，桥接在无 SDK 环境会打印降级说明但不崩');
@@ -2288,7 +2304,7 @@ function renderCodegen(){
   +(isLinuxMcu() ? '⓪ 检测到 <b>Linux 主控</b>：safety_kernel.py 已跨平台，可直接以 CPython 跑在主控本机；mcp_server 同机经管道桥接（参考 loopback_demo.py 的模式），无需串口<br>' : '')
   +'1️⃣ 无硬件全栈演练：<code>python3 loopback_demo.py</code> —— 真实加载 MCP 桥接+固件主循环，确定性校验 100% PASS 再继续<br>'
   +'2️⃣ 约束单元验证：<code>python3 test_injection.py</code> —— 故障注入 100% 拦截<br>'
-  +'🧪 可选加验（工具工作区 tools/ 提供）：刷板前 <code>node tools/mpy_verify.mjs safety_kernel.py test_injection.py</code>（真实 MicroPython 语义）；注册前 <code>python3 tools/mcp_chain_verify.py 固件包目录</code>（真实 MCP 协议全链路，PTY 模拟串口）<br>'
+  +'🧪 可选加验（工具在本工具工作区的 tools/ 目录，详见产物包 README「进阶验证」）：刷板前 <code>node tools/mpy_verify.mjs safety_kernel.py test_injection.py</code>（真实 MicroPython 语义）；注册前 <code>python3 tools/mcp_chain_verify.py 固件包目录</code>（真实 MCP 协议全链路，PTY 模拟串口）<br>'
   +(isLinuxMcu()
     ? '3️⃣ 把 <b>safety_kernel.py</b> 部署为主控本机服务（CPython，systemd 守护）<br>'
     : '3️⃣ 把 <b>safety_kernel.py</b> 刷入开发板（MicroPython 固件，mpremote / Thonny）<br>')
