@@ -391,7 +391,7 @@ function mcuCands(req){
     return req.lowpower ? ['stm32l431','stm32f103','gd32f303'] : ['stm32f103','gd32f303','esp32s3'];
   }
   if((req.motors||[]).length>0 || req.arch==='controller'){
-    return req.lowpower ? ['stm32l431','esp32s3','gd32f303'] : ['esp32s3','stm32f103','gd32f303','stm32f407'];   // S3 的 LEDC PWM 可驱动电机 — 功能块组合(S3+电机)需要跨域候选
+    return req.lowpower ? ['rp2040','stm32l431','esp32s3','gd32f303'] : ['rp2040','esp32s3','stm32f103','gd32f303','stm32f407'];   // RP2040 首选(PIO 可生成精确 PWM/编码器时序)；S3 的 LEDC PWM 亦可驱动电机 — 功能块组合(S3+电机)需要跨域候选
   }
   if(req.lowpower) return ['stm32l431','nrf52832','esp32c3'];
   return ['esp32s3','esp32c3','stm32f103','rp2040'];   // C3 入默认候选(成本敏感节点) — 功能块 b_core_c3 可预填
@@ -2375,12 +2375,12 @@ const app = {
   homeDemo(){   // 演示 = 功能块组合 + 经典三外设(A/B/C), 与块库同源
     ['b_core_s3','b_pwr_li','b_sense_ntc','b_act_dc'].forEach(id=>app.blockApply(id));
     app.pExample(); app.goto(0); },
-  /* 功能块应用: ①req 合并(数组字段并集, 标量覆盖) ②槽位重生成并预填 ③外设预设并入 Manifest ④块内互斥的换牌(锂电/AA 只留一个电源块) */
+  /* 功能块应用: ①req 合并(数组字段并集, 标量覆盖) ②槽位重生成并预填 ③外设预设并入 Manifest ④核心/电源同类互斥(每类只留一个方案) */
   blockApply(id){
     const b = BLOCKS.find(x=>x.id===id); if(!b) return;
     if(!state.blocks.includes(id)) state.blocks.push(id);
-    // 同类互斥: 电源块之间换牌(应用新电源块 = 换供电方案)
-    if(b.cat==='电源'){ state.blocks = state.blocks.filter(x=>{ const o=BLOCKS.find(y=>y.id===x); return !o || o.cat!=='电源' || x===id; }); }
+    // 同类互斥: 核心/电源块各自换牌(应用新同类块 = 换主控/供电方案)
+    if(['核心','电源'].includes(b.cat)){ state.blocks = state.blocks.filter(x=>{ const o=BLOCKS.find(y=>y.id===x); return !o || o.cat!==b.cat || x===id; }); }
     if(b.reqPatch) Object.keys(b.reqPatch).forEach(k=>{
       const v = b.reqPatch[k];
       if(Array.isArray(v)){ state.req[k] = [...new Set([...(state.req[k]||[]), ...v])]; }   // funcs/motors 并集
@@ -2399,12 +2399,18 @@ const app = {
     state.blocks = state.blocks.filter(x=>x!==id);
     save(); renderStep2();
   },
-  /* 按需求自动选块: 应用全部匹配块(电源块取首个匹配), 跳到块规划页看结果 */
+  /* 按需求自动选块: 互斥类(核心/电源)各应用一个, 非互斥类全部应用, 跳到块规划页看结果
+     核心选择确定: 有电机需求或控制器架构→优先 RP2040; 否则成本非空且≤30→优先 C3; 否则→优先 S3;
+     首选块未匹配则从匹配块中取任一核心。电源仍取首个匹配。 */
   blocksAuto(){
     const r = state.req;
     const matched = BLOCKS.filter(b=>{ try{ return b.match && b.match(r); }catch(e){ return false; } });
+    const prefCore = ((r.motors||[]).length>0 || r.arch==='controller') ? 'b_core_rp2040'
+      : ((r.cost||'')!=='' && Number(r.cost)<=30) ? 'b_core_c3' : 'b_core_s3';
+    const cores = matched.filter(b=>b.cat==='核心');
+    const core = cores.find(b=>b.id===prefCore) || cores[0];
     const power = matched.find(b=>b.cat==='电源');
-    const apply = matched.filter(b=>b.cat!=='电源').concat(power?[power]:[]);
+    const apply = matched.filter(b=>b.cat!=='核心' && b.cat!=='电源').concat(core?[core]:[], power?[power]:[]);
     apply.forEach(b=>app.blockApply(b.id));
     alert('已按需求应用 '+apply.length+' 个功能块: '+apply.map(b=>b.name).join('、')+'\n可在第 3 步微调, 第 4 步换任意器件。');
     app.goto(2);
