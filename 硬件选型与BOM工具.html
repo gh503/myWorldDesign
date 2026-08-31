@@ -611,7 +611,7 @@ function renderHome(){
     ? '<div class="card" style="border-left:4px solid var(--accent)"><h2>👋 三步做出「AI 能安全控制」的智能硬件</h2>'
       +'<div class="hint" style="line-height:2">① <b>第 2 步</b>填需求（供电/功能/执行器）→ 槽位自动生成<br>'
       +'② <b>第 4 步</b>器件选型 → BOM 成本/功耗自动核算，可存快照横向对比<br>'
-      +'③ <b>第 9 步</b>外设权限分级 → <b>第 10 步</b>一键生成 8 个产物（电脑上先跑通再刷机）</div>'
+      +'③ <b>第 9 步</b>外设权限分级 → <b>第 10 步</b>一键生成 9 个产物（含 README 上手指南，电脑上先跑通再刷机）</div>'
       +'<div class="row-actions"><button class="btn primary" onclick="app.homeDemo()">🎬 一键载入演示项目</button><button class="btn" onclick="app.dismissWelcome()">我自己来</button></div></div>'
     : '')
   +'<div class="card"><h2>🧭 项目总览：'+esc(state.name||'未命名产品')+'</h2>'
@@ -633,7 +633,7 @@ function renderHome(){
   +'</div></div></div>'
   +'<div class="card"><h2>⚡ 快捷操作</h2><div style="display:flex;gap:8px;flex-wrap:wrap">'
   +'<button class="btn" onclick="app.exportCSV()">📥 导出 BOM CSV</button>'
-  +'<button class="btn" onclick="app.goto(9)">📦 代码生成（5 个产物）</button>'
+  +'<button class="btn" onclick="app.goto(9)">📦 代码生成（第 10 步下载全部）</button>'
   +'<button class="btn" onclick="app.goto(7)">📖 控制架构思想</button>'
   +(per.length===0?'<button class="btn primary" onclick="app.homeDemo()">🚀 一键加载演示外设（A/B/C 示例）</button>':'')
   +'</div><div class="hint" style="margin-top:8px">新用户推荐路径：① 点「🚀 加载演示外设」→ ② 第 9 页看三个 A/B/C 范例 → ③ 第 10 页下载产物 → ④ 电脑上跑 test_injection.py 看 100% 拦截效果，然后再回来做自己的需求。</div></div>';
@@ -2186,7 +2186,8 @@ function buildMcpCfgJson(doc){
     '{\n    "'+slug+'": {\n      "command": "python3",\n      "args": ["/改为实际路径/mcp_server.py"]\n    }\n  }')+'\n';
 }
 function buildArtifacts(doc, cfg){
-  return {
+  return {   // 键序 = 文件列表展示序: README 最前(新用户第一入口), 其余按"跑通→接硬件→交付"动线
+    readme:{file:'README.md', label:'上手指南 (先读我)', text:buildReadmeMd(doc,cfg)},
     kernel:{file:'safety_kernel.py', label:'固件 Safety Kernel (MicroPython)', text:buildKernelPy(doc)},
     manifest:{file:fileSafe(state.name||'device')+'_manifest.json', label:'Manifest JSON', text:JSON.stringify(doc,null,2)},
     mcp:{file:'mcp_server.py', label:'MCP 桥接 (Python)', text:buildMcpPy(doc,cfg)},
@@ -2195,7 +2196,6 @@ function buildArtifacts(doc, cfg){
     prompt:{file:'firmware_prompt.md', label:'AI 实现提示词 (Claude Code)', text:buildPromptMd(doc)},
     report:{file:fileSafe(state.name||'device')+'_设计报告.md', label:'设计报告 (Markdown)', text:buildReportMd(doc)},
     config:{file:'claude_mcp_注册片段.json', label:'Claude 注册片段 (JSON)', text:buildMcpCfgJson(doc)},
-    readme:{file:'README.md', label:'上手指南 (先读我)', text:buildReadmeMd(doc,cfg)},
   };
 }
 function buildReadmeMd(doc, cfg){
