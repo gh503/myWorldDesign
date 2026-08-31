@@ -2548,7 +2548,7 @@ const app = {
     let applied = 0;
     derived.forEach(d=>{
       if(d.field==='_note') return;
-      if(Array.isArray(d.val)) r[d.field] = d.val;
+      if(Array.isArray(d.val)) r[d.field] = [...new Set([...(r[d.field]||[]), ...d.val])];   // 数组并集: deriveProduct 纯预览不修改r, 多条同字段推导需累积而非覆盖
       else r[d.field] = d.val;
       applied++;
     });
