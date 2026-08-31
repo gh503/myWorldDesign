@@ -678,7 +678,7 @@ function renderStep1(){
   +drvHtml
   +'<div class="row-actions" style="margin-top:12px">'
     +'<button class="btn primary" onclick="app.productApply()">应用推导 + 按需求自动选功能块 →</button>'
-    +'<span class="hint">推导只填空缺项，不覆盖你手动改过的选择；结果可在下方 ①~④ 复核修改</span>'
+    +'<span class="hint">形态/环境/联网/低功耗按答卷直接生效；显示/产量等建议项仅填默认值；结果可在下方 ①~④ 复核修改</span>'
   +'</div></div>';
   const selHtml = (id, val, opts)=>'<div class="field"><label>'+opts.label+'</label><select onchange="app.req(\''+id+'\',this.value)">'+
     opts.items.map(o=>'<option value="'+o[0]+'"'+(o[0]===val?' selected':'')+'>'+o[1]+'</option>').join('')+'</select>'+
@@ -1172,7 +1172,10 @@ function deriveProduct(p, r){
   Object.keys(SN).forEach(k=>{ if((p.senses||[]).includes(k)) add(SN[k][0], SN[k][1], SN[k][2]); });
   if((p.senses||[]).includes('weather')){ ['temp','th','press'].forEach(f=>add('funcs', f, '天气站=温+湿+压三合一')); }
   if((p.senses||[]).includes('datetime')) set('rtc', true, '日期时间断电走时→RTC', 'L2');
-  if((p.senses||[]).includes('geo')) set('wireless', 'gps', '经纬度→GPS/北斗模块');
+  if((p.senses||[]).includes('geo')){
+    if(r.wireless==='none') set('wireless', 'gps', '经纬度→GPS/北斗模块');
+    else F('_note', '定位+联网常需并存（当前单选模型已保留 '+r.wireless+'，GPS 模块请在第 4 步无线槽位确认是否追加）', '组合需求', 'L1');
+  }
   if((p.senses||[]).includes('see')) set('camera', true, '看（拍照识别）→摄像头', 'L3');
   if((p.senses||[]).includes('show')) set('display', r.display==='none'?'oled':r.display, '显示信息→默认 OLED 小屏（可在下方改选）');
   if((p.senses||[]).includes('touch')) add('motors', 'dc', '震动提醒=微型直流偏心轮马达');

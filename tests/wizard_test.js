@@ -42,6 +42,13 @@ ok(T.state.req.funcs.includes('temp'), '③ 温度→funcs含temp');
 ok(T.state.req.display==='oled', '③ 显示信息→display=oled');
 ok(T.state.blocks.length>=1, '③ 自动选块触发: '+T.state.blocks.length+' 块');
 
+// ③b GPS 与已有无线共存保护: 手选 4g 后答卷 geo → 不覆盖 + 提示
+T.state.req.wireless = '4g';
+T.state.product = {dtype:'', lifespan:'', useHours:'', standby:'', net:'', size:'', env:'', users:'', senses:['geo']};
+const d3b = T.deriveProduct(T.state.product, T.state.req);
+ok(!d3b.some(x=>x.field==='wireless'&&x.val==='gps'), '③b 手选4g+答卷geo→不覆盖wireless');
+ok(d3b.some(x=>x.field==='_note'&&String(x.val).includes('并存')), '③b 给出并存提示');
+
 // ④ 毒档 product 矫正
 global.localStorage.setItem('hwsel-v1', JSON.stringify({name:'毒', product:{dtype:{evil:1}, senses:[{},'listen','hack_sense',42,'listen'], standby:[]}, req:{power:'usb'}, agent:{peripherals:[],roadmap:{}}, snapshots:[], bomCustom:[], power:{}}));
 const src2 = fs.readFileSync('/tmp/hwsel_check.js','utf-8') + '\nglobal.__t2 = {get state(){return state;}};';
