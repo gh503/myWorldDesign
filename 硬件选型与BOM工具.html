@@ -2400,8 +2400,12 @@ const app = {
   },
   blockRemove(id){
     id = jsDecode(id);
+    const b = BLOCKS.find(x=>x.id===id);
     state.blocks = state.blocks.filter(x=>x!==id);
     save(); renderStep2();
+    // 块只预填不锁死: 移除块不回滚已预填的需求/器件/外设 → 有预填的块移除后提示残留去向
+    if(b && (Object.keys(b.slots||{}).length>0 || (b.peripherals||[]).length>0))
+      alert('已移除「'+b.name+'」。\n预填的需求/器件/外设为"块只预填不锁死"，会保留；如需清理请分别到第 2/4/8 步处理。');
   },
   /* 按需求自动选块: 互斥类(核心/电源)各应用一个, 非互斥类全部应用, 跳到块规划页看结果
      核心选择确定: 有电机需求或控制器架构→优先 RP2040; 否则成本非空且≤30→优先 C3; 否则→优先 S3;
