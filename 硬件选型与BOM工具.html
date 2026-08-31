@@ -2390,8 +2390,12 @@ const app = {
     // 块预填优先: 先记本块+此前所有块的预填意图, 重生成后统一恢复(顺序无关)
     const intent = {};
     state.blocks.forEach(bid=>{ const bb=BLOCKS.find(y=>y.id===bid); if(bb) Object.keys(bb.slots||{}).forEach(k=>intent[k]=bb.slots[k]); });
-    Object.keys(intent).forEach(k=>{ const sl=state.slots.find(x=>x.key===k); if(sl && sl.candidates.includes(intent[k])) sl.selected = intent[k]; });
+    const missed=[];   // 预填无法应用的槽位(槽位不存在或 candidates 不含意图值) → 汇总提醒去第 4 步确认
+    Object.keys(intent).forEach(k=>{ const sl=state.slots.find(x=>x.key===k);
+      if(!sl || !sl.candidates.includes(intent[k])) missed.push(k+'='+intent[k]);
+      else sl.selected = intent[k]; });
     (b.peripherals||[]).forEach(pe=>{ if(!findP(pe.id)) state.agent.peripherals.push(JSON.parse(JSON.stringify(pe))); });
+    if(missed.length) alert('⚠ 功能块预填未应用: '+missed.join('、')+'\n请在第 4 步器件选型确认。');
     save(); renderStep2();
   },
   blockRemove(id){
