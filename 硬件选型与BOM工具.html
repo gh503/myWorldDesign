@@ -638,8 +638,9 @@ function renderHome(){
   +'<button class="btn" onclick="app.exportCSV()">📥 导出 BOM CSV</button>'
   +'<button class="btn" onclick="app.goto(8)">📦 代码生成（第 9 步下载全部）</button>'
   +'<button class="btn" onclick="app.goto(6)">📖 控制架构思想</button>'
+  +(per.length===0?'<button class="btn" onclick="app.blocksAuto()">🧩 按需求自动选功能块</button>':'')
   +(per.length===0?'<button class="btn primary" onclick="app.homeDemo()">🚀 一键加载演示外设（A/B/C 示例）</button>':'')
-  +'</div><div class="hint" style="margin-top:8px">新用户推荐路径：① 点「🚀 加载演示外设」→ ② 第 8 页看三个 A/B/C 范例 → ③ 第 9 步下载产物 → ④ 电脑上跑 test_injection.py 看 100% 拦截效果，然后再回来做自己的需求。</div></div>';
+  +'</div><div class="hint" style="margin-top:8px">快速设计路径：① 填需求（第 2 步）→ ② 「🧩 自动选功能块」或第 3 步手动选块（器件+外设+安全规则一次预填）→ ③ 第 9 步下载产物。新用户想先看效果：点「🚀 加载演示外设」再下载，电脑上跑 test_injection.py 看 100% 拦截。</div></div>';
 }
 
 /* ---- Step1 需求 ---- */
@@ -2392,6 +2393,16 @@ const app = {
     id = jsDecode(id);
     state.blocks = state.blocks.filter(x=>x!==id);
     save(); renderStep2();
+  },
+  /* 按需求自动选块: 应用全部匹配块(电源块取首个匹配), 跳到块规划页看结果 */
+  blocksAuto(){
+    const r = state.req;
+    const matched = BLOCKS.filter(b=>{ try{ return b.match && b.match(r); }catch(e){ return false; } });
+    const power = matched.find(b=>b.cat==='电源');
+    const apply = matched.filter(b=>b.cat!=='电源').concat(power?[power]:[]);
+    apply.forEach(b=>app.blockApply(b.id));
+    alert('已按需求应用 '+apply.length+' 个功能块: '+apply.map(b=>b.name).join('、')+'\n可在第 3 步微调, 第 4 步换任意器件。');
+    app.goto(2);
   },
   dismissWelcome(){ state.hideWelcome=true; save(); renderHome(); },
   mcuTemplate(){ const mt = findMcuTpl();
