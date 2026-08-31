@@ -26,7 +26,7 @@ ok(d1.some(x=>x.field==='funcs'&&x.val.includes('th')), '① 湿度→funcs+th')
 ok(d1.some(x=>x.field==='lowpower'&&x.val===true), '① 待机3个月→lowpower=true(L2)');
 
 // ② 经纬度/日期时间/户外/儿童
-T.state.product = {dtype:'', lifespan:'', useHours:'', standby:'', net:'', size:'', env:'outdoor', users:'child', senses:['geo','datetime']};
+T.state.product = {dtype:'', lifespan:'', useHours:'', standby:'', net:'', size:'', env:'outdoor', users:['child'], senses:['geo','datetime']};
 const d2 = T.deriveProduct(T.state.product, T.state.req);
 ok(d2.some(x=>x.field==='wireless'&&x.val==='gps'), '② 经纬度→wireless=gps');
 ok(d2.some(x=>x.field==='rtc'&&x.val===true), '② 日期时间→rtc=true(L2)');
@@ -34,7 +34,7 @@ ok(d2.some(x=>x.field==='temp'&&x.val==='outdoor'), '② 户外→temp=outdoor(L
 ok(d2.some(x=>x.field==='_note'&&String(x.val).includes('GB 6675')), '② 儿童→玩具安全红线提示(L0)');
 
 // ③ productApply 全链: 答卷→req写入→blocksAuto
-T.state.product = {dtype:'desktop', lifespan:'', useHours:'', standby:'', net:'wifi', size:'', env:'', users:'', senses:['temp','show']};
+T.state.product = {dtype:'desktop', lifespan:'', useHours:'', standby:'', net:['wifi'], size:'', env:'', users:'', senses:['temp','show']};
 T.app.productApply();
 ok(T.state.req.arch==='sensor_node', '③ 桌面设备→arch=sensor_node');
 ok(T.state.req.wireless==='wifi_bt', '③ WiFi→wireless=wifi_bt');
@@ -50,15 +50,30 @@ ok(!d3b.some(x=>x.field==='wireless'&&x.val==='gps'), '③b 手选4g+答卷geo�
 ok(d3b.some(x=>x.field==='_note'&&String(x.val).includes('并存')), '③b 给出并存提示');
 
 // ④ 毒档 product 矫正
-global.localStorage.setItem('hwsel-v1', JSON.stringify({name:'毒', product:{dtype:{evil:1}, senses:[{},'listen','hack_sense',42,'listen'], standby:[]}, req:{power:'usb'}, agent:{peripherals:[],roadmap:{}}, snapshots:[], bomCustom:[], power:{}}));
+global.localStorage.setItem('hwsel-v1', JSON.stringify({name:'毒', product:{dtype:{evil:1}, senses:[{},'listen','hack_sense',42,'listen'], standby:[], net:{hack:1}, users:'child'}, req:{power:'usb'}, agent:{peripherals:[],roadmap:{}}, snapshots:[], bomCustom:[], power:{}}));
 const src2 = fs.readFileSync('/tmp/hwsel_check.js','utf-8') + '\nglobal.__t2 = {get state(){return state;}};';
 eval(src2);
 const p2 = global.__t2.state.product;
 ok(typeof p2.dtype==='string' && p2.dtype==='', '④ 毒档dtype对象→重置空串');
+ok(JSON.stringify(p2.net)===JSON.stringify([]), '④ 毒档net对象→空数组');
+ok(JSON.stringify(p2.users)===JSON.stringify(['child']), '④ 旧版users单选字符串child→[child]数组(向后兼容)');
 ok(JSON.stringify(p2.senses)===JSON.stringify(['listen']), '④ 毒档senses→仅留合法listen(去重滤非法)');
 
+// ⑦ 多选: wifi+4g → 4G主链路+多模提示; child+elderly → 两条人群约束
+T.state.req.wireless = 'none';   // 清③b残留(推导只显示变更项)
+T.state.product = {dtype:'', lifespan:'', useHours:'', standby:'', net:['wifi','4g'], size:'', env:'', users:['child','elderly'], senses:[]};
+const d7 = T.deriveProduct(T.state.product, T.state.req);
+ok(d7.some(x=>x.field==='wireless'&&x.val==='4g'), '⑦ wifi+4g多选→wireless=4g(模块类占槽位)');
+ok(d7.some(x=>x.field==='_note'&&String(x.val).includes('多模联网')), '⑦ 多模提示: WiFi/BLE由主控自带');
+const u7 = d7.filter(x=>x.field==='_note' && String(x.val).match(/儿童产品|适老化/));
+ok(u7.length===2, '⑦ child+elderly双人群→2条约束(实际'+u7.length+')');
+T.state.product = {dtype:'', lifespan:'', useHours:'', standby:'', net:['wifi','ble'], size:'', env:'', users:[], senses:[]};
+const d7b = T.deriveProduct(T.state.product, T.state.req);
+ok(d7b.some(x=>x.field==='wireless'&&x.val==='wifi_bt'), '⑦ wifi+ble→wifi_bt(一颗ESP32全带)');
+ok(!d7b.some(x=>x.field==='_note'&&String(x.val).includes('多模')), '⑦ wifi+ble同源无多模提示');
+
 // ⑤ 持久化往返
-T.state.product = {dtype:'handheld', lifespan:'3-5', useHours:'2', standby:'7', net:'ble', size:'pocket', env:'indoor', users:'adult', senses:['motion','pir']};
+T.state.product = {dtype:'handheld', lifespan:'3-5', useHours:'2', standby:'7', net:['ble'], size:'pocket', env:'indoor', users:['adult'], senses:['motion','pir']};
 global.localStorage.setItem('hwsel-v1', JSON.stringify(T.state));
 const src3 = fs.readFileSync('/tmp/hwsel_check.js','utf-8') + '\nglobal.__t3 = {get state(){return state;}};';
 eval(src3);

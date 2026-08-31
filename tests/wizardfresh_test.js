@@ -24,7 +24,8 @@ ok(elems['main'].innerHTML.includes('产品定义向导'), '① 零状态页2含
 T.app.product('dtype','outpost');
 T.app.product('lifespan','5-10');
 T.app.product('standby','90');
-T.app.product('net','wifi');
+T.app.productToggle('net','wifi');
+T.app.productToggle('net','ble');
 T.app.product('env','outdoor');
 T.app.product('users','pro');
 T.app.productToggle('senses','weather');

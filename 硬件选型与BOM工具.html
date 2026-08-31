@@ -214,14 +214,19 @@ let state = loadState() || {
   name:'未命名产品', req:JSON.parse(JSON.stringify(DEFAULT_REQ)),
   slots:null, power:{duty:{}, actOv:{}, batteryMah:2000, loadA:1, tempRise:15},
   bomCustom:[],
-  product:{dtype:'', lifespan:'', useHours:'', standby:'', net:'', size:'', env:'', users:'', senses:[]}
+  product:{dtype:'', lifespan:'', useHours:'', standby:'', size:'', env:'', net:[], users:[], senses:[]}
 };
 function migrateState(st){
   st = st || state;
   if(typeof st.name!=='string' || !st.name.trim()) st.name = '未命名产品';   // 毒档 name 对象 → '[object Object]_manifest.json' 直入产物文件名
   st.blocks = Array.isArray(st.blocks) ? [...new Set(st.blocks.filter(id=>typeof id==='string' && BLOCKS.some(b=>b.id===id)))] : [];   // 功能块: 合法块id去重
   st.product = (st.product && typeof st.product==='object' && !Array.isArray(st.product)) ? st.product : {};   // 产品定义向导答案(毒档对象化/数组化→重置)
-  ['dtype','lifespan','useHours','standby','net','size','env','users'].forEach(k=>{ if(typeof st.product[k]!=='string') st.product[k]=''; });
+  ['dtype','lifespan','useHours','standby','size','env'].forEach(k=>{ if(typeof st.product[k]!=='string') st.product[k]=''; });
+  const NET_KEYS = ['none','wifi','ble','4g','lora'], USER_KEYS = ['adult','child','elderly','pro'];   // 与 PRODUCT_QUIZ 同步(migrateState 执行早于其定义, 不能引用)
+  [['net',NET_KEYS],['users',USER_KEYS]].forEach(([k,keys])=>{   // 多选数组: 旧版单选字符串→单元素数组, 毒档对象/非法元素滤除
+    if(typeof st.product[k]==='string' && keys.includes(st.product[k])) st.product[k] = [st.product[k]];
+    st.product[k] = Array.isArray(st.product[k]) ? [...new Set(st.product[k].filter(x=>typeof x==='string' && keys.includes(x)))] : [];
+  });
   const SENSE_KEYS = ['listen','speak','see','show','touch','temp','hum','force','weather','datetime','geo','lidar','radar','pir','lux','motion','gas'];   // 与 PRODUCT_QUIZ.senses 同步(migrateState 执行早于其定义, 不能引用)
   st.product.senses = Array.isArray(st.product.senses) ? [...new Set(st.product.senses.filter(x=>typeof x==='string' && SENSE_KEYS.includes(x)))] : [];
   // req 默认值回填 + 类型矫正（旧版缺字段 / 敌意或损坏输入都不崩溃）
@@ -656,7 +661,10 @@ function renderStep1(){
   const pqSel = (k)=>'<div class="field"><label>'+esc(PRODUCT_QUIZ[k].label)+'</label><select onchange="app.product(\''+k+'\',this.value)">'
     +'<option value="">（请选择）</option>'
     +PRODUCT_QUIZ[k].items.map(o=>'<option value="'+o[0]+'"'+(p[k]===o[0]?' selected':'')+'>'+esc(o[1])+'</option>').join('')+'</select></div>';
-  const sensesOn = (p.senses||[]);
+  const pqChk = (k)=>'<h3 style="margin-top:14px">'+esc(PRODUCT_QUIZ[k].label)+'</h3><div class="checks">'+PRODUCT_QUIZ[k].items.map(it=>{
+      const on = (Array.isArray(p[k])?p[k]:[]).includes(it[0]);
+      return '<div class="chk'+(on?' on':'')+'" onclick="app.productToggle(\''+k+'\',\''+it[0]+'\')">'+esc(it[1])+'</div>';
+    }).join('')+'</div>';
   const derived = deriveProduct(p, r);
   const drvHtml = derived.length
     ? '<div style="margin-top:10px"><b>→ 将推导出 '+derived.filter(d=>d.field!=='_note').length+' 项工程需求'+(derived.filter(d=>d.field==='_note').length?' + '+derived.filter(d=>d.field==='_note').length+' 条约束提示':'')+'：</b><div class="hint" style="margin-top:6px">分层标注——<b>L0</b>=硬件层限定(物理/结构/安全红线) · <b>L2</b>=安全内核约束 · <b>L3</b>=AI 可调能力 · <b>L1</b>=驱动实现</div>'
@@ -669,12 +677,8 @@ function renderStep1(){
   const wizardCard =
   '<div class="card"><h2>⓪ 产品定义向导（不确定需求时，从这开始）</h2>'
   +'<div class="hint">用产品语言回答「做什么、给谁用、用多久」，自动翻译成下方 ①~④ 的工程需求。<b>不确定的可以先跳过</b>，直接用 ①~④ 手动填。</div>'
-  +'<div class="grid2" style="margin-top:10px">'+pqSel('dtype')+pqSel('users')+pqSel('lifespan')+pqSel('size')+pqSel('env')+pqSel('net')+pqSel('useHours')+pqSel('standby')+'</div>'
-  +'<h3 style="margin-top:14px">'+esc(PRODUCT_QUIZ.senses.label)+'</h3>'
-  +'<div class="checks">'+PRODUCT_QUIZ.senses.items.map(it=>{
-      const on = sensesOn.includes(it[0]);
-      return '<div class="chk'+(on?' on':'')+'" onclick="app.productToggle(\'senses\',\''+it[0]+'\')">'+esc(it[1])+'</div>';
-    }).join('')+'</div>'
+  +'<div class="grid2" style="margin-top:10px">'+pqSel('dtype')+pqSel('lifespan')+pqSel('useHours')+pqSel('standby')+pqSel('size')+pqSel('env')+'</div>'
+  +pqChk('net')+pqChk('users')+pqChk('senses')
   +drvHtml
   +'<div class="row-actions" style="margin-top:12px">'
     +'<button class="btn primary" onclick="app.productApply()">应用推导 + 按需求自动选功能块 →</button>'
@@ -1142,7 +1146,7 @@ const PRODUCT_QUIZ = {
     ['8','全天（8 小时在用）'],['24','7×24 连续运行']]},
   standby:{label:'充完电希望待机多久？', items:[
     ['1','1 天内'],['7','约一周'],['90','约 3 个月'],['365','一年以上']]},
-  net:{label:'怎么联网？', items:[
+  net:{label:'怎么联网？（可多选）', items:[
     ['none','不需要联网'],['wifi','家里/办公室 WiFi'],
     ['ble','跟手机蓝牙连'],['4g','插 SIM 卡，哪都能用'],['lora','远距离自组网（公里级）']]},
   size:{label:'整机大概多大？', items:[
@@ -1151,7 +1155,7 @@ const PRODUCT_QUIZ = {
   env:{label:'放在什么环境？', items:[
     ['indoor','室内洁净干燥'],['dust','室内粉尘/油烟/潮湿'],
     ['outdoor','户外淋雨日晒'],['underwater','涉水/高湿'],['extreme','防爆/腐蚀等极端']]},
-  users:{label:'主要给谁用？', items:[
+  users:{label:'主要给谁用？（可多选）', items:[
     ['adult','成人消费者'],['child','儿童（安全要求最高）'],
     ['elderly','老人（适老化）'],['pro','工业/专业用户']]}
 };
@@ -1185,9 +1189,19 @@ function deriveProduct(p, r){
   if(['7','90','365'].includes(p.standby)) set('lowpower', true, '待机≥一周→低功耗设计（休眠+唤醒源）', 'L2');
   if(['0.5','2'].includes(p.useHours) && (r.power==='usb')) F('_note', '便携使用场景建议考虑锂电池供电（当前为 USB 常供）', '供电建议', 'L0');
   if(p.useHours==='24') F('_note', '7×24 连续运行→关注电解电容寿命与降额（第 5 步从严）', '寿命约束', 'L0');
-  // 联网
-  const NET = {none:'none', wifi:'wifi_bt', ble:'ble', '4g':'4g', lora:'lora'};
-  if(p.net && NET[p.net]) set('wireless', NET[p.net], '联网方式→无线通信');
+  // 联网(可多选): 需模块的(4g/lora)占据 wireless 槽位为主动链路; wifi/ble 由 ESP32 系列主控原生自带
+  const nets = (Array.isArray(p.net) ? p.net : []).filter(x=>x!=='none');
+  if(!nets.length){ if((Array.isArray(p.net)?p.net:[]).includes('none')) set('wireless','none','不联网'); }
+  else if(nets.includes('4g')){
+    set('wireless','4g','4G 联网（需 SIM 卡模块）');
+    if(nets.some(x=>['wifi','ble'].includes(x))) F('_note','多模联网：4G 模块为主链路；WiFi/BLE 由所选主控（ESP32 系列）原生自带，软件启用即可，无需额外器件','组合需求','L1');
+  }
+  else if(nets.includes('lora')){
+    set('wireless','lora','LoRa 自组网（需模块）');
+    if(nets.some(x=>['wifi','ble'].includes(x))) F('_note','多模联网：LoRa 为主链路；WiFi/BLE 由主控自带','组合需求','L1');
+  }
+  else if(nets.includes('wifi')) set('wireless','wifi_bt','WiFi（ESP32 系列主控自带蓝牙）');
+  else if(nets.includes('ble')) set('wireless','ble','蓝牙 BLE（近场配网/传数据）');
   // 环境 → 温度等级
   const ENV = {indoor:'indoor', dust:'industrial', outdoor:'outdoor', underwater:'industrial', extreme:'industrial'};
   if(p.env && ENV[p.env]) set('temp', ENV[p.env], p.env==='outdoor'?'户外淋雨日晒→-40~85°C 器件+结构防护':'粉尘/潮湿/极端→工业级 -20~70°C', 'L0');
@@ -1200,9 +1214,11 @@ function deriveProduct(p, r){
   // 使用年限 → 可靠性
   if(['5-10','10+'].includes(p.lifespan)) F('_note', p.lifespan+' 年寿命目标：第 5 步降额从严一档；连接器插拔寿命、电解电容寿命（2000h@105°C≈8.8万h@45°C）都要对齐', '可靠性', 'L0');
   // 人群 → 安全等级
-  if(p.users==='child') F('_note', '儿童产品：外壳无小件/圆角、表面温度限值、充电红线从严（C 类不暴露任何写原语）；参照 GB 6675 玩具安全', '安全合规', 'L0');
-  if(p.users==='elderly') F('_note', '适老化：显示字号≥4.5mm、按键≥15mm、声压可调（提示音执行器做限幅）', '可用性', 'L3');
-  if(p.users==='pro') F('_note', '工业用户：接线端子（不焊接）、指示灯状态编码、故障码可导出', '专业适配', 'L3');
+  (Array.isArray(p.users)?p.users:[]).forEach(u=>{
+    if(u==='child') F('_note', '儿童产品：外壳无小件/圆角、表面温度限值、充电红线从严（C 类不暴露任何写原语）；参照 GB 6675 玩具安全', '安全合规', 'L0');
+    if(u==='elderly') F('_note', '适老化：显示字号≥4.5mm、按键≥15mm、声压可调（提示音执行器做限幅）', '可用性', 'L3');
+    if(u==='pro') F('_note', '工业用户：接线端子（不焊接）、指示灯状态编码、故障码可导出', '专业适配', 'L3');
+  });
   return out;
 }
 /* ================= Step8 外设分类与 Manifest ================= */
