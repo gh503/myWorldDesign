@@ -394,7 +394,7 @@ function mcuCands(req){
     return req.lowpower ? ['stm32l431','gd32f303','stm32f103'] : ['stm32f103','gd32f303','stm32f407'];
   }
   if(req.lowpower) return ['stm32l431','nrf52832','esp32c3'];
-  return ['esp32s3','stm32f103','rp2040'];
+  return ['esp32s3','esp32c3','stm32f103','rp2040'];   // C3 入默认候选(成本敏感节点) — 功能块 b_core_c3 可预填
 }
 
 function cand(key, req){
