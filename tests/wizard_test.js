@@ -49,6 +49,30 @@ const d3b = T.deriveProduct(T.state.product, T.state.req);
 ok(!d3b.some(x=>x.field==='wireless'&&x.val==='gps'), '③b 手选4g+答卷geo→不覆盖wireless');
 ok(d3b.some(x=>x.field==='_note'&&String(x.val).includes('并存')), '③b 给出并存提示');
 
+// ⑧ 工程区折叠: 默认收起(①②③ 不渲染) → proBar 可见; 展开/收起切换; apply 后自动展开
+T.state.product.proOpen = false;
+T.app.goto(1);
+let h8 = elems['main'].innerHTML;
+ok(h8.includes('产品定义向导') && h8.includes('⚙️ 工程需求'), '⑧ 折叠态: 向导+摘要条可见');
+ok(!h8.includes('① 产品定位与供电') && !h8.includes('② 功能需求'), '⑧ 折叠态: ①②③ 不渲染(零重复)');
+ok(h8.includes('无传感') || h8.includes('项传感'), '⑧ 摘要行显示工程状态');
+T.app.productPro();
+h8 = elems['main'].innerHTML;
+ok(h8.includes('① 产品定位与供电') && h8.includes('② 功能需求') && h8.includes('③ 显示 / 存储'), '⑧ 展开后 ①②③ 渲染');
+ok(!h8.includes('④ 量产与成本'), '⑧ ④ 卡已并入向导(不重复)');
+T.app.productPro();
+ok(!elems['main'].innerHTML.includes('① 产品定位与供电'), '⑧ 再点收起');
+// apply 自动展开
+T.state.product.proOpen = false;
+T.app.productApply();
+ok(T.state.product.proOpen===true, '⑧ productApply 后工程区自动展开');
+// ⑨ 向导新增: 供电/产量/成本推导
+T.state.req.power='usb'; T.state.req.volume='proto'; T.state.req.cost='';
+T.state.product = {dtype:'', power:'battery', lifespan:'', useHours:'', standby:'', net:[], size:'', env:'', volume:'mass', users:[], senses:[], cost:'88'};
+const d9 = T.deriveProduct(T.state.product, T.state.req);
+ok(d9.some(x=>x.field==='power'&&x.val==='battery'&&x.layer==='L0'), '⑨ 向导供电→power=battery(L0)');
+ok(d9.some(x=>x.field==='volume'&&x.val==='mass'), '⑨ 向导产量→volume=mass');
+ok(d9.some(x=>x.field==='cost'&&x.val==='88'), '⑨ 向导成本→cost=88');
 // ④ 毒档 product 矫正
 global.localStorage.setItem('hwsel-v1', JSON.stringify({name:'毒', product:{dtype:{evil:1}, senses:[{},'listen','hack_sense',42,'listen'], standby:[], net:{hack:1}, users:'child'}, req:{power:'usb'}, agent:{peripherals:[],roadmap:{}}, snapshots:[], bomCustom:[], power:{}}));
 const src2 = fs.readFileSync('/tmp/hwsel_check.js','utf-8') + '\nglobal.__t2 = {get state(){return state;}};';
@@ -77,10 +101,13 @@ T.state.product = {dtype:'handheld', lifespan:'3-5', useHours:'2', standby:'7', 
 global.localStorage.setItem('hwsel-v1', JSON.stringify(T.state));
 const src3 = fs.readFileSync('/tmp/hwsel_check.js','utf-8') + '\nglobal.__t3 = {get state(){return state;}};';
 eval(src3);
-ok(JSON.stringify(global.__t3.state.product)===JSON.stringify(T.state.product), '⑤ product 往返保真');
+const round = global.__t3.state.product;
+ok(round.dtype==='handheld' && round.net.join()==='ble' && round.senses.join()==='motion,pir' && round.proOpen===false && round.power==='' && round.cost==='', '⑤ product 往返保真(migrate补齐 power/volume/cost/proOpen 键)');
 
 // ⑥ 页2渲染不崩 + 向导卡在顶部
 let crashed='';
+try { T.app.goto(1); } catch(e){ crashed = e.message.split('\n')[0]; }
+ok(!crashed && elems['main'].innerHTML.includes('产品定义向导'), '⑥ 页2渲染含向导卡'+(crashed?' → '+crashed:''));
 try { T.app.goto(1); } catch(e){ crashed = e.message.split('\n')[0]; }
 ok(!crashed && elems['main'].innerHTML.includes('产品定义向导'), '⑥ 页2渲染含向导卡'+(crashed?' → '+crashed:''));
 console.log('\n=== 通过 '+pass+', 失败 '+fail+' ===');

@@ -221,7 +221,9 @@ function migrateState(st){
   if(typeof st.name!=='string' || !st.name.trim()) st.name = '未命名产品';   // 毒档 name 对象 → '[object Object]_manifest.json' 直入产物文件名
   st.blocks = Array.isArray(st.blocks) ? [...new Set(st.blocks.filter(id=>typeof id==='string' && BLOCKS.some(b=>b.id===id)))] : [];   // 功能块: 合法块id去重
   st.product = (st.product && typeof st.product==='object' && !Array.isArray(st.product)) ? st.product : {};   // 产品定义向导答案(毒档对象化/数组化→重置)
-  ['dtype','lifespan','useHours','standby','size','env'].forEach(k=>{ if(typeof st.product[k]!=='string') st.product[k]=''; });
+  ['dtype','lifespan','useHours','standby','size','env','power','volume'].forEach(k=>{ if(typeof st.product[k]!=='string') st.product[k]=''; });
+  if(st.product.cost==null || !isFinite(Number(st.product.cost))) st.product.cost = '';   // 毒档 cost 对象/非有限数→空(合法空或数字串)
+  st.product.proOpen = !!st.product.proOpen;   // 工程区折叠状态(默认收起)
   const NET_KEYS = ['none','wifi','ble','4g','lora'], USER_KEYS = ['adult','child','elderly','pro'];   // 与 PRODUCT_QUIZ 同步(migrateState 执行早于其定义, 不能引用)
   [['net',NET_KEYS],['users',USER_KEYS]].forEach(([k,keys])=>{   // 多选数组: 旧版单选字符串→单元素数组, 毒档对象/非法元素滤除
     if(typeof st.product[k]==='string' && keys.includes(st.product[k])) st.product[k] = [st.product[k]];
@@ -676,13 +678,14 @@ function renderStep1(){
     : '<div class="hint" style="margin-top:8px">回答上面的问题，这里会实时显示将生成的工程需求（含分层依据）。</div>';
   const wizardCard =
   '<div class="card"><h2>⓪ 产品定义向导（不确定需求时，从这开始）</h2>'
-  +'<div class="hint">用产品语言回答「做什么、给谁用、用多久」，自动翻译成下方 ①~④ 的工程需求。<b>不确定的可以先跳过</b>，直接用 ①~④ 手动填。</div>'
-  +'<div class="grid2" style="margin-top:10px">'+pqSel('dtype')+pqSel('lifespan')+pqSel('useHours')+pqSel('standby')+pqSel('size')+pqSel('env')+'</div>'
+  +'<div class="hint">用产品语言回答「做什么、给谁用、用多久、怎么供电、做多少台」，一键翻译成工程需求并自动选功能块。<b>不确定的先跳过</b>；下方「⚙️ 工程需求」可展开直接微调。</div>'
+  +'<div class="grid2" style="margin-top:10px">'+pqSel('dtype')+pqSel('power')+pqSel('lifespan')+pqSel('useHours')+pqSel('standby')+pqSel('size')+pqSel('env')+pqSel('volume')+'</div>'
+  +'<div class="field" style="margin-top:10px;max-width:340px"><label>目标整机成本 (¥，可选)</label><input type="number" value="'+esc(String(p.cost==null?'':p.cost))+'" onchange="app.product(\'cost\',this.value)"></div>'
   +pqChk('net')+pqChk('users')+pqChk('senses')
   +drvHtml
   +'<div class="row-actions" style="margin-top:12px">'
     +'<button class="btn primary" onclick="app.productApply()">应用推导 + 按需求自动选功能块 →</button>'
-    +'<span class="hint">形态/环境/联网/低功耗按答卷直接生效；显示/产量等建议项仅填默认值；结果可在下方 ①~④ 复核修改</span>'
+    +'<span class="hint">形态/环境/供电/联网按答卷直接生效；显示等建议项仅填默认值；应用后工程需求自动展开供复核</span>'
   +'</div></div>';
   const selHtml = (id, val, opts)=>'<div class="field"><label>'+opts.label+'</label><select onchange="app.req(\''+id+'\',this.value)">'+
     opts.items.map(o=>'<option value="'+o[0]+'"'+(o[0]===val?' selected':'')+'>'+o[1]+'</option>').join('')+'</select>'+
@@ -694,9 +697,15 @@ function renderStep1(){
       return '<div class="chk'+(on?' on':'')+'" onclick="app.toggle(\''+group+'\',\''+it[0]+'\')">'+it[1]+'</div>';
     }).join('')+'</div>';
   };
+  // 工程区(①②③)默认折叠——向导是唯一显性问卷, 推导应用后自动展开供微调
+  const proOpen = !!(state.product||{}).proOpen;
+  const PW = {battery:'锂电', usb:'USB 常供', aa:'AA 电池', dc:'DC 电源'};
+  const sumLine = '当前：'+esc(PW[r.power]||r.power)+' · '+esc((r.funcs||[]).length?(r.funcs||[]).length+' 项传感':'无传感')+(r.display!=='none'?' · 有显示':'')+' · '+esc(r.wireless==='none'?'不联网':r.wireless)+' · '+esc(r.volume==='proto'?'原型':r.volume==='small'?'小批量':'量产');
+  const proBar = '<div class="card" style="cursor:pointer" onclick="app.productPro()"><h2 style="margin:0">⚙️ 工程需求（由向导生成，点此'+(proOpen?'收起':'展开微调')+'）'+(proOpen?' ▴':' ▸')+'</h2><div class="hint" style="margin-top:6px">'+sumLine+'</div></div>';
   document.getElementById('main').innerHTML =
   wizardCard+
-  '<div class="card"><h2>① 产品定位与供电</h2><div class="grid2">'+
+  proBar+
+  (proOpen?'<div class="card"><h2>① 产品定位与供电</h2><div class="grid2">'+
     selHtml('arch', r.arch, {label:'产品形态', items:[
       ['sensor_node','传感器节点（采集/上报）'],['controller','控制器（开关/执行）'],
       ['gateway','网关（汇聚/转发）'],['portable','便携设备（手持/穿戴）'],
@@ -725,12 +734,8 @@ function renderStep1(){
     '<div class="chk'+(r.rtc?' on':'')+'" onclick="app.reqBool(\'rtc\')">需要 RTC 掉电走时</div>'+
     '<div class="chk'+(r.camera?' on':'')+'" onclick="app.reqBool(\'camera\')">需要摄像头/视觉</div>'+
     '<div class="chk'+(r.lowpower?' on':'')+'" onclick="app.reqBool(\'lowpower\')">低功耗优先（电池长续航）</div>'+
-  '</div></div>'+
-  '<div class="card"><h2>④ 量产与成本</h2><div class="grid2">'+
-    selHtml('volume', r.volume, {label:'预计产量', items:[
-      ['proto','原型 <100台'],['small','小批量 100~1k'],['mass','量产 >1k']]}) +
-    '<div class="field"><label>目标整机成本 (¥，可选，仅作参考)</label><input type="number" value="'+esc(r.cost)+'" onchange="app.req(\'cost\',this.value)"></div>'+
-  '</div></div>'+
+  '</div></div>'
+  :'')+
   footNav(1);
 }
 
@@ -1157,7 +1162,13 @@ const PRODUCT_QUIZ = {
     ['outdoor','户外淋雨日晒'],['underwater','涉水/高湿'],['extreme','防爆/腐蚀等极端']]},
   users:{label:'主要给谁用？（可多选）', items:[
     ['adult','成人消费者'],['child','儿童（安全要求最高）'],
-    ['elderly','老人（适老化）'],['pro','工业/专业用户']]}
+    ['elderly','老人（适老化）'],['pro','工业/专业用户']]},
+  power:{label:'怎么供电？', items:[
+    ['battery','充电宝式：锂电池反复充电'],['usb','插着用：USB/插座常供'],
+    ['aa','换电池：AA 干电池'],['dc','车载/工业：12~24V 电源']]},
+  volume:{label:'打算做多少台？', items:[
+    ['proto','原型 <100台（打样验证）'],['small','小批量 100~1k'],
+    ['mass','量产 >1k']]}
 };
 /* 产品语言 → 工程需求推导：每条 {field, val, why, layer} — layer 标注约束落在哪层 */
 function deriveProduct(p, r){
@@ -1168,7 +1179,7 @@ function deriveProduct(p, r){
   // 设备类型 → 架构/供电
   const DT = {handheld:'portable', wearable:'portable', desktop:'sensor_node', wall:'sensor_node', outpost:'sensor_node', vehicle:'sensor_node', robot:'robot'};
   if(p.dtype && DT[p.dtype]) set('arch', DT[p.dtype], '设备类型→产品形态架构');
-  if(p.dtype==='vehicle') set('power', 'dc', '车载 12~24V 取电→DC 供电', 'L0');
+  if(p.dtype==='vehicle' && !p.power) set('power', 'dc', '车载 12~24V 取电→DC 供电', 'L0');
   // 感知能力 → funcs/motors/display/rtc/camera/wireless
   const SN = {listen:['funcs','mic','听→麦克风'], speak:['funcs','audio','说→音频输出'], temp:['funcs','temp','温度→测温'],
     hum:['funcs','th','湿度→温湿度传感'], force:['funcs','press','力度/压力→气压/压力传感'],
@@ -1207,9 +1218,13 @@ function deriveProduct(p, r){
   if(p.env && ENV[p.env]) set('temp', ENV[p.env], p.env==='outdoor'?'户外淋雨日晒→-40~85°C 器件+结构防护':'粉尘/潮湿/极端→工业级 -20~70°C', 'L0');
   if(p.env==='underwater') F('_note', '涉水设备：结构 IP68 + 灌封胶 + 测试治具（L0 物理层）', '防护', 'L0');
   if(p.env==='extreme') F('_note', '防爆场景有强制国标（GB/T 3836），先做合规评估再谈选型', '合规', 'L0');
-  // 大小 → 产量/封装提示
+  // 供电: 向导显式答案最优先
+  if(p.power) set('power', p.power, '供电方式→电源链路架构', 'L0');
+  // 产量/成本: 向导答案优先, 尺寸推导兜底
+  if(p.volume) set('volume', p.volume, '产量档位（影响封装/工艺选择）');
+  if(p.cost!=='' && p.cost!=null) set('cost', p.cost, '目标整机成本');
   const SZ = {keychain:'proto', pocket:'small', desktop:'small', large:'mass'};
-  if(p.size && SZ[p.size] && r.volume==='proto') set('volume', SZ[p.size], '尺寸约束→产量档位（影响封装/工艺选择）');
+  if(p.size && SZ[p.size] && !p.volume && r.volume==='proto') set('volume', SZ[p.size], '尺寸约束→产量档位');
   if(p.size==='keychain') F('_note', '钥匙扣级空间：选型时优先小封装（QFN/0402），电池容量受限与待机目标可能冲突', '空间约束', 'L0');
   // 使用年限 → 可靠性
   if(['5-10','10+'].includes(p.lifespan)) F('_note', p.lifespan+' 年寿命目标：第 5 步降额从严一档；连接器插拔寿命、电解电容寿命（2000h@105°C≈8.8万h@45°C）都要对齐', '可靠性', 'L0');
@@ -2550,6 +2565,7 @@ const app = {
   },
   /* 产品定义向导: 答案存 state.product(只存问卷, 不直接改 req — 推导显式应用) */
   product(k,v){ state.product = state.product||{}; state.product[k]=String(v); save(); renderStep1(); },
+  productPro(){ state.product = state.product||{}; state.product.proOpen = !state.product.proOpen; save(); renderStep1(); },
   productToggle(group,id){
     state.product = state.product||{};
     if(!Array.isArray(state.product[group])) state.product[group]=[];
@@ -2570,7 +2586,8 @@ const app = {
     });
     state.slots = null;
     save();
-    if(applied) alert('已按产品定义写入 '+applied+' 项工程需求，并自动选功能块。\n推导依据见上方列表；可在 ①~④ 复核修改。');
+    state.product.proOpen = true;   // 应用后自动展开工程区供复核
+    if(applied) alert('已按产品定义写入 '+applied+' 项工程需求，并自动选功能块。\n推导依据见上方列表；工程需求已展开，可复核修改。');
     app.blocksAuto();
   },
   /* 按需求自动选块: 互斥类(核心/电源)各应用一个, 非互斥类全部应用, 跳到块规划页看结果
