@@ -9,7 +9,7 @@ window.BLOCKS = [
   /* ---- 核心块 ---- */
   {id:'b_core_s3', cat:'核心', icon:'🧠', name:'ESP32-S3 主控块',
    desc:'WiFi+BLE, 双核 240MHz, 8MB Flash / 2MB PSRAM。联网、网关、轻量推理首选。',
-   match:r=>['sensor_node','gateway','portable'].includes(r.arch) && (r.wireless==='wifi'||r.wireless==='none'||r.wireless===undefined),
+   match:r=>['sensor_node','gateway','portable','controller'].includes(r.arch),
    reqPatch:{}, slots:{mcu:'esp32s3', dbg:'ch340c'}, peripherals:[]},
   {id:'b_core_c3', cat:'核心', icon:'🧠', name:'ESP32-C3 主控块',
    desc:'RISC-V 单核, 成本敏感型节点。够用就好, BOM 立省。',

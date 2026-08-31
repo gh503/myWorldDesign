@@ -52,5 +52,11 @@ ok(r.cores.length===1 && r.cores[0]==='b_core_s3', '③ 核心块仅 b_core_s3 (
 ok(r.mcu==='esp32s3', '③ mcu 槽位 = esp32s3 (实际: '+r.mcu+')');
 common('③', r);
 
+// ④ 网关架构+4G+无电机+成本留空+USB → S3 默认核心(无线不再限制 S3 匹配)
+r = auto({arch:'gateway', wireless:'4g', motors:[], cost:'', power:'usb'});
+ok(r.cores.length===1 && r.cores[0]==='b_core_s3', '④ 核心块仅 b_core_s3 (blocks: '+T.state.blocks.join(',')+')');
+ok(r.mcu==='esp32s3', '④ mcu 槽位 = esp32s3 (实际: '+r.mcu+')');
+common('④', r);
+
 console.log('\n=== 通过 '+pass+', 失败 '+fail+' ===');
 process.exit(fail?1:0);
