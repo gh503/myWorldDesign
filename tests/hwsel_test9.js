@@ -47,7 +47,7 @@ fs.writeFileSync('/tmp/e2e_lb/loopback_demo.py', lb);
 fs.writeFileSync('/tmp/e2e_lb/test_injection.py', arts.test.text);
 
 // 页面
-T.app.goto(9);
+T.app.goto(8);
 ok(elems['main'].innerHTML.includes('无硬件全栈演练'), '页面含 loopback tab');
 ok(elems['main'].innerHTML.includes('9 个文件'), '下载全部计数');
 

@@ -50,7 +50,7 @@ fs.writeFileSync('/tmp/e2e_mtx/test_injection.py', test);
 fs.writeFileSync('/tmp/e2e_mtx/mcp_server.py', T.buildMcpPy(doc, {port:'/dev/x', baud:115200}));
 
 // UI 编辑器
-T.app.goto(8);
+T.app.goto(7);
 const html = elems['main'].innerHTML;
 ok(html.includes('互斥: 与冲突过程不能接力执行'), '互斥类型选项');
 ok(html.includes('参数条件: 越阈值需指定状态'), '参数条件类型选项');

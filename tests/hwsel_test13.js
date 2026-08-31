@@ -43,7 +43,7 @@ const fullZip = T.zipStore(Object.keys(arts).map(k=>({name:arts[k].file, text:ar
 fs.writeFileSync('/tmp/test_artifacts.zip', Buffer.from(fullZip));
 
 // cgZip 不抛异常
-T.app.goto(9);
+T.app.goto(8);
 T.app.cgZip();
 ok(true, 'cgZip 执行');
 ok(elems['main'].innerHTML.includes('🗜 打包下载'), '页面含打包按钮');

@@ -65,7 +65,7 @@ T.app.pRuleDel('ntc_temp',1);
 ok(nt.rules.length===1, '删规则(预置 value_guard 保留)');
 
 // 页面渲染
-try { T.app.goto(8); T.app.goto(9); ok(true, '第8/9页渲染无异常'); } catch(e){ ok(false, '渲染异常: '+e.message); }
+try { T.app.goto(7); T.app.goto(8); ok(true, '第8/9页渲染无异常'); } catch(e){ ok(false, '渲染异常: '+e.message); }
 ok(elems['main'].innerHTML.includes('test_injection.py'), '页面含测试产物');
 ok(elems['main'].innerHTML.includes('9 个文件'), '下载全部按钮计数更新');
 

@@ -25,8 +25,8 @@ for(const pg of [7,8]){
   try { T.app.goto(pg); } catch(e){ crashed = e.message.split('\n')[0]; }
   ok(!crashed, '① 页'+(pg+1)+' 全字段毒渲染 OK');
 }
-T.app.goto(6); // 页7也过一遍
-T.app.goto(8); // 回到页9做断言
+T.app.goto(9); // 页7也过一遍
+T.app.goto(7); // 回到页9做断言
 const html = elems['main'].innerHTML;
 // 充分性断言: 毒 payload 的标签起始符全部 &lt; 化 ⇒ 结构上不可能开启新标签/注入属性
 // (字符串级 marker 边界分析会误报: 工具自身 <b> 后跟已转义毒文本是安全的)

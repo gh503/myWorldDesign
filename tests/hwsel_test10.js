@@ -48,7 +48,7 @@ ok(sen && T.pCls(sen)==='A', '传感器为 A 类');
 ok(sen.rules[0].type==='rate_limit', '传感器速率规则');
 
 // 横幅：已添加的消失，剩余仍在
-T.app.goto(8);
+T.app.goto(7);
 let html = elems['main'].innerHTML;
 ok(!html.includes('可预填外设 <b>直流电机1'), '电机横幅已隐藏');
 ok(html.includes('舵机1'), '舵机横幅仍在');

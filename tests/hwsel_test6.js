@@ -21,7 +21,7 @@ function ok(c,n){ if(c){pass++;} else {fail++; console.log('✗ FAIL:', n);} }
 let cs = T.homeChecks();
 ok(cs.length===6, '6 项检查');
 ok(cs[0].ok && cs[1].ok, '默认需求与选型自动就绪');
-ok(cs.find(c=>!c.ok).step===8, '默认项目下一步=外设页');
+ok(cs.find(c=>!c.ok).step===7, '默认项目下一步=外设页(新导航)');
 try { T.app.goto(0); ok(true, '总览页渲染(空项目)'); } catch(e){ ok(false, '渲染异常: '+e.message); }
 ok(elems['main'].innerHTML.includes('下一步'), '含下一步指引');
 ok(elems['main'].innerHTML.includes('一键加载演示外设'), '空外设时显示演示按钮');

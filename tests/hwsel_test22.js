@@ -54,7 +54,7 @@ ok(T.findP('display1').constraints.some(c=>c.includes('全刷次数受限')), 'E
 ok(!T.isLinuxMcu(), 'esp32s3 非 Linux');
 T.state.slots.find(s=>s.key==='mcu').selected='rk3566';
 ok(T.isLinuxMcu(), 'rk3566 判 Linux');
-T.app.goto(9);
+T.app.goto(8);
 ok(elems['main'].innerHTML.includes('检测到 <b>Linux 主控</b>'), '代码页 Linux 提示');
 ok(elems['main'].innerHTML.includes('CPython，systemd'), '部署方式切换');
 

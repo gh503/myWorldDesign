@@ -48,7 +48,7 @@ ok(arts.report.file.includes('设计报告.md'), '报告产物命名');
 fs.writeFileSync('/tmp/e2e/design_report.md', rep);
 
 // 页面 tab
-T.app.goto(9);
+T.app.goto(8);
 ok(elems['main'].innerHTML.includes('设计报告'), '页面含报告 tab');
 
 // 电池方案的续航行

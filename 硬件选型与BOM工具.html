@@ -537,7 +537,7 @@ function runChecks(){
 }
 
 /* ================= 渲染 ================= */
-const STEPS = ['总览','需求输入','系统架构','器件选型','功耗与降额核算','BOM 清单','器件数据库','控制架构','外设 Manifest','代码生成'];
+const STEPS = ['总览','需求输入','系统架构','器件选型','功耗与降额核算','BOM 清单','控制架构','外设 Manifest','代码生成','器件数据库'];
 let curStep = 0;
 
 function renderNav(){
@@ -575,11 +575,11 @@ function homeChecks(){
       good: slots.filter(s=>!s.skip).length+' 个槽位已定', bad:'未定: '+(unsel.map(s=>s.title||s.key).join('、')||'（未生成槽位，先填需求）')},
     {ok: costOk && powerOk, step: powerOk?5:4, label:'预算与功耗健康',
       good: costTxt+'；'+powerTxt, bad: (costOk?'':costTxt)+(!costOk&&!powerOk?'；':'')+(powerOk?'':powerTxt)},
-    {ok: per.length>0, step:8, label:'外设已定义（控制对象）',
+    {ok: per.length>0, step:7, label:'外设已定义（控制对象）',
       good: per.length+' 个外设', bad:'至少 1 个（可一键加载 A/B/C 示例）'},
-    {ok: per.length>0 && !unknown.length, step:8, label:'三问评估完成（A/B/C 分级）',
+    {ok: per.length>0 && !unknown.length, step:7, label:'三问评估完成（A/B/C 分级）',
       good:'全部已分级', bad:'待评估: '+unknown.map(p=>p.name).join('、')},
-    {ok: !cNoLock.length, step:8, label:'C 类外设均有硬件互锁（L0）声明',
+    {ok: !cNoLock.length, step:7, label:'C 类外设均有硬件互锁（L0）声明',
       good:'红线达标', bad:'缺互锁: '+cNoLock.map(p=>p.name).join('、')},
   ];
 }
@@ -611,17 +611,17 @@ function renderHome(){
     ? '<div class="card" style="border-left:4px solid var(--accent)"><h2>👋 三步做出「AI 能安全控制」的智能硬件</h2>'
       +'<div class="hint" style="line-height:2">① <b>第 2 步</b>填需求（供电/功能/执行器）→ 槽位自动生成<br>'
       +'② <b>第 4 步</b>器件选型 → BOM 成本/功耗自动核算，可存快照横向对比<br>'
-      +'③ <b>第 9 步</b>外设权限分级 → <b>第 10 步</b>一键生成 9 个产物（含 README 上手指南，电脑上先跑通再刷机）</div>'
+      +'③ <b>第 8 步</b>外设权限分级 → <b>第 9 步</b>一键生成 9 个产物（含 README 上手指南，电脑上先跑通再刷机）</div>'
       +'<div class="row-actions"><button class="btn primary" onclick="app.homeDemo()">🎬 一键载入演示项目</button><button class="btn" onclick="app.dismissWelcome()">我自己来</button></div></div>'
     : '')
   +'<div class="card"><h2>🧭 项目总览：'+esc(state.name||'未命名产品')+'</h2>'
   +'<div class="hint" style="margin-bottom:8px">三阶段流水线：<b>① 硬件设计</b>（需求→选型→BOM）→ <b>② 控制架构</b>（外设 Manifest + A/B/C 分级）→ <b>③ 代码实现</b>（固件/MCP/测试自动生成）</div>'
   +'<div class="kv"><div class="k">① 硬件设计</div><div>'+bar(0,3)+'</div>'
   +'<div class="k">② 控制架构</div><div>'+bar(3,6)+'</div>'
-  +'<div class="k">③ 代码实现</div><div>'+(codeReady?'<span class="msg ok" style="margin:0">✅ 可生成 —— <a href="#" onclick="app.goto(9);return false">去第 10 步下载 9 个产物</a></span>':'<span class="msg warn" style="margin:0">🔒 待「控制架构」完成后解锁</span>')+'</div></div>'
+  +'<div class="k">③ 代码实现</div><div>'+(codeReady?'<span class="msg ok" style="margin:0">✅ 可生成 —— <a href="#" onclick="app.goto(8);return false">去第 9 步下载 9 个产物</a></span>':'<span class="msg warn" style="margin:0">🔒 待「控制架构」完成后解锁</span>')+'</div></div>'
   +(next
     ? '<div class="msg info" style="margin-top:8px;display:flex;align-items:center;gap:10px"><span style="flex:1">▸ <b>下一步</b>：'+esc(next.label)+' —— '+esc(next.bad)+'</span><button class="btn primary" onclick="app.goto('+next.step+')">立即处理 →</button></div>'
-    : '<div class="msg ok" style="margin-top:8px">🎉 全部检查通过！设计闭环已贯通 —— 去第 10 步下载产物，按「使用步骤」刷机联调。</div>')
+    : '<div class="msg ok" style="margin-top:8px">🎉 全部检查通过！设计闭环已贯通 —— 去第 9 步下载产物，按「使用步骤」刷机联调。</div>')
   +'</div>'
   +'<div class="grid2"><div class="card"><h2>✅ 检查清单（自动卡点检测）</h2>'+rows+'</div>'
   +'<div class="card"><h2>📊 关键指标</h2><div class="kv">'
@@ -633,10 +633,10 @@ function renderHome(){
   +'</div></div></div>'
   +'<div class="card"><h2>⚡ 快捷操作</h2><div style="display:flex;gap:8px;flex-wrap:wrap">'
   +'<button class="btn" onclick="app.exportCSV()">📥 导出 BOM CSV</button>'
-  +'<button class="btn" onclick="app.goto(9)">📦 代码生成（第 10 步下载全部）</button>'
-  +'<button class="btn" onclick="app.goto(7)">📖 控制架构思想</button>'
+  +'<button class="btn" onclick="app.goto(8)">📦 代码生成（第 9 步下载全部）</button>'
+  +'<button class="btn" onclick="app.goto(6)">📖 控制架构思想</button>'
   +(per.length===0?'<button class="btn primary" onclick="app.homeDemo()">🚀 一键加载演示外设（A/B/C 示例）</button>':'')
-  +'</div><div class="hint" style="margin-top:8px">新用户推荐路径：① 点「🚀 加载演示外设」→ ② 第 9 页看三个 A/B/C 范例 → ③ 第 10 页下载产物 → ④ 电脑上跑 test_injection.py 看 100% 拦截效果，然后再回来做自己的需求。</div></div>';
+  +'</div><div class="hint" style="margin-top:8px">新用户推荐路径：① 点「🚀 加载演示外设」→ ② 第 8 页看三个 A/B/C 范例 → ③ 第 9 步下载产物 → ④ 电脑上跑 test_injection.py 看 100% 拦截效果，然后再回来做自己的需求。</div></div>';
 }
 
 /* ---- Step1 需求 ---- */
@@ -889,7 +889,7 @@ function renderStep5(){
     '<div class="hint">带 <span class="tag orange">寿命短板</span> 标记的器件是整机寿命最短板的候选：电解电容、电池、继电器、风扇、连接器——量产前逐项确认规格书中的寿命指标。价格为参考价，实际按立创/供应商实时报价。</div></div>'+
   html+buildSnapshotCard()+
   '<div class="card"><button class="btn" onclick="app.addCustom()">+ 添加自定义物料（结构件/包装/线材等）</button>'+
-  '<div class="row-actions"><button class="btn" onclick="app.goto(3)">← 上一步</button><button class="btn primary" onclick="app.exportCSV()">导出 BOM (CSV) ⬇</button></div></div>';
+  '<div class="row-actions"><button class="btn" onclick="app.goto(4)">← 上一步</button><button class="btn primary" onclick="app.exportCSV()">导出 BOM (CSV) ⬇</button></div></div>';
 }
 /* ---- 方案快照：保存选型组合，横向对比决策 ---- */
 function buildSnapshotCard(){
@@ -989,7 +989,7 @@ function renderDB(){
 /* ================= Step7 控制架构 ================= */
 const LAYERS = [
  {id:'L4', name:'AI Agent（决策层）', duty:'目标理解 / 流程编排 / 参数寻优 / 错误恢复策略', perm:'完整能力集——但每条指令都必须通过 L2 校验', rigid:'—（智能体本身）', impl:'Claude + MCP 连接；prompt 注入 Manifest 与实时遥测；L2 返回的"拒绝理由"是 AI 的学习信号', ai:true},
- {id:'L3', name:'能力层（语义 API）', duty:'read / write / configure / observe 原语；外设 = 状态 + 参数 + 过程', perm:'可见完整能力清单（Manifest）', rigid:'—（描述与协议）', impl:'Peripheral Manifest (JSON，第 8 页设计) + MCP Server 包装；"能力完整暴露"在这一层定义', ai:true},
+ {id:'L3', name:'能力层（语义 API）', duty:'read / write / configure / observe 原语；外设 = 状态 + 参数 + 过程', perm:'可见完整能力清单（Manifest）', rigid:'—（描述与协议）', impl:'Peripheral Manifest (JSON，第 8 步设计) + MCP Server 包装；"能力完整暴露"在这一层定义', ai:true},
  {id:'L2', name:'约束执行层 Safety Kernel', duty:'范围校验 / 状态机前置条件 / 速率限制 / 互斥仲裁', perm:'AI 不可见、不可改、不可绕过', rigid:'确定性代码', impl:'固件统一指令入口；非法指令拒绝执行并返回错误码+原因；约束的"执行"必须在这里，不能写在 prompt 里', ai:false},
  {id:'L1', name:'驱动层 HAL', duty:'寄存器读写 / 中断 / DMA', perm:'AI 无直接访问权', rigid:'确定性代码', impl:'厂商 HAL / 裸寄存器；只允许被 L2 调用', ai:false},
  {id:'L0', name:'硬件互锁（最后防线）', duty:'窗口看门狗 / 过流比较器关断 / 布朗复位 / 保险丝', perm:'AI 的地址空间里根本不存在这些寄存器', rigid:'物理电路', impl:'模拟电路 + 独立看门狗 IC；损害速度快于 AI 反应的约束必须刻在这层', ai:false},
@@ -1004,7 +1004,7 @@ const RED_LINES = [
 ];
 const ROADMAP = [
  '选 MCU + 2~3 个 A 类外设起步（GPIO / ADC / 温度）',
- '编写 Manifest（第 8 页设计器 → 导出 JSON）',
+ '编写 Manifest（第 8 步设计器 → 导出 JSON）',
  '固件 Safety Kernel：统一指令入口 + 范围/状态/速率校验 + 拒绝原因返回',
  '传输层：UART/USB-CDC 跑 JSON-RPC → MCP Server 桥接 → Agent 连接',
  '故障注入测试：越界指令风暴 + 物理拔插，验证拦截率 100%',
@@ -2267,9 +2267,9 @@ function renderCodegen(){
   doc.peripherals.forEach(p=>{ if(counts[p.class]!=null) counts[p.class]++; else unknown++; });
   const tabs = Object.keys(arts).map(k=>'<div class="chk'+(cgTab===k?' on':'')+'" onclick="app.cgTabSet(\''+k+'\')">'+arts[k].label+'</div>').join('');
   const cur = arts[cgTab] || arts.kernel;
-  const warnUnknown = unknown ? '<div class="msg warn">⚠ '+unknown+' 个外设未完成三问评估，已按 B 类保守处理（回第 8 页完成评估更准确）。</div>' : '';
+  const warnUnknown = unknown ? '<div class="msg warn">⚠ '+unknown+' 个外设未完成三问评估，已按 B 类保守处理（回第 8 步完成评估更准确）。</div>' : '';
   document.getElementById('main').innerHTML =
-  '<div class="card"><div class="msg info"><b>流水线</b>：Manifest（第 8 页）→ <b>safety_kernel.py</b>（L2 固件约束层）→ <b>mcp_server.py</b>（L3 MCP 桥接）→ Agent 连接。'
+  '<div class="card"><div class="msg info"><b>流水线</b>：Manifest（第 8 步）→ <b>safety_kernel.py</b>（L2 固件约束层）→ <b>mcp_server.py</b>（L3 MCP 桥接）→ Agent 连接。'
   +'骨架中所有 <code>TODO(L1)</code> 由 <b>firmware_prompt.md</b> 交给 Claude Code 完成；范围校验已自动生成，C 类外设只读。</div>'
   +warnUnknown
   +'<div class="kv" style="margin-top:6px"><div class="k">主控</div><div>'+esc(mcuName)+'</div>'
@@ -2318,7 +2318,7 @@ const app = {
     if(i>=0) a.splice(i,1); else a.push(id);
     state.slots=null; save(); renderStep1(); },
   goto(i){ ensureSlots(); i=Math.max(0, Math.min(9, Math.round(num(i,0)))); curStep=i; renderNav();
-    [renderHome,renderStep1,renderStep2,renderStep3,renderStep4,renderStep5,renderDB,renderArch,renderManifest,renderCodegen][i]();
+    [renderHome,renderStep1,renderStep2,renderStep3,renderStep4,renderStep5,renderArch,renderManifest,renderCodegen,renderDB][i]();
     window.scrollTo(0,0); },
   homeDemo(){ app.pExample(); app.goto(0); },
   dismissWelcome(){ state.hideWelcome=true; save(); renderHome(); },

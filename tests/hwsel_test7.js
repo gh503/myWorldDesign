@@ -51,7 +51,7 @@ fs.writeFileSync('/tmp/e2e_tpl_kernel.py', kernel);
 fs.writeFileSync('/tmp/e2e_tpl_test.py', T.buildTestPy(doc));
 
 // 页面横幅与 hw 编辑区
-T.app.goto(8);
+T.app.goto(7);
 ok(elems['main'].innerHTML.includes('预填典型外设'), '模板横幅');
 ok(elems['main'].innerHTML.includes('硬件映射 hw'), 'hw 编辑区');
 ok(elems['main'].innerHTML.includes('LEDC_CHANNEL_0'), 'hw 内容显示');

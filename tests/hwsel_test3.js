@@ -67,12 +67,12 @@ T.app.pField('pwm_ch1','id','charger_ic');
 ok(!!T.findP('pwm_ch1'), 'id冲突拒绝修改');
 
 // ===== 渲染与导出 =====
-try { T.app.goto(7); T.app.goto(8); ok(true, '第7/8页渲染无异常'); } catch(e){ ok(false, '渲染异常: '+e.message); }
+try { T.app.goto(6); T.app.goto(7); ok(true, '第7/8页渲染无异常'); } catch(e){ ok(false, '渲染异常: '+e.message); }
 T.app.exportManifest();
 T.app.toggleRoad(0);
 ok(T.state.agent.roadmap[0]===true, '路线图勾选');
 T.app.archLayer('L0');
-T.app.goto(7);
+T.app.goto(6);
 
 // ===== 状态持久化与迁移 =====
 const saved = JSON.parse(global.localStorage.getItem('hwsel-v1'));

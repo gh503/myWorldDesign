@@ -59,7 +59,7 @@ ok(prompt.includes('`charger_ic`（C 类） | 发送任意写过程'), 'C类注�
 ok(prompt.includes('100% 被拦截'), '验收标准');
 
 // 页面渲染与下载
-try { T.app.goto(9); ok(true, '第9页渲染无异常'); } catch(e){ ok(false, '渲染异常: '+e.message); }
+try { T.app.goto(8); ok(true, '第9页渲染无异常'); } catch(e){ ok(false, '渲染异常: '+e.message); }
 T.app.cgTabSet('mcp');
 ok(elems['main'].innerHTML.includes('FastMCP'), '切换tab更新预览');
 T.app.cgTabSet('kernel');
@@ -69,7 +69,7 @@ ok(true, '复制/下载执行无异常');
 // 空外设边界
 T.state.agent.peripherals = [];
 const doc2 = T.buildManifestDoc();
-try { T.buildKernelPy(doc2); T.buildMcpPy(doc2,{}); T.buildPromptMd(doc2); T.app.goto(9); ok(true, '空外设不崩溃'); } catch(e){ ok(false, '空外设异常: '+e.message); }
+try { T.buildKernelPy(doc2); T.buildMcpPy(doc2,{}); T.buildPromptMd(doc2); T.app.goto(8); ok(true, '空外设不崩溃'); } catch(e){ ok(false, '空外设异常: '+e.message); }
 
 console.log(`\n=== 通过 ${pass} 项, 失败 ${fail} 项 ===`);
 process.exit(fail>0?1:0);
