@@ -391,7 +391,7 @@ function mcuCands(req){
     return req.lowpower ? ['stm32l431','stm32f103','gd32f303'] : ['stm32f103','gd32f303','esp32s3'];
   }
   if((req.motors||[]).length>0 || req.arch==='controller'){
-    return req.lowpower ? ['stm32l431','gd32f303','stm32f103'] : ['stm32f103','gd32f303','stm32f407'];
+    return req.lowpower ? ['stm32l431','esp32s3','gd32f303'] : ['esp32s3','stm32f103','gd32f303','stm32f407'];   // S3 的 LEDC PWM 可驱动电机 — 功能块组合(S3+电机)需要跨域候选
   }
   if(req.lowpower) return ['stm32l431','nrf52832','esp32c3'];
   return ['esp32s3','esp32c3','stm32f103','rp2040'];   // C3 入默认候选(成本敏感节点) — 功能块 b_core_c3 可预填
@@ -2372,7 +2372,9 @@ const app = {
   goto(i){ ensureSlots(); i=Math.max(0, Math.min(9, Math.round(num(i,0)))); curStep=i; renderNav();
     [renderHome,renderStep1,renderStep2,renderStep3,renderStep4,renderStep5,renderArch,renderManifest,renderCodegen,renderDB][i]();
     window.scrollTo(0,0); },
-  homeDemo(){ app.pExample(); app.goto(0); },
+  homeDemo(){   // 演示 = 功能块组合 + 经典三外设(A/B/C), 与块库同源
+    ['b_core_s3','b_pwr_li','b_sense_ntc','b_act_dc'].forEach(id=>app.blockApply(id));
+    app.pExample(); app.goto(0); },
   /* 功能块应用: ①req 合并(数组字段并集, 标量覆盖) ②槽位重生成并预填 ③外设预设并入 Manifest ④块内互斥的换牌(锂电/AA 只留一个电源块) */
   blockApply(id){
     const b = BLOCKS.find(x=>x.id===id); if(!b) return;
@@ -2385,7 +2387,10 @@ const app = {
       else state.req[k] = v;
     });
     state.slots = null; ensureSlots();   // 需求变了 → 槽位重生成(保留旧选)
-    Object.keys(b.slots||{}).forEach(k=>{ const sl=state.slots.find(x=>x.key===k); if(sl && sl.candidates.includes(b.slots[k])) sl.selected = b.slots[k]; });
+    // 块预填优先: 先记本块+此前所有块的预填意图, 重生成后统一恢复(顺序无关)
+    const intent = {};
+    state.blocks.forEach(bid=>{ const bb=BLOCKS.find(y=>y.id===bid); if(bb) Object.keys(bb.slots||{}).forEach(k=>intent[k]=bb.slots[k]); });
+    Object.keys(intent).forEach(k=>{ const sl=state.slots.find(x=>x.key===k); if(sl && sl.candidates.includes(intent[k])) sl.selected = intent[k]; });
     (b.peripherals||[]).forEach(pe=>{ if(!findP(pe.id)) state.agent.peripherals.push(JSON.parse(JSON.stringify(pe))); });
     save(); renderStep2();
   },
