@@ -8,7 +8,7 @@ global.Blob = class {}; global.FileReader = class {};
 global.alert = () => {}; global.confirm = () => true; global.location = { reload(){} };
 global.localStorage = { _s:{}, getItem(k){return this._s[k]||null;}, setItem(k,v){this._s[k]=v;}, removeItem(k){delete this._s[k];} };
 const fs = require('fs');
-for (const f of ['data/links.js','data/components.core.js','data/components.custom.js']) eval(fs.readFileSync(f,'utf-8'));
+for (const f of ['data/links.js','data/components.core.js','data/components.custom.js','data/blocks.js']) eval(fs.readFileSync(f,'utf-8'));
 global.localStorage.setItem('hwsel-v1', JSON.stringify({name:'毒per', req:{power:'usb'},
   agent:{peripherals:[
     {id:'a', name:{x:1}, override:{}, answers:'str', states:'s', params:{}, procedures:'p',

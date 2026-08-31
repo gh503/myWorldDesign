@@ -11,7 +11,7 @@ global.alert = m => alerts.push(String(m).split('\n')[0]);
 global.confirm = () => true; global.location = { reload(){} };
 
 const fs = require('fs');
-for (const f of ['data/links.js','data/components.core.js','data/components.custom.js']) eval(fs.readFileSync(f,'utf-8'));
+for (const f of ['data/links.js','data/components.core.js','data/components.custom.js','data/blocks.js']) eval(fs.readFileSync(f,'utf-8'));
 let src = fs.readFileSync('/tmp/hwsel_check.js','utf-8');
 src += '\nglobal.__t = {app, isFresh, buildManifestDoc, genSlots, getState:()=>state};';
 eval(src);
@@ -52,7 +52,7 @@ ok(elems['main'].innerHTML.includes('下载 9 个产物') || elems['main'].inner
 T.getState().name='未命名产品'; T.getState().agent.peripherals=[]; T.getState().snapshots=[];
 ok(T.isFresh(), 'isFresh 判定');
 T.app.goto(0);
-ok(elems['main'].innerHTML.includes('👋 三步做出'), '欢迎卡显示');
+ok(elems['main'].innerHTML.includes('👋 四步做出'), '欢迎卡显示');
 ok(elems['main'].innerHTML.includes('一键载入演示项目'), '演示入口');
 T.app.dismissWelcome();
 ok(T.getState().hideWelcome===true && !T.isFresh(), '关闭后不再显示');

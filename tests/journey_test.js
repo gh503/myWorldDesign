@@ -8,7 +8,7 @@ global.Blob = class {}; global.FileReader = class {};
 global.alert = () => {}; global.confirm = () => true; global.location = { reload(){} };
 global.localStorage = { _s:{}, getItem(){return null;}, setItem(){}, removeItem(){} };
 const fs = require('fs');
-for (const f of ['data/links.js','data/components.core.js','data/components.custom.js']) eval(fs.readFileSync(f,'utf-8'));
+for (const f of ['data/links.js','data/components.core.js','data/components.custom.js','data/blocks.js']) eval(fs.readFileSync(f,'utf-8'));
 let src = fs.readFileSync('/tmp/hwsel_check.js','utf-8');
 src += '\nglobal.__t = {get state(){return state;}, app, buildManifestDoc:buildManifestDoc, buildArtifacts:buildArtifacts};';
 eval(src);

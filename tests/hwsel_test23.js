@@ -10,7 +10,7 @@ global.alert = m => alerts.push(String(m).split('\n')[0]);
 global.confirm = () => true; global.location = { reload(){} };
 
 const fs = require('fs');
-for (const f of ['data/links.js','data/components.core.js','data/components.custom.js']) eval(fs.readFileSync(f,'utf-8'));
+for (const f of ['data/links.js','data/components.core.js','data/components.custom.js','data/blocks.js']) eval(fs.readFileSync(f,'utf-8'));
 let src = fs.readFileSync('/tmp/hwsel_check.js','utf-8');
 src += '\nglobal.__t = {state, app, genSlots, findActTpls, buildManifestDoc, buildArtifacts, buildKernelPy, buildTestPy, buildLoopbackPy, buildMcpPy, zipStore, homeChecks};';
 eval(src);

@@ -136,6 +136,7 @@
 <script src="data/links.js"></script>
 <script src="data/components.core.js"></script>
 <script src="data/components.custom.js"></script>
+<script src="data/blocks.js"></script>
 <script>
 'use strict';
 /* ============================================================
@@ -156,6 +157,7 @@ function mergeFileDB(){
 const BUILTIN_DB = mergeFileDB();
 /* 资料链接库：off=官网产品页 ds=数据手册 ref=参考设计/使用说明 buy=购买(缺省自动生成立创搜索) */
 const LINKS = window.HWDB_LINKS || {};
+const BLOCKS = window.BLOCKS || [];   // 功能块库(data/blocks.js)
 /* ---- 器件库加载/保存（支持本地覆盖与远程刷新） ---- */
 function cloneDB(a){ return JSON.parse(JSON.stringify(a)); }
 function loadDB(){ try{ const s=localStorage.getItem('hwsel-db-v1'); if(!s) return cloneDB(BUILTIN_DB);
@@ -216,6 +218,7 @@ let state = loadState() || {
 function migrateState(st){
   st = st || state;
   if(typeof st.name!=='string' || !st.name.trim()) st.name = '未命名产品';   // 毒档 name 对象 → '[object Object]_manifest.json' 直入产物文件名
+  st.blocks = Array.isArray(st.blocks) ? [...new Set(st.blocks.filter(id=>typeof id==='string' && BLOCKS.some(b=>b.id===id)))] : [];   // 功能块: 合法块id去重
   // req 默认值回填 + 类型矫正（旧版缺字段 / 敌意或损坏输入都不崩溃）
   const REQ_DEF = {arch:'sensor_node', power:'usb', wireless:'none', lowpower:false,
     funcs:[], display:'none', motors:[], storage:'none', rtc:false, camera:false, temp:'indoor', volume:'proto', cost:''};
@@ -537,7 +540,7 @@ function runChecks(){
 }
 
 /* ================= 渲染 ================= */
-const STEPS = ['总览','需求输入','系统架构','器件选型','功耗与降额核算','BOM 清单','控制架构','外设 Manifest','代码生成','器件数据库'];
+const STEPS = ['总览','需求输入','功能块规划','器件选型','功耗与降额核算','BOM 清单','控制架构','外设 Manifest','代码生成','器件数据库'];
 let curStep = 0;
 
 function renderNav(){
@@ -608,7 +611,7 @@ function renderHome(){
     +(c.ok?'':'<button class="btn" onclick="app.goto('+c.step+')">去第 '+(c.step+1)+' 步 →</button>')+'</div>').join('');
   document.getElementById('main').innerHTML =
   (isFresh()
-    ? '<div class="card" style="border-left:4px solid var(--accent)"><h2>👋 三步做出「AI 能安全控制」的智能硬件</h2>'
+    ? '<div class="card" style="border-left:4px solid var(--accent)"><h2>👋 四步做出「AI 能安全控制」的智能硬件</h2>'
       +'<div class="hint" style="line-height:2">① <b>第 2 步</b>填需求（供电/功能/执行器）→ 槽位自动生成<br>'
       +'② <b>第 4 步</b>器件选型 → BOM 成本/功耗自动核算，可存快照横向对比<br>'
       +'③ <b>第 8 步</b>外设权限分级 → <b>第 9 步</b>一键生成 9 个产物（含 README 上手指南，电脑上先跑通再刷机）</div>'
@@ -695,18 +698,43 @@ function renderStep1(){
 function renderStep2(){
   ensureSlots();
   const r = state.req;
+  const applied = state.blocks || [];
+  const blk = id => BLOCKS.find(b=>b.id===id);
+  // 已应用块 + 实时成本/功耗估算
+  let cost = 0;
+  state.slots.forEach(sl=>{ if(!sl.skip && DBMAP[sl.selected]) cost += (DBMAP[sl.selected].price||0)*(sl.qty||1); });
+  (state.bomCustom||[]).forEach(c=>{ cost += (c.price||0)*(c.qty||1); });
+  const appliedHtml = applied.length
+    ? applied.map(id=>{ const b=blk(id); if(!b) return '';
+        return '<div class="fbox" style="min-width:150px"><div class="ft">'+b.icon+' '+esc(b.name)+'</div>'
+          +'<div class="fi" style="color:#888">'+esc(b.cat)+' · '+Object.keys(b.slots||{}).length+' 器件'+((b.peripherals||[]).length?' · '+b.peripherals.length+' 外设预设':'')+'</div>'
+          +'<button class="btn" style="margin-top:4px;padding:2px 8px" onclick="app.blockRemove(\''+jsArg(b.id)+'\')">移除</button></div>'; }).join('')
+    : '<div class="hint">尚未应用任何功能块 — 从下方块库挑选, 或直接去下一步逐槽选型。</div>';
+  // 块库(按类分组, 需求匹配优先+徽标)
+  const cats = [...new Set(BLOCKS.map(b=>b.cat))];
+  const matched = id => { const b=blk(id); try{ return !!(b && b.match && b.match(r)); }catch(e){ return false; } };
+  const blockCard = b => {
+    const on = applied.includes(b.id);
+    const m = matched(b.id);
+    return '<div class="fbox" style="min-width:200px;'+(on?';border-color:#4a9d5f;background:#f4faf5':'')+'">'
+      +'<div class="ft">'+b.icon+' '+esc(b.name)+(m?' <span class="tag" style="background:#4a9d5f;color:#fff">需求匹配</span>':'')+'</div>'
+      +'<div class="fi" style="min-height:34px">'+esc(b.desc)+'</div>'
+      +'<button class="btn'+(on?'':' primary')+'" style="margin-top:4px;padding:2px 10px" onclick="app.blockApply(\''+jsArg(b.id)+'\')">'+(on?'再次应用/补全':'应用此块')+'</button></div>';
+  };
+  const libHtml = cats.map(c=>'<div style="margin:10px 0 4px;font-weight:600">'+c+'</div>'
+    +'<div style="display:flex;flex-wrap:wrap;gap:8px">'+BLOCKS.filter(b=>b.cat===c).map(blockCard).join('')+'</div>').join('');
+  // 系统框图(现有, 反映块预填后的实际选择)
   const find = k => { const s=state.slots.find(x=>x.key===k); return s&&!s.skip?DBMAP[s.selected]:null; };
   const powerChain = [];
   ['conn','inprot','buck_in','charger','batprot','batt','reg33','elcap'].forEach(k=>{ const d=find(k); if(d) powerChain.push(d.name); });
   const mcu = find('mcu');
   const periph = {通信:[], 传感器:[], 显示:[], 执行器:[], 存储:[]};
-  state.slots.forEach(s=>{ if(s.skip) return; const d=DBMAP[s.selected];
-    if(['wireless','dbg'].includes(s.key)) periph.通信.push(d.name);
-    if(s.cat==='传感器') periph.传感器.push(d.name);
-    if(s.key==='disp') periph.显示.push(d.name);
-    if(s.cat==='执行器'||s.cat==='音频') periph.执行器.push(d.name);
-    if(['stor','rtc'].includes(s.key)) periph.存储.push(d.name);
-  });
+  state.slots.forEach(sl=>{ if(sl.skip) return; const d=DBMAP[sl.selected];
+    if(['wireless','dbg'].includes(sl.key)) periph.通信.push(d.name);
+    if(sl.cat==='传感器') periph.传感器.push(d.name);
+    if(sl.key==='disp') periph.显示.push(d.name);
+    if(sl.cat==='执行器'||sl.cat==='音频') periph.执行器.push(d.name);
+    if(['stor','rtc'].includes(sl.key)) periph.存储.push(d.name); });
   const box = (t, items)=>'<div class="fbox"><div class="ft">'+t+'</div><div class="fi">'+items.map(esc).join('<br>')+'</div></div>';
   const arrow = '<div class="farrow">➜</div>';
   let flow = box('电源链', powerChain.length?powerChain:['—']) + arrow + box('主控', [mcu?mcu.name:'—']);
@@ -714,10 +742,15 @@ function renderStep2(){
   const warns = runChecks();
   const msgHtml = warns.map(w=>'<div class="msg '+w.lv+'">'+esc(w.text)+'</div>').join('');
   document.getElementById('main').innerHTML =
-  '<div class="card"><h2>系统框图（由需求自动生成）</h2><div class="flow">'+flow+'</div>'+
-  '<div class="hint">架构原则：最难的部分（DDR/电源树/射频）交给核心板与预认证模组；自己只设计接口板。修改需求请回到第 1 步。</div></div>'+
-  '<div class="card"><h2>自动检查（共 '+warns.length+' 条提示）</h2>'+(msgHtml||'<div class="msg ok">暂无风险项</div>')+'</div>'+
-  footNav(2);
+  '<div class="card"><h2>🧩 功能块规划（快速设计核心）</h2>'
+  +'<div class="hint">功能块 = 一套验证过的子系统方案: 应用后自动 ①预填槽位器件 ②生成外设预设(含 A/B/C 分级与安全规则, 直接进第 8 步 Manifest)。块只预填不锁死 — 下一步仍可换任意器件。</div>'
+  +'<div style="margin-top:8px"><b>已应用 '+applied.length+' 块</b> · 当前 BOM 估算 ¥'+cost.toFixed(2)
+  +'<div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:6px">'+appliedHtml+'</div></div></div>'
+  +'<div class="card"><h2>功能块库（'+BLOCKS.length+' 块, 绿标=与当前需求匹配）</h2>'+libHtml+'</div>'
+  +'<div class="card"><h2>系统框图（块预填后的实际构成）</h2><div class="flow">'+flow+'</div>'
+  +'<div class="hint">架构原则：最难的部分（DDR/电源树/射频）交给核心板与预认证模组；自己只设计接口板。修改需求请回到第 2 步。</div></div>'
+  +'<div class="card"><h2>自动检查（共 '+warns.length+' 条提示）</h2>'+(msgHtml||'<div class="msg ok">暂无风险项</div>')+'</div>'
+  + footNav(2);
 }
 
 /* ---- Step3 选型 ---- */
@@ -2339,6 +2372,27 @@ const app = {
     [renderHome,renderStep1,renderStep2,renderStep3,renderStep4,renderStep5,renderArch,renderManifest,renderCodegen,renderDB][i]();
     window.scrollTo(0,0); },
   homeDemo(){ app.pExample(); app.goto(0); },
+  /* 功能块应用: ①req 合并(数组字段并集, 标量覆盖) ②槽位重生成并预填 ③外设预设并入 Manifest ④块内互斥的换牌(锂电/AA 只留一个电源块) */
+  blockApply(id){
+    const b = BLOCKS.find(x=>x.id===id); if(!b) return;
+    if(!state.blocks.includes(id)) state.blocks.push(id);
+    // 同类互斥: 电源块之间换牌(应用新电源块 = 换供电方案)
+    if(b.cat==='电源'){ state.blocks = state.blocks.filter(x=>{ const o=BLOCKS.find(y=>y.id===x); return !o || o.cat!=='电源' || x===id; }); }
+    if(b.reqPatch) Object.keys(b.reqPatch).forEach(k=>{
+      const v = b.reqPatch[k];
+      if(Array.isArray(v)){ state.req[k] = [...new Set([...(state.req[k]||[]), ...v])]; }   // funcs/motors 并集
+      else state.req[k] = v;
+    });
+    state.slots = null; ensureSlots();   // 需求变了 → 槽位重生成(保留旧选)
+    Object.keys(b.slots||{}).forEach(k=>{ const sl=state.slots.find(x=>x.key===k); if(sl && sl.candidates.includes(b.slots[k])) sl.selected = b.slots[k]; });
+    (b.peripherals||[]).forEach(pe=>{ if(!findP(pe.id)) state.agent.peripherals.push(JSON.parse(JSON.stringify(pe))); });
+    save(); renderStep2();
+  },
+  blockRemove(id){
+    id = jsDecode(id);
+    state.blocks = state.blocks.filter(x=>x!==id);
+    save(); renderStep2();
+  },
   dismissWelcome(){ state.hideWelcome=true; save(); renderHome(); },
   mcuTemplate(){ const mt = findMcuTpl();
     if(!mt){ alert('请先在第 4 步（器件选型）选择主控'); return; }

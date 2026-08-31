@@ -7,7 +7,7 @@ global.URL = { createObjectURL:()=>'blob:x', revokeObjectURL(){} };
 global.Blob = class {}; global.FileReader = class {};
 global.alert = () => {}; global.confirm = () => true; global.location = { reload(){} };
 const fs = require('fs');
-for (const f of ['data/links.js','data/components.core.js','data/components.custom.js']) eval(fs.readFileSync(f,'utf-8'));
+for (const f of ['data/links.js','data/components.core.js','data/components.custom.js','data/blocks.js']) eval(fs.readFileSync(f,'utf-8'));
 // 毒档V3: 空集 + 边界尺寸 + slot 毒
 global.localStorage.setItem('hwsel-v1', JSON.stringify({name:'', req:{power:'battery', motors:[], funcs:[], wireless:'none', display:'none', storage:'none', arch:'generic', lowpower:false, rtc:false, camera:false, temp:'indoor', volume:'proto', cost:''},
   agent:{peripherals:[], roadmap:{}},

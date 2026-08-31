@@ -7,7 +7,7 @@ global.URL = { createObjectURL:()=>'blob:x', revokeObjectURL(){} };
 global.Blob = class {}; global.FileReader = class {};
 global.alert = () => {}; global.confirm = () => true; global.location = { reload(){} };
 const fs = require('fs');
-for (const f of ['data/links.js','data/components.core.js','data/components.custom.js']) eval(fs.readFileSync(f,'utf-8'));
+for (const f of ['data/links.js','data/components.core.js','data/components.custom.js','data/blocks.js']) eval(fs.readFileSync(f,'utf-8'));
 // 敌意/老档: 快照带毒 metrics、外设字段为 null
 global.localStorage.setItem('hwsel-v1', JSON.stringify({name:'毒档', req:{power:'usb'}, agent:{peripherals:[
   {id:'p1', name:'x', rules:null, states:null, params:null, procedures:null, constraints:null, interlocks:null, telemetry:null, hw:null, answers:null}]},

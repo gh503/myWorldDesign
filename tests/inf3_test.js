@@ -7,7 +7,7 @@ global.URL = { createObjectURL:()=>'blob:x', revokeObjectURL(){} };
 global.Blob = class {}; global.FileReader = class {};
 global.alert = () => {}; global.confirm = () => true; global.location = { reload(){} };
 const fs = require('fs');
-for (const f of ['data/links.js','data/components.core.js','data/components.custom.js']) eval(fs.readFileSync(f,'utf-8'));
+for (const f of ['data/links.js','data/components.core.js','data/components.custom.js','data/blocks.js']) eval(fs.readFileSync(f,'utf-8'));
 // 老毒存档（R42 之前写入的形态）
 global.localStorage.setItem('hwsel-v1', JSON.stringify({name:'老毒档', req:{power:'usb'}, agent:{peripherals:[], roadmap:{}},
   snapshots:[], bomCustom:[{name:'x', qty:1e999, price:1e999}],

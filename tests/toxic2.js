@@ -7,7 +7,7 @@ global.URL = { createObjectURL:()=>'blob:x', revokeObjectURL(){} };
 global.Blob = class {}; global.FileReader = class {};
 global.alert = () => {}; global.confirm = () => true; global.location = { reload(){} };
 const fs = require('fs');
-for (const f of ['data/links.js','data/components.core.js','data/components.custom.js']) eval(fs.readFileSync(f,'utf-8'));
+for (const f of ['data/links.js','data/components.core.js','data/components.custom.js','data/blocks.js']) eval(fs.readFileSync(f,'utf-8'));
 // 毒档V2: 更深的嵌套毒
 global.localStorage.setItem('hwsel-v1', JSON.stringify({name:'毒V2', req:{power:'battery', motors:[], funcs:['th'], lowpower:true, display:'none', wireless:'none', storage:'none', rtc:true, camera:true, arch:'robot', temp:'outdoor', volume:'proto', cost:''},
   agent:{peripherals:[{id:'p1', name:'x', answers:{reversible:'no',timescale:'us',observable:'none'}, rules:[

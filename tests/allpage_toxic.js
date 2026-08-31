@@ -7,7 +7,7 @@ global.URL = { createObjectURL:()=>'blob:x', revokeObjectURL(){} };
 global.Blob = class {}; global.FileReader = class {};
 global.alert = () => {}; global.confirm = () => true; global.location = { reload(){} };
 const fs = require('fs');
-for (const f of ['data/links.js','data/components.core.js','data/components.custom.js']) eval(fs.readFileSync(f,'utf-8'));
+for (const f of ['data/links.js','data/components.core.js','data/components.custom.js','data/blocks.js']) eval(fs.readFileSync(f,'utf-8'));
 // 毒档: 每种字段一个毒形态
 global.localStorage.setItem('hwsel-v1', JSON.stringify({name:'<毒>', req:{power:'battery', motors:[null,'dc'], funcs:[undefined,'th'], lowpower:'yes', display:123, wireless:{}},
   agent:{peripherals:[

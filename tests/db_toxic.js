@@ -7,7 +7,7 @@ global.URL = { createObjectURL:()=>'blob:x', revokeObjectURL(){} };
 global.Blob = class {}; global.FileReader = class {};
 global.alert = () => {}; global.confirm = () => true; global.location = { reload(){} };
 const fs = require('fs');
-for (const f of ['data/links.js','data/components.core.js','data/components.custom.js']) eval(fs.readFileSync(f,'utf-8'));
+for (const f of ['data/links.js','data/components.core.js','data/components.custom.js','data/blocks.js']) eval(fs.readFileSync(f,'utf-8'));
 // 毒 DB 存储: 首元素合法, 后续毒
 global.localStorage.setItem('hwsel-db-v1', JSON.stringify([{id:'ok1',cat:'x',name:'好',price:1}, null, 'str', {id:'bad'}, {id:'ok2',cat:'x',name:'好2',price:'2'}]));
 let src = fs.readFileSync('/tmp/hwsel_check.js','utf-8');
