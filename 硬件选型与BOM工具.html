@@ -24,6 +24,8 @@
   .layout{display:flex; max-width:1280px; margin:0 auto; padding:20px; gap:20px;}
   nav{width:190px; flex-shrink:0;}
   nav .step{padding:10px 14px; border-radius:8px; cursor:pointer; margin-bottom:6px; color:var(--sub); border:1px solid transparent;}
+  nav .navgrp{font-size:11px; letter-spacing:1px; color:var(--sub); opacity:.75; padding:2px 14px; margin:10px 0 6px; border-top:1px solid var(--line); font-weight:600;}
+  nav .navgrp:first-child{border-top:none; margin-top:0;}
   nav .step.active{background:var(--card); border-color:var(--line); color:var(--accent); font-weight:600;}
   nav .step .num{display:inline-block; width:22px; height:22px; line-height:22px; text-align:center; border-radius:50%; background:var(--line); color:var(--sub); font-size:12px; margin-right:8px;}
   nav .step.active .num{background:var(--accent); color:#fff;}
@@ -555,12 +557,21 @@ function runChecks(){
 const STEPS = ['总览','需求输入','功能块规划','器件选型','功耗与降额核算','BOM 清单','控制架构','外设 Manifest','代码生成','器件数据库'];
 let curStep = 0;
 
+/* 导航分块: 设计工作流(主流程 1-9) + 数据/项目(附录: 器件库等管理页) — 索引与序号不变, 仅视觉分组 */
+const NAV_GROUPS = [
+  {title:'设计工作流', from:0, to:8},
+  {title:'数据 / 项目', from:9, to:9},
+];
 function renderNav(){
   const nav = document.getElementById('nav');
-  nav.innerHTML = STEPS.map((s,i)=>{
-    const cls = 'step'+(i===curStep?' active':'')+(i<curStep?' done':'');
-    return '<div class="'+cls+'" onclick="app.goto('+i+')"><span class="num">'+(i+1)+'</span>'+s+'</div>';
-  }).join('');
+  nav.innerHTML = NAV_GROUPS.map(g=>
+    '<div class="navgrp">'+esc(g.title)+'</div>'+
+    STEPS.slice(g.from, g.to+1).map((s,j)=>{
+      const i = g.from+j;
+      const cls = 'step'+(i===curStep?' active':'')+(i<curStep?' done':'');
+      return '<div class="'+cls+'" onclick="app.goto('+i+')"><span class="num">'+(i+1)+'</span>'+s+'</div>';
+    }).join('')
+  ).join('');
 }
 function esc(s){ return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;'); }
 
