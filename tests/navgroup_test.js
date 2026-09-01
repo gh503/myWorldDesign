@@ -53,7 +53,7 @@ ok(n5.indexOf('step active') > n5.indexOf('数据 / 项目'), '⑤ 器件库页�
 let bad = [];
 for(let i=0;i<10;i++){ T.app.goto(i);
   const n6 = elems['nav'].innerHTML;
-  if((n6.match(/class="navgrp"/g)||[]).length!==2 || (n6.match(/class="step[ "]/g)||[]).length!==10) bad.push(i+1);   // step 空串/active/done 三态都计
+  if((n6.match(/class="navgrp"/g)||[]).length!==2 || (n6.match(/class="step[ "]/g)||[]).length!==10) bad.push(i+1);   // step 空串/active 两态都计(done 已随伪完成态移除)
 }
 ok(bad.length===0, '⑥ 逐页切换导航结构稳定'+(bad.length?' 异常页:'+bad.join(','):''));
 

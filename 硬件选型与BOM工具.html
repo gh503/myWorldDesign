@@ -22,14 +22,15 @@
   .btn.primary:hover{background:#1d4ed8;}
   .btn.danger{color:var(--danger);}
   .layout{display:flex; max-width:1280px; margin:0 auto; padding:20px; gap:20px;}
-  nav{width:190px; flex-shrink:0;}
-  nav .step{padding:10px 14px; border-radius:8px; cursor:pointer; margin-bottom:6px; color:var(--sub); border:1px solid transparent;}
-  nav .navgrp{font-size:11px; letter-spacing:1px; color:var(--sub); opacity:.75; padding:2px 14px; margin:10px 0 6px; border-top:1px solid var(--line); font-weight:600;}
-  nav .navgrp:first-child{border-top:none; margin-top:0;}
-  nav .step.active{background:var(--card); border-color:var(--line); color:var(--accent); font-weight:600;}
-  nav .step .num{display:inline-block; width:22px; height:22px; line-height:22px; text-align:center; border-radius:50%; background:var(--line); color:var(--sub); font-size:12px; margin-right:8px;}
-  nav .step.active .num{background:var(--accent); color:#fff;}
-  nav .step.done .num{background:var(--ok); color:#fff;}
+  nav{width:200px; flex-shrink:0; position:sticky; top:20px; align-self:flex-start; max-height:calc(100vh - 40px); overflow-y:auto; scrollbar-width:thin;}
+  nav .navgrp{font-size:11px; letter-spacing:1.5px; color:var(--sub); opacity:.7; padding:4px 12px; margin:16px 0 6px; border-top:1px solid var(--line); font-weight:600;}
+  nav .navgrp:first-child{border-top:none; margin-top:2px;}
+  nav .step{display:flex; align-items:center; gap:10px; padding:9px 12px; border-radius:10px; cursor:pointer; margin-bottom:2px; color:var(--sub); font-size:14px; transition:background .16s ease, color .16s ease; user-select:none;}
+  nav .step:hover{background:var(--card); color:var(--text);}
+  nav .step .num{display:inline-flex; align-items:center; justify-content:center; width:21px; height:21px; border-radius:7px; background:var(--line); color:var(--sub); font-size:11px; font-weight:600; flex-shrink:0; transition:background .16s ease, color .16s ease, border-radius .16s ease;}
+  nav .step:hover .num{border-radius:50%; background:#d5dce6;}
+  nav .step.active{background:var(--accent-bg); color:var(--accent); font-weight:600;}
+  nav .step.active .num{background:var(--accent); color:#fff; border-radius:50%;}
   main{flex:1; min-width:0;}
   .card{background:var(--card); border:1px solid var(--line); border-radius:10px; padding:18px 20px; margin-bottom:16px;}
   .card h2{font-size:15px; margin-bottom:14px; padding-bottom:10px; border-bottom:1px solid var(--line);}
@@ -568,7 +569,7 @@ function renderNav(){
     '<div class="navgrp">'+esc(g.title)+'</div>'+
     STEPS.slice(g.from, g.to+1).map((s,j)=>{
       const i = g.from+j;
-      const cls = 'step'+(i===curStep?' active':'')+(i<curStep?' done':'');
+      const cls = 'step'+(i===curStep?' active':'');   // 仅高亮当前页 — 不按页序伪造"已完成"(去过≠做完)
       return '<div class="'+cls+'" onclick="app.goto('+i+')"><span class="num">'+(i+1)+'</span>'+s+'</div>';
     }).join('')
   ).join('');
