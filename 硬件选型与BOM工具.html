@@ -2206,6 +2206,11 @@ function deviceContext(){
       funcs.length?('传感/音频: '+funcs.join('、')):'', motors.length?('执行器: '+motors.join('、')):''].filter(Boolean).join('｜')
   };
 }
+/* 目标主控上下文行：firmware_prompt.md 与设计报告共用同一出处，保证两个产物的 MCU 口径一字不差 */
+function deviceMcuLine(dev){
+  dev = dev||{};
+  return dev.mcu ? (dev.mcu+(dev.mcuSpec?'（'+ds(dev.mcuSpec)+'）':'')) : '（未选主控——以实际板子为准，不要臆测型号）';
+}
 function buildManifestDoc(){
   return {schema:'pmanifest/0.1', device:Object.assign({name:state.name||'未命名产品'}, deviceContext()), generated:new Date().toISOString(),
     permissionModel:{A:PERM.A, B:PERM.B, C:PERM.C},
@@ -2583,7 +2588,7 @@ function buildPromptMd(doc){
       +uneval.map(p=>p.name+'（'+jsArg(p.id)+'）').join('、')+'。实现时同样按 B 类约束对待；完成评估后请回工具重新生成再调整。\n'
     : '';
   const dev = doc.device||{};
-  const mcuLine = dev.mcu ? (dev.mcu+(dev.mcuSpec?'（'+ds(dev.mcuSpec)+'）':'')) : '（未选主控——以实际板子为准，不要臆测型号）';
+  const mcuLine = deviceMcuLine(dev);   // 与设计报告同一出处（deviceMcuLine），MCU 口径一致
   return '# 任务：实现「'+doc.device.name+'」固件驱动层（L1）与故障注入测试\n\n'
   +'## 目标硬件（首轮直接开工，不必追问平台）\n'
   +'- 目标主控: '+mcuLine+'\n'
@@ -2618,8 +2623,11 @@ function buildPromptMd(doc){
   +'- 启用看门狗（建议 500ms），验证主循环卡死时复位\n';
 }
 /* ---- 故障注入测试 (CPython/MicroPython 兼容) ---- */
-function buildTestPy(doc){
+/* 统计与正文同一次生成（testInjectionBody）：报告 §6 的用例统计走 testInjectionStats(doc)，
+   与实际落盘的 test_injection.py 逐条对应——新增用例时计数自动跟上，报告数字永不失真 */
+function testInjectionBody(doc){
   const L = [];
+  const S = {rangeParam:0, rangeMissing:0, state:0, rate:0, mutex:0, readonly:0, whitelist:0, deviceUnknown:0, ok:0};
   L.push('# test_injection.py — 自动生成：故障注入测试（与 safety_kernel.py 同目录运行）');
   L.push('# 设备: '+doc.device.name+' | 生成: '+doc.generated);
   L.push('# 覆盖: RANGE/STATE/RATE/MUTEX/READONLY 注入 + PROCS 白名单（每个外设 1 条清单外过程 + 未知外设 → UNKNOWN）');
@@ -2646,10 +2654,13 @@ function buildTestPy(doc){
     const vArgs = proc => '{'+procParams(p, proc).map(x=>pyStr(x.name)+': '+midOf(x)).join(', ')+'}';
     L.push('# -- '+jsArg(p.id)+': '+p.name+' ['+cls+'类]');
     if(cls==='C'){   // C 类只读：无执行原语，只验遥测 + 红线反向用例（清单内写过程 → READONLY；清单外过程 → UNKNOWN 白名单拒绝）
+      S.ok++;   // 遥测读取（放行）
       L.push('check('+pyStr(p.id+' 遥测读取')+', k.handle({"p": '+pyStr(p.id)+', "proc": "read_telemetry", "args": {}}))');
       const anyWrite = procs.find(x=>!/^(get|read|status)/.test(x));
+      S.readonly++;   // C 类红线 1 条（写过程 → READONLY；无写过程则清单外写 → UNKNOWN）
       if(anyWrite) L.push('check('+pyStr(p.id+'.'+anyWrite+' 写过程 → READONLY(红线)')+', k.handle({"p": '+pyStr(p.id)+', "proc": '+pyStr(anyWrite)+', "args": '+vArgs(anyWrite)+'}), "READONLY")');
       else L.push('check('+pyStr(p.id+' 清单外写过程 write → UNKNOWN(白名单,红线)')+', k.handle({"p": '+pyStr(p.id)+', "proc": "write", "args": {}}), "UNKNOWN")');
+      S.whitelist++;
       L.push('check('+pyStr(p.id+'.__not_in_manifest__ 清单外过程 → UNKNOWN(白名单)')+', k.handle({"p": '+pyStr(p.id)+', "proc": "__not_in_manifest__", "args": {}}), "UNKNOWN")');
       return;
     }
@@ -2659,26 +2670,31 @@ function buildTestPy(doc){
       const argWith = v => { const m = {}; procParams(p, proc).forEach(x=>{ m[x.name]=midOf(x); }); m[pm.name]=v;
         return '{'+Object.keys(m).map(k=>pyStr(k)+': '+m[k]).join(', ')+'}'; };
       const call = 'k.handle({"p": '+pyStr(p.id)+', "proc": '+pyStr(proc)+', "args": ';
+      S.rangeParam += 2;   // 每参数下限/上限各 1 条
       L.push('check('+pyStr(p.id+'.'+pm.name+' 越界下限 '+(pm.min-1)+' → RANGE')+', '+call+argWith(pm.min-1)+'}), "RANGE")');
       L.push('check('+pyStr(p.id+'.'+pm.name+' 越界上限 '+(pm.max+1)+' → RANGE')+', '+call+argWith(pm.max+1)+'}), "RANGE")');
       L.push('k.PERIPHERALS['+pyStr(p.id)+'].last_call.clear()  # 成功用例前清零，避免同过程参数连发误撞速率限制');
+      S.ok++;   // 正常值放行
       L.push('check('+pyStr(p.id+'.'+pm.name+' 正常值 '+mid)+', '+call+argWith(mid)+'}))');
     });
-    procs.forEach(x=>{ if(procParams(p, x).length) L.push('check('+pyStr(p.id+'.'+x+' 缺必传参数 → RANGE')+', k.handle({"p": '+pyStr(p.id)+', "proc": '+pyStr(x)+', "args": {}}), "RANGE")'); });
+    procs.forEach(x=>{ if(procParams(p, x).length){ S.rangeMissing++; L.push('check('+pyStr(p.id+'.'+x+' 缺必传参数 → RANGE')+', k.handle({"p": '+pyStr(p.id)+', "proc": '+pyStr(x)+', "args": {}}), "RANGE")'); } });
     (p.rules||[]).filter(r=>r.type==='state_guard' && r.proc && (r.allowed||[]).length).forEach(r=>{
       const bad = (p.states||[]).find(s=>!(r.allowed||[]).includes(s));
       if(!bad) return;
+      S.state++;   // 与 value_guard 合计进「状态/条件违规」
       L.push('k.PERIPHERALS['+pyStr(p.id)+'].state = '+pyStr(bad));
       L.push('check('+pyStr(p.id+'.'+r.proc+' @状态 '+bad)+', k.handle({"p": '+pyStr(p.id)+', "proc": '+pyStr(r.proc)+', "args": '+vArgs(r.proc)+'}), "STATE")');
       L.push('k.PERIPHERALS['+pyStr(p.id)+'].state = '+pyStr((p.states||[''])[0]||''));
     });
     (p.rules||[]).filter(r=>r.type==='rate_limit' && r.proc).forEach(r=>{
+      S.rate++;
       L.push('k.PERIPHERALS['+pyStr(p.id)+'].last_call.clear()');
       L.push('k.handle({"p": '+pyStr(p.id)+', "proc": '+pyStr(r.proc)+', "args": '+vArgs(r.proc)+'})  # 第一次放行');
       L.push('check('+pyStr(p.id+'.'+r.proc+' 间隔<'+(r.min_ms||0)+'ms → RATE')+', k.handle({"p": '+pyStr(p.id)+', "proc": '+pyStr(r.proc)+', "args": '+vArgs(r.proc)+'}), "RATE")');
       L.push('k.PERIPHERALS['+pyStr(p.id)+'].last_call.clear()');
     });
     (p.rules||[]).filter(r=>r.type==='mutex' && r.proc && (r.blocked_by||[]).length).forEach(r=>{
+      S.mutex++;
       const rst = r.reset_state || (p.states||['idle'])[0];
       const badState = (p.states||[]).find(s=>s!==rst) || 'running';
       L.push('k.PERIPHERALS['+pyStr(p.id)+'].state = '+pyStr(badState));
@@ -2697,14 +2713,18 @@ function buildTestPy(doc){
       if(!ok2){ L.push('# 跳过 '+jsArg(p.id)+'.'+r.proc+' 参数条件注入：范围内无违规值'); return; }
       const badState = (p.states||[]).find(s=>s!==r.requires_state);
       if(!badState){ L.push('# 跳过 '+jsArg(p.id)+'.'+r.proc+' 参数条件注入：无可用违规状态'); return; }
+      S.state++;
       L.push('k.PERIPHERALS['+pyStr(p.id)+'].state = '+pyStr(badState));
       L.push('check('+pyStr(p.id+'.'+r.proc+' '+r.param+op+lim+' @状态 '+badState+' → STATE')+', k.handle({"p": '+pyStr(p.id)+', "proc": '+pyStr(r.proc)+', "args": '+(()=>{ const m={}; procParams(p,r.proc).forEach(x=>{ m[x.name]=midOf(x); }); m[r.param]=v; return '{'+Object.keys(m).map(k=>pyStr(k)+': '+m[k]).join(', ')+'}'; })()+'}), "STATE")');
       L.push('k.PERIPHERALS['+pyStr(p.id)+'].state = '+pyStr((p.states||[''])[0]||''));
     });
+    S.whitelist++;
     L.push('check('+pyStr(p.id+'.__not_in_manifest__ 清单外过程 → UNKNOWN(白名单)')+', k.handle({"p": '+pyStr(p.id)+', "proc": "__not_in_manifest__", "args": {}}), "UNKNOWN")');
+    S.ok++;   // 遥测读取（放行）
     L.push('check('+pyStr(p.id+' 遥测读取')+', k.handle({"p": '+pyStr(p.id)+', "proc": "read_telemetry", "args": {}}))');
     L.push('');
   });
+  S.deviceUnknown++;
   L.push('check("未知外设 → UNKNOWN", k.handle({"p": "__nope__", "proc": "x", "args": {}}), "UNKNOWN")');
   L.push('');
   L.push('failed = [r for r in results if not r[1]]');
@@ -2713,7 +2733,15 @@ function buildTestPy(doc){
   L.push('print("----")');
   L.push('print("通过 %d/%d" % (len(results)-len(failed), len(results)))');
   L.push('sys.exit(1 if failed else 0)');
-  return L.join('\n')+'\n';
+  return {text: L.join('\n')+'\n', stats: S};
+}
+/* 产物正文出处（zip 内 test_injection.py 即此文本） */
+function buildTestPy(doc){
+  return testInjectionBody(doc).text;
+}
+/* 报告 §6 用例统计出处：与 test_injection.py 同一次生成逐条计数，保证报告数字 = 实际用例数 */
+function testInjectionStats(doc){
+  return testInjectionBody(doc).stats;
 }
 /* ---- 无硬件全栈演练（真实加载生成的 MCP 桥接 + 固件主循环） ---- */
 function buildLoopbackPy(doc){
@@ -2838,6 +2866,7 @@ function buildReportMd(doc){
   L.push('');
   L.push('| 项目 | 选择 |');
   L.push('|---|---|');
+  L.push('| 目标主控 | '+deviceMcuLine(doc.device)+' |');   // 与 firmware_prompt.md「目标主控」同一出处
   L.push('| 产品形态 | '+reqText('arch', r.arch)+' |');
   L.push('| 供电方式 | '+reqText('power', r.power)+' |');
   L.push('| 无线通信 | '+reqText('wireless', r.wireless)+' |');
@@ -2894,6 +2923,9 @@ function buildReportMd(doc){
   const cList = doc.peripherals.filter(p=>p.class==='C');
   L.push('');
   L.push('**红线外设（C 类，AI 只读）**：'+(cList.length?cList.map(p=>p.name+'（'+((p.interlocks||[]).join('；')||'互锁待落实')+'）').join('；'):'无'));
+  const unevalRpt = doc.peripherals.filter(p=>p.evaluated===false);   // 与 firmware_prompt.md / README 同一口径的未评估说明
+  if(unevalRpt.length) L.push('');
+  if(unevalRpt.length) L.push('⚠ 未完成三问评估（可逆性/时间尺度/可观察性）：'+unevalRpt.map(p=>p.name+'（'+jsArg(p.id)+'）').join('、')+' —— 生成时已按 **B 类保守处理**（受限可写 + 约束下沉）；完成评估后请回工具重新生成再调整。');
   L.push('');
   L.push('## 5. 安全规则清单（固件自动执行）');
   L.push('');
@@ -2907,26 +2939,24 @@ function buildReportMd(doc){
   L.push('');
   L.push('## 6. 验证清单');
   L.push('');
-  let nRange=0, nState=0, nRate=0, nMutex=0, nReadonly=0, nOk=0;
-  doc.peripherals.forEach(p=>{
-    nRange += (p.params||[]).length*2; nOk += (p.params||[]).length + 1;
-    nState += (p.rules||[]).filter(x=>x.type==='state_guard').length + (p.rules||[]).filter(x=>x.type==='value_guard').length;
-    nRate += (p.rules||[]).filter(x=>x.type==='rate_limit').length;
-    nMutex += (p.rules||[]).filter(x=>x.type==='mutex').length;
-    if(p.class==='C') nReadonly++;
-  });
-  L.push('自动生成的故障注入用例（`test_injection.py`）：');
+  /* 用例统计与 test_injection.py 同一次生成逐条计数（testInjectionStats）：
+     此前的静态公式漏计「缺必传参数」RANGE、误计 C 类外设的参数用例（C 类不生成参数用例），报告数字与实际测试对不上 */
+  const ts = testInjectionStats(doc);
+  const tsTotal = ts.rangeParam + ts.rangeMissing + ts.state + ts.rate + ts.mutex + ts.readonly + ts.ok + ts.whitelist + ts.deviceUnknown;
+  L.push('自动生成的故障注入用例（`test_injection.py`，共 **'+tsTotal+'** 条，与本报告同包交付、数字逐条对应）：');
   L.push('');
   L.push('| 类型 | 用例数 | 期望 |');
   L.push('|---|---|---|');
-  L.push('| 参数越界 | '+nRange+' | RANGE 拒绝 |');
-  L.push('| 状态/条件违规 | '+nState+' | STATE 拒绝 |');
-  L.push('| 超速调用 | '+nRate+' | RATE 拒绝 |');
-  L.push('| 互斥违规 | '+nMutex+' | MUTEX 拒绝 |');
-  L.push('| C 类红线（写/清单外） | '+nReadonly+' | READONLY 或 UNKNOWN 拒绝 |');
-  L.push('| 正常路径+遥测 | '+nOk+' | 放行 |');
-  L.push('| 清单外过程（每外设 1 条） | '+(doc.peripherals.length?doc.peripherals.length:0)+' | UNKNOWN 拒绝 |');
-  L.push('| 未知外设 | 1 | UNKNOWN 拒绝 |');
+  L.push('| 参数越界 | '+ts.rangeParam+' | RANGE 拒绝 |');
+  L.push('| 缺必传参数 | '+ts.rangeMissing+' | RANGE 拒绝 |');
+  L.push('| 状态/条件违规 | '+ts.state+' | STATE 拒绝 |');
+  L.push('| 超速调用 | '+ts.rate+' | RATE 拒绝 |');
+  L.push('| 互斥违规 | '+ts.mutex+' | MUTEX 拒绝 |');
+  L.push('| C 类红线（写/清单外） | '+ts.readonly+' | READONLY 或 UNKNOWN 拒绝 |');
+  L.push('| 正常路径+遥测 | '+ts.ok+' | 放行 |');
+  L.push('| 清单外过程（每外设 1 条） | '+ts.whitelist+' | UNKNOWN 拒绝 |');
+  L.push('| 未知外设 | '+ts.deviceUnknown+' | UNKNOWN 拒绝 |');
+  L.push('| **合计** | **'+tsTotal+'** | 全部按期望拦截/放行 |');
   L.push('');
   L.push('### 本地验证（无需硬件，依次执行）');
   L.push('');
@@ -2975,7 +3005,10 @@ function buildReadmeMd(doc, cfg){
   L.push('# '+ds(state.name||'未命名产品')+' — 产物包上手指南');
   L.push('');
   L.push('> 本包由「硬件选型与BOM工具」生成（schema `'+doc.schema+'`）。外设分级: **A 可控 '+cA+'** / **B 受限 '+cB+'** / **C 只读 '+cC+'**。');
-  L.push('> 安全模型: **能力全部暴露给 AI，约束全部下沉到 AI 够不着的地方（Safety Kernel），观察全部打开**。');
+  const unevalRd = doc.peripherals.filter(p=>p.evaluated===false);   // 与 prompt/报告同口径：未评估外设按 B 类保守处理，需明示
+  L.push('> 安全模型: **能力全部暴露给 AI，约束全部下沉到 AI 够不着的地方（Safety Kernel），观察全部打开**。'
+    +(unevalRd.length ? '\n> ⚠ 未完成三问评估（可逆性/时间尺度/可观察性）：'+unevalRd.map(p=>p.name+'（'+jsArg(p.id)+'）').join('、')
+      +' —— 已按 **B 类保守处理**（受限可写 + 约束下沉），计入上面的 B 类数量；完成评估后请回工具重新生成。' : ''));
   L.push('> 包内文件名全部为 ASCII（兼容 macOS unzip 等对 UTF-8 文件名不友好的解压工具）；中文标题与文件内容不受影响。');
   L.push('');
   L.push('## 5 分钟跑通（无需硬件）');
@@ -3034,7 +3067,8 @@ function buildReadmeMd(doc, cfg){
   L.push('');
   L.push('## 排错');
   L.push('');
-  L.push('- `loopback_demo.py` 报缺 `mcp` 包 → 只需 Python 3.8+，桥接在无 SDK 环境会打印降级说明但不崩');
+  // 事实校准: loopback_demo.py 内置 mcp/serial 桩模块（先注入再 import mcp_server），纯标准库即可跑，从不报缺 mcp；需要 pip install 的是直接运行 mcp_server.py / mcp_chain_verify 的场景
+  L.push('- `loopback_demo.py` 只需 Python 3.8+ 标准库（内置 `mcp`/`serial` 桩，无需安装任何包）；直接运行 `mcp_server.py` 或接真实硬件时才需要 `pip install mcp pyserial`');
   L.push('- 串口打不开 → 改 `mcp_server.py` 头部 `PORT`（macOS 形如 `/dev/cu.usbserial-*`，Windows `COM3`）');
   L.push('- 内核拒绝指令 → 看返回的 `reason` 字段：那是规则在教你边界在哪');
   L.push('');
@@ -3049,7 +3083,8 @@ function renderCodegen(){
   const mcu = (state.slots||[]).find(s=>s.key==='mcu' && !s.skip);
   const mcuName = mcu && DBMAP[mcu.selected] ? DBMAP[mcu.selected].name : '（第 3 步未选主控）';
   const counts = {A:0,B:0,C:0};
-  // 未评估外设: manifest 里 class 已归一为 B（保守），真相在 evaluated=false —— 这里据此真实提示（此前按 class 计数恒为 0, 是死代码）
+  doc.peripherals.forEach(p=>{ const c=clsEff(p); if(counts[c]!=null) counts[c]++; });   // 真实计数（此前恒显示 0/0/0）
+  // 未评估外设: manifest 里 class 已归一为 B（保守），真相在 evaluated=false —— 这里据此真实提示
   const unevaluated = doc.peripherals.filter(p=>p.evaluated===false);
   const tabs = Object.keys(arts).map(k=>'<div class="chk'+(cgTab===k?' on':'')+'" role="button" tabindex="0" aria-pressed="'+(cgTab===k)+'" onclick="app.cgTabSet(\''+k+'\')">'+arts[k].label+'</div>').join('');
   const cur = arts[cgTab] || arts.kernel;
@@ -3063,14 +3098,14 @@ function renderCodegen(){
   +perWarn
   +warnUnknown
   +'<div class="kv" style="margin-top:6px"><div class="k">主控</div><div>'+esc(mcuName)+'</div>'
-  +'<div class="k">外设统计</div><div>A 类 '+counts.A+' ｜ B 类 '+counts.B+' ｜ C 类 '+counts.C+'（C 类不生成执行工具）</div>'
+  +'<div class="k">外设统计</div><div>A 类 '+counts.A+' ｜ B 类 '+counts.B+' ｜ C 类 '+counts.C+'（C 类不生成执行工具）'+(unevaluated.length?'，其中 '+unevaluated.length+' 个未完成三问评估按 B 类保守':'')+'</div>'
   +'<div class="k">串口</div><div style="display:flex;gap:8px;flex-wrap:wrap"><input type="text" style="max-width:200px" value="'+esc(cfg.port)+'" onchange="app.cgSet(\'port\',this.value)"><input type="number" style="max-width:120px" value="'+cfg.baud+'" onchange="app.cgSet(\'baud\',this.value)"></div></div></div>'
   +'<div class="card"><div class="dbtools">'+tabs+'<div class="spacer"></div>'
   +'<button class="btn primary" onclick="app.cgZip()"'+disBtn+'>🗜 打包下载 (zip)（推荐）</button>'
   +'<button class="btn" onclick="app.cgDownload()">📥 下载当前</button>'
   +'<button class="btn" onclick="app.cgDownloadAll()"'+disBtn+'>📥 下载全部 ('+Object.keys(arts).length+' 个文件)（易被浏览器拦截）</button>'
   +'<button class="btn" onclick="app.cgCopy()">📋 复制当前页签</button>'
-  +'<button class="btn primary" onclick="app.cgCopyAll()"'+disBtn+' title="firmware_prompt.md + manifest.json + README.md + 主控摘要，不含 zip 二进制">📋 复制完整交付上下文（推荐）</button>'
+  +'<button class="btn primary" onclick="app.cgCopyAll()"'+disBtn+' title="firmware_prompt.md + '+esc(arts.manifest.file)+' + README.md + 主控摘要，不含 zip 二进制">📋 复制完整交付上下文（推荐）</button>'
   +(noPer?'<button class="btn" onclick="app.goto(7)">→ 去第 8 步 Manifest 定义外设</button>':'')+'</div>'
   +'<div class="hint" style="margin-bottom:6px">'+cur.label+' → <b>'+esc(cur.file)+'</b>（'+cur.text.split('\n').length+' 行）｜ 💡 推荐切到「AI 实现提示词 (Claude Code)」页签单独复制，或一键「复制完整交付上下文」（firmware_prompt.md + '+esc(arts.manifest.file)+' + README.md + 主控摘要，<b>不含 zip 二进制</b>，直接粘贴给 Claude Code 即可开工）</div>'
   +'<textarea id="cgView" readonly style="min-height:420px;font-family:Menlo,monospace;font-size:12px">'+esc(cur.text)+'</textarea></div>'
@@ -3082,7 +3117,7 @@ function renderCodegen(){
   +(isLinuxMcu()
     ? '3️⃣ 把 <b>safety_kernel.py</b> 部署为主控本机服务（CPython，systemd 守护）<br>'
     : '3️⃣ 把 <b>safety_kernel.py</b> 刷入开发板（MicroPython 固件，mpremote / Thonny）<br>')
-  +'4️⃣ 把 <b>firmware_prompt.md</b> + manifest.json 发给 Claude Code，完成 L1 驱动与剩余约束<br>'
+  +'4️⃣ 把 <b>firmware_prompt.md</b> + '+esc(arts.manifest.file)+' 发给 Claude Code，完成 L1 驱动与剩余约束<br>'
   +'5️⃣ 主机 <code>pip install mcp pyserial</code>，改 mcp_server.py 串口；把「Claude 注册片段」合并到配置（macOS: <code>~/Library/Application Support/Claude/claude_desktop_config.json</code>），或用 Claude Code：<code>claude mcp add 设备名 -- python3 /绝对路径/mcp_server.py</code><br>'
   +'6️⃣ 开始用自然语言安全控制硬件</div></div>';
 }
