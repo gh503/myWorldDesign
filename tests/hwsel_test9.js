@@ -30,7 +30,7 @@ ok(lb.includes('import mcp_server as bridge'), '真实 import MCP 桥接');
 ok(lb.includes('subprocess.Popen'), '固件子进程拉起');
 ok(lb.includes('sys.modules["serial"]'), '假 serial 注入');
 ok(lb.includes('sys.modules["mcp.server.fastmcp"]'), '假 mcp 注入');
-ok(lb.includes('charger_ic 写过程(经MCP桥) → READONLY'), 'C类确定性校验');
+ok(lb.includes('charger_ic 清单外写过程(经MCP桥) → UNKNOWN(白名单)'), 'C类确定性校验');   // 示例外设 C 类无清单内写过程 → 白名单 UNKNOWN（有写过程时为 READONLY）
 ok(lb.includes('pwm_ch1.freq_hz 越界上限(经MCP桥) → RANGE'), 'RANGE 确定性校验');
 ok(lb.includes('bridge.mcp.tools[_t]()'), 'MCP 工具真实调用');
 ok(lb.includes('demo('), '示范序列');

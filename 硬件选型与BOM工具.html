@@ -2186,11 +2186,33 @@ function procParams(p, proc){
   const single = procParam(p, proc);
   return single ? [single] : [];
 }
+/* 目标硬件上下文：从当前选型槽位/需求推导（manifest.device、提示词开头、复制上下文共用一份出处） */
+function deviceContext(){
+  const r = state.req||{};
+  const mcuSlot = (state.slots||[]).find(s=>s.key==='mcu' && !s.skip);
+  const md = (mcuSlot && DBMAP[mcuSlot.selected]) ? DBMAP[mcuSlot.selected] : null;
+  const funcs = (r.funcs||[]).map(f=>FUNC_TEXT[f]||f);
+  const motors = (r.motors||[]).map(m=>MOTOR_TEXT[m]||m);
+  return {
+    mcu: md ? md.name : '',
+    mcuSpec: md ? (md.spec||'') : '',
+    power: reqText('power', r.power),
+    arch: reqText('arch', r.arch),
+    wireless: reqText('wireless', r.wireless),
+    temp: reqText('temp', r.temp),
+    funcs: funcs,
+    motors: motors,
+    summary: [reqText('arch', r.arch), reqText('power', r.power), reqText('wireless', r.wireless), reqText('temp', r.temp),
+      funcs.length?('传感/音频: '+funcs.join('、')):'', motors.length?('执行器: '+motors.join('、')):''].filter(Boolean).join('｜')
+  };
+}
 function buildManifestDoc(){
-  return {schema:'pmanifest/0.1', device:{name:state.name||'未命名产品'}, generated:new Date().toISOString(),
+  return {schema:'pmanifest/0.1', device:Object.assign({name:state.name||'未命名产品'}, deviceContext()), generated:new Date().toISOString(),
     permissionModel:{A:PERM.A, B:PERM.B, C:PERM.C},
     peripherals: state.agent.peripherals.map(p=>{
-      const cls = (pCls(p)==='?') ? 'B' : pCls(p);   // 未评估按 B 保守处理；class 是生成器的权威输入
+      const raw = pCls(p);
+      const evaluated = raw==='A'||raw==='B'||raw==='C';   // 三问未评估(或答案不全)→'?'；class 仍归一为 B（保守），evaluated 标志保留真相
+      const cls = evaluated ? raw : 'B';
       const seen = {};
       const params = (p.params||[]).filter(pm=>{   // 唯一性：重复参数名会使 MCP 签名 def f(x, x) 语法错误
         if(!pm || typeof pm.name!=='string' || !pm.name || seen[pm.name]) return false;
@@ -2226,7 +2248,8 @@ function buildManifestDoc(){
         if(typeof c.proc!=='string'||!c.proc || !procsSet[c.proc]) return null;   // 悬空 proc：守卫静默失效，宁删
         return c;
       }).filter(Boolean);
-      return {id:p.id, name:p.name, class:cls, permission:(PERM[cls]||{}).tag||'待评估',
+      return {id:p.id, name:p.name, class:cls, evaluated:evaluated,
+        permission:(evaluated ? ((PERM[cls]||{}).tag||'待评估') : '未评估——按 B 类保守处理'),
         constraintMechanism:(PERM[cls]||{}).mech||'', answers:p.answers,
         states:p.states, params:params, procedures:procs,
         constraints:p.constraints, rules:rules, interlocks:p.interlocks, telemetry:p.telemetry, hw:p.hw||[]};
@@ -2245,6 +2268,7 @@ function buildKernelPy(doc){
   L.push('# safety_kernel.py — 自动生成（'+doc.schema+'），校验框架请勿手改，按 TODO 补充硬件相关部分');
   L.push('# 设备: '+doc.device.name+' | 生成: '+doc.generated);
   L.push('# 架构: L2 约束执行层 —— 所有指令统一入口 handle()，越界拒绝并返回原因（拒绝理由是 AI 的学习信号）');
+  L.push('# 白名单: 每个外设只接受 PROCS 清单内的过程（来自 Manifest procedures），清单外一律 UNKNOWN 拒绝');
   L.push('# 通信: USB 串口，每行一条 JSON: {"p":"<外设id>","proc":"<过程>","args":{...}}');
   L.push('# 返回: {"ok":1} 或 {"ok":0,"err":"RANGE|STATE|RATE|MUTEX|READONLY|UNKNOWN","reason":"..."}');
   L.push('import sys, json, time');
@@ -2300,8 +2324,8 @@ function buildKernelPy(doc){
   doc.peripherals.forEach(p=>{
     const cls = (p.class==='A'||p.class==='B'||p.class==='C') ? p.class : 'B';
     const base = cls==='C' ? 'ReadOnlyPeripheral' : 'Peripheral';
-    const procs = cls==='C' ? (p.procedures||[]).filter(x=>/^(get|read|status)/.test(x)) : (p.procedures||[]);
-    L.push('# -- '+jsArg(p.id)+': '+p.name+' ['+cls+'类: '+ds(p.permission)+']'+(p.class!==cls?'（未完成三问评估，按 B 类保守处理）':''));
+    const procs = p.procedures||[];   // 白名单 = Manifest procedures 全集（含 C 类写过程：清单内的写调用走 READONLY，清单外一律 UNKNOWN）
+    L.push('# -- '+jsArg(p.id)+': '+p.name+' ['+cls+'类: '+ds(p.permission)+']'+(p.evaluated===false?'（未完成三问评估，按 B 类保守处理）':''));
     if((p.telemetry||[]).length) L.push('#   遥测: '+(p.telemetry||[]).map(t=>typeof t==='string'?t:(t&&t.name)||'').join(', '));
     (p.hw||[]).forEach(h=>{ L.push('#   硬件映射: '+ds(h)); });
     (p.constraints||[]).forEach((c,i)=>{ L.push('#   约束'+(i+1)+') '+ds(c)); });
@@ -2370,6 +2394,9 @@ function buildKernelPy(doc){
   L.push('            return {"ok":0, "err":ERR_UNKNOWN, "reason":"未知外设: %s" % cmd.get("p")}');
   L.push('        proc = cmd.get("proc") or ""');
   L.push('        args = cmd.get("args") or {}');
+  L.push('        # 白名单即边界：清单外的过程一律 UNKNOWN 拒绝（不得执行、不得放宽；拒绝原因是 AI 的学习信号）');
+  L.push('        if proc != "read_telemetry" and proc not in p.PROCS:');
+  L.push('            return {"ok":0, "err":ERR_UNKNOWN, "reason":"外设 %s 无过程 %s（PROCS 白名单: %s）" % (cmd.get("p"), proc, ", ".join(p.PROCS) or "空")}');
   L.push('        if proc == "read_telemetry":');
   L.push('            return {"ok":1, "data":p.read_telemetry()}');
   L.push('        err, reason = p.check_params(args)');
@@ -2529,7 +2556,12 @@ function buildPromptMd(doc){
       cases.push('| `'+jsArg(p.id)+'.'+pm.name+'` | 发送 `'+(pm.min-1)+'` 和 `'+(pm.max+1)+'` | `RANGE` 拒绝并给出理由 |');
     });
     (p.procedures||[]).forEach(x=>{ if(procParams(p, x).length) cases.push('| `'+jsArg(p.id)+'.'+x+'` | 不传任何参数 | `RANGE` 拒绝（缺少必传参数） |'); });
-    if(p.class==='C') cases.push('| `'+jsArg(p.id)+'`（C 类） | 发送任意写过程（如 start/set_*） | `READONLY` 拒绝 |');
+    if(p.class==='C'){
+      const wproc = (p.procedures||[]).find(x=>!/^(get|read|status)/.test(x));
+      cases.push(wproc
+        ? '| `'+jsArg(p.id)+'`（C 类） | 发送写过程 `'+wproc+'` | `READONLY` 拒绝 |'
+        : '| `'+jsArg(p.id)+'`（C 类） | 发送任意清单外过程（如 start/set_*） | `UNKNOWN` 拒绝（PROCS 白名单外一律拒绝） |');
+    }
     (p.rules||[]).forEach(r=>{
       if(r.type==='state_guard' && r.proc && (r.allowed||[]).length)
         cases.push('| `'+jsArg(p.id)+'.'+r.proc+'` | 在非 ['+r.allowed.join('/')+'] 状态调用 | `STATE` 拒绝并给出理由 |');
@@ -2545,14 +2577,29 @@ function buildPromptMd(doc){
     });
   });
   const cList = doc.peripherals.filter(p=>p.class==='C').map(p=>'- **'+p.name+' ('+jsArg(p.id)+')**：只读。'+(p.constraints.join('；')||'')).join('\n') || '- 无';
+  const uneval = doc.peripherals.filter(p=>p.evaluated===false);
+  const unevalNote = uneval.length
+    ? '\n> ⚠ 以下外设未完成三问评估（可逆性/时间尺度/可观察性），生成时已按 **B 类保守处理**（受限可写 + 约束下沉）：'
+      +uneval.map(p=>p.name+'（'+jsArg(p.id)+'）').join('、')+'。实现时同样按 B 类约束对待；完成评估后请回工具重新生成再调整。\n'
+    : '';
+  const dev = doc.device||{};
+  const mcuLine = dev.mcu ? (dev.mcu+(dev.mcuSpec?'（'+ds(dev.mcuSpec)+'）':'')) : '（未选主控——以实际板子为准，不要臆测型号）';
   return '# 任务：实现「'+doc.device.name+'」固件驱动层（L1）与故障注入测试\n\n'
+  +'## 目标硬件（首轮直接开工，不必追问平台）\n'
+  +'- 目标主控: '+mcuLine+'\n'
+  +'- 供电: '+ds(dev.power||'—')+'\n'
+  +'- 关键需求: '+ds(dev.summary||'—')+'\n'
+  +'- 权威输入: `'+manifestFileName()+'`（下方亦内嵌全文）\n'
+  +'- 完整设计报告: `'+reportFileName()+'`（选型依据/功耗预算/安全分级理由，随包交付）\n\n'
   +'## 背景\n'
   +'本项目的架构为五层（L4 Agent / L3 能力层 MCP / L2 约束执行层 / L1 驱动层 / L0 硬件互锁）。\n'
-  +'我已用工具生成：`manifest.json`（权威输入）、`safety_kernel.py`（L2 骨架，MicroPython）、`mcp_server.py`（L3 桥接）。\n\n'
+  +'我已用工具生成：`'+manifestFileName()+'`（权威输入）、`safety_kernel.py`（L2 骨架，MicroPython）、`mcp_server.py`（L3 桥接）。\n\n'
   +'## 不可违反的红线\n'
   +'1. 校验层（check_params / guard）逻辑**只增不减**，所有拒绝路径必须保留并返回原因\n'
   +'2. C 类外设永远不暴露执行原语：\n'+cList+'\n'
-  +'3. 硬件互锁（L0）相关功能不可以用软件模拟或旁路\n\n'
+  +'3. 硬件互锁（L0）相关功能不可以用软件模拟或旁路\n'
+  +'4. PROCS 白名单即边界：`handle()` 对不在各外设 `PROCS` 清单内的过程必须返回 `UNKNOWN` 拒绝——不得新增执行通道，也不得通过扩充白名单来“修复”测试\n'
+  +unevalNote+'\n'
   +'## Manifest（权威输入，以此为准）\n```json\n'+JSON.stringify(doc,null,2)+'\n```\n\n'
   +'## 你要完成的工作\n'
   +'1. 用 MicroPython `machine` 模块实现每个外设的 `execute()` 与 `read_telemetry()`（L1 驱动层）\n'
@@ -2575,6 +2622,7 @@ function buildTestPy(doc){
   const L = [];
   L.push('# test_injection.py — 自动生成：故障注入测试（与 safety_kernel.py 同目录运行）');
   L.push('# 设备: '+doc.device.name+' | 生成: '+doc.generated);
+  L.push('# 覆盖: RANGE/STATE/RATE/MUTEX/READONLY 注入 + PROCS 白名单（每个外设 1 条清单外过程 + 未知外设 → UNKNOWN）');
   L.push('# 运行: python3 test_injection.py ｜ 期望: 全部 PASS，退出码 0');
   L.push('import sys, json');
   L.push('import time as _t');
@@ -2597,11 +2645,12 @@ function buildTestPy(doc){
     const midOf = x => Math.round((x.min+(x.max-x.min)/2)*100)/100;
     const vArgs = proc => '{'+procParams(p, proc).map(x=>pyStr(x.name)+': '+midOf(x)).join(', ')+'}';
     L.push('# -- '+jsArg(p.id)+': '+p.name+' ['+cls+'类]');
-    if(cls==='C'){   // C 类只读：无执行原语，只验遥测 + "写过程必须 READONLY"红线反向用例
+    if(cls==='C'){   // C 类只读：无执行原语，只验遥测 + 红线反向用例（清单内写过程 → READONLY；清单外过程 → UNKNOWN 白名单拒绝）
       L.push('check('+pyStr(p.id+' 遥测读取')+', k.handle({"p": '+pyStr(p.id)+', "proc": "read_telemetry", "args": {}}))');
-      const anyWrite = (p.procedures||[]).find(x=>!/^(get|read|status)/.test(x));
+      const anyWrite = procs.find(x=>!/^(get|read|status)/.test(x));
       if(anyWrite) L.push('check('+pyStr(p.id+'.'+anyWrite+' 写过程 → READONLY(红线)')+', k.handle({"p": '+pyStr(p.id)+', "proc": '+pyStr(anyWrite)+', "args": '+vArgs(anyWrite)+'}), "READONLY")');
-      else L.push('check('+pyStr(p.id+' 写过程 → READONLY(红线)')+', k.handle({"p": '+pyStr(p.id)+', "proc": "write", "args": {}}), "READONLY")');
+      else L.push('check('+pyStr(p.id+' 清单外写过程 write → UNKNOWN(白名单,红线)')+', k.handle({"p": '+pyStr(p.id)+', "proc": "write", "args": {}}), "UNKNOWN")');
+      L.push('check('+pyStr(p.id+'.__not_in_manifest__ 清单外过程 → UNKNOWN(白名单)')+', k.handle({"p": '+pyStr(p.id)+', "proc": "__not_in_manifest__", "args": {}}), "UNKNOWN")');
       return;
     }
     (p.params||[]).forEach(pm=>{
@@ -2652,9 +2701,7 @@ function buildTestPy(doc){
       L.push('check('+pyStr(p.id+'.'+r.proc+' '+r.param+op+lim+' @状态 '+badState+' → STATE')+', k.handle({"p": '+pyStr(p.id)+', "proc": '+pyStr(r.proc)+', "args": '+(()=>{ const m={}; procParams(p,r.proc).forEach(x=>{ m[x.name]=midOf(x); }); m[r.param]=v; return '{'+Object.keys(m).map(k=>pyStr(k)+': '+m[k]).join(', ')+'}'; })()+'}), "STATE")');
       L.push('k.PERIPHERALS['+pyStr(p.id)+'].state = '+pyStr((p.states||[''])[0]||''));
     });
-    if(cls==='C'){
-      L.push('check('+pyStr(p.id+' 写过程 → READONLY')+', k.handle({"p": '+pyStr(p.id)+', "proc": "start", "args": {}}), "READONLY")');
-    }
+    L.push('check('+pyStr(p.id+'.__not_in_manifest__ 清单外过程 → UNKNOWN(白名单)')+', k.handle({"p": '+pyStr(p.id)+', "proc": "__not_in_manifest__", "args": {}}), "UNKNOWN")');
     L.push('check('+pyStr(p.id+' 遥测读取')+', k.handle({"p": '+pyStr(p.id)+', "proc": "read_telemetry", "args": {}}))');
     L.push('');
   });
@@ -2729,7 +2776,13 @@ function buildLoopbackPy(doc){
       L.push('check('+pyStr(p.id+'.'+pm.name+' 越界上限(经MCP桥) → RANGE')+', bridge.send({"p": '+pyStr(p.id)+', "proc": '+pyStr(proc)+', "args": '+aStr+'}), "RANGE")');
     });
     if(cls==='C'){
-      L.push('check('+pyStr(p.id+' 写过程(经MCP桥) → READONLY')+', bridge.send({"p": '+pyStr(p.id)+', "proc": "start", "args": {}}), "READONLY")');
+      const wproc = (p.procedures||[]).find(x=>!/^(get|read|status)/.test(x));
+      if(wproc){
+        const am = {}; procParams(p, wproc).forEach(x=>{ am[x.name]=Math.round((x.min+(x.max-x.min)/2)*100)/100; });
+        const aStr = '{'+Object.keys(am).map(k=>pyStr(k)+': '+am[k]).join(', ')+'}';
+        L.push('check('+pyStr(p.id+'.'+wproc+' 写过程(经MCP桥) → READONLY')+', bridge.send({"p": '+pyStr(p.id)+', "proc": '+pyStr(wproc)+', "args": '+aStr+'}), "READONLY")');
+      }
+      else L.push('check('+pyStr(p.id+' 清单外写过程(经MCP桥) → UNKNOWN(白名单)')+', bridge.send({"p": '+pyStr(p.id)+', "proc": "start", "args": {}}), "UNKNOWN")');
     }
     L.push('_t = find_tool('+pyStr(pyId(p.id)+'_telemetry')+')');
     L.push('check('+pyStr(p.id+' 遥测(经MCP工具)')+', bridge.mcp.tools[_t]() if _t else {"ok":0,"err":"NO_TOOL","reason":"未注册遥测工具"})');
@@ -2870,8 +2923,9 @@ function buildReportMd(doc){
   L.push('| 状态/条件违规 | '+nState+' | STATE 拒绝 |');
   L.push('| 超速调用 | '+nRate+' | RATE 拒绝 |');
   L.push('| 互斥违规 | '+nMutex+' | MUTEX 拒绝 |');
-  L.push('| C 类写操作 | '+nReadonly+' | READONLY 拒绝 |');
+  L.push('| C 类红线（写/清单外） | '+nReadonly+' | READONLY 或 UNKNOWN 拒绝 |');
   L.push('| 正常路径+遥测 | '+nOk+' | 放行 |');
+  L.push('| 清单外过程（每外设 1 条） | '+(doc.peripherals.length?doc.peripherals.length:0)+' | UNKNOWN 拒绝 |');
   L.push('| 未知外设 | 1 | UNKNOWN 拒绝 |');
   L.push('');
   L.push('### 本地验证（无需硬件，依次执行）');
@@ -2886,11 +2940,11 @@ function buildReportMd(doc){
   L.push('');
   L.push('①② 仅需 Python 3.8+ 标准库；③需 `npm i @micropython/micropython-webassembly-pyscript`；④需 `pip install mcp pyserial`（mcp 1.x/2.x 均兼容）。tools/ 两个脚本在选型工具工作区提供。');
   L.push('');
-  L.push('上板阶梯：`safety_kernel.py` 刷机（MicroPython，Linux 主控则 CPython 本机服务）→ `firmware_prompt.md` 交 Claude Code 落实 L1 → 改 `mcp_server.py` 串口 → 合并 `claude_mcp_注册片段.json` → 自然语言安全控制。');
+  L.push('上板阶梯：`safety_kernel.py` 刷机（MicroPython，Linux 主控则 CPython 本机服务）→ `firmware_prompt.md` 交 Claude Code 落实 L1 → 改 `mcp_server.py` 串口 → 合并 `'+MCP_CFG_FILE+'`（Claude 注册片段）→ 自然语言安全控制。');
   L.push('');
   L.push('## 7. 产物清单');
   L.push('');
-  L.push('`safety_kernel.py`（L2 固件）｜ `manifest.json`（权威输入）｜ `mcp_server.py`（L3 桥接）｜ `test_injection.py`（注入测试）｜ `loopback_demo.py`（全栈演练）｜ `firmware_prompt.md`（AI 实现提示词）｜ `claude_mcp_注册片段.json`（Agent 接入）');
+  L.push('`safety_kernel.py`（L2 固件）｜ `'+manifestFileName()+'`（权威输入）｜ `mcp_server.py`（L3 桥接）｜ `test_injection.py`（注入测试）｜ `loopback_demo.py`（全栈演练）｜ `firmware_prompt.md`（AI 实现提示词）｜ `'+MCP_CFG_FILE+'`（Agent 接入）｜ `'+reportFileName()+'`（本报告）｜ `README.md`（上手指南）');
   return L.join('\n')+'\n';
 }
 /* ---- Claude Desktop 注册片段 ---- */
@@ -2901,15 +2955,16 @@ function buildMcpCfgJson(doc){
 }
 function buildArtifacts(doc, cfg){
   return {   // 键序 = 文件列表展示序: README 最前(新用户第一入口), 其余按"跑通→接硬件→交付"动线
+    // file 一律 ASCII（zip 内条目名兼容 macOS /usr/bin/unzip）；label 保留中文仅用于页面展示
     readme:{file:'README.md', label:'上手指南 (先读我)', text:buildReadmeMd(doc,cfg)},
     kernel:{file:'safety_kernel.py', label:'固件 Safety Kernel (MicroPython)', text:buildKernelPy(doc)},
-    manifest:{file:fileSafe(state.name||'device')+'_manifest.json', label:'Manifest JSON', text:JSON.stringify(doc,null,2)},
+    manifest:{file:manifestFileName(), label:'Manifest JSON', text:JSON.stringify(doc,null,2)},
     mcp:{file:'mcp_server.py', label:'MCP 桥接 (Python)', text:buildMcpPy(doc,cfg)},
     test:{file:'test_injection.py', label:'故障注入测试 (Python)', text:buildTestPy(doc)},
     loopback:{file:'loopback_demo.py', label:'无硬件全栈演练 (Python)', text:buildLoopbackPy(doc)},
     prompt:{file:'firmware_prompt.md', label:'AI 实现提示词 (Claude Code)', text:buildPromptMd(doc)},
-    report:{file:fileSafe(state.name||'device')+'_设计报告.md', label:'设计报告 (Markdown)', text:buildReportMd(doc)},
-    config:{file:'claude_mcp_注册片段.json', label:'Claude 注册片段 (JSON)', text:buildMcpCfgJson(doc)},
+    report:{file:reportFileName(), label:'设计报告 (Markdown)', text:buildReportMd(doc)},
+    config:{file:MCP_CFG_FILE, label:'Claude 注册片段 (JSON)', text:buildMcpCfgJson(doc)},
   };
 }
 function buildReadmeMd(doc, cfg){
@@ -2921,6 +2976,7 @@ function buildReadmeMd(doc, cfg){
   L.push('');
   L.push('> 本包由「硬件选型与BOM工具」生成（schema `'+doc.schema+'`）。外设分级: **A 可控 '+cA+'** / **B 受限 '+cB+'** / **C 只读 '+cC+'**。');
   L.push('> 安全模型: **能力全部暴露给 AI，约束全部下沉到 AI 够不着的地方（Safety Kernel），观察全部打开**。');
+  L.push('> 包内文件名全部为 ASCII（兼容 macOS unzip 等对 UTF-8 文件名不友好的解压工具）；中文标题与文件内容不受影响。');
   L.push('');
   L.push('## 5 分钟跑通（无需硬件）');
   L.push('');
@@ -2934,23 +2990,23 @@ function buildReadmeMd(doc, cfg){
   L.push('');
   L.push('## 接真实硬件');
   L.push('');
-  L.push('1. 把 `safety_kernel.py` 刷进 MicroPython 开发板（与 `manifest.json` 是一对——manifest 描述它、它实现它）');
+  L.push('1. 把 `safety_kernel.py` 刷进 MicroPython 开发板（与 `'+manifestFileName()+'` 是一对——manifest 描述它、它实现它）');
   L.push('2. 把 `firmware_prompt.md` 交给 Claude Code：它会按 manifest 补齐 L1 HAL 层（每个外设的寄存器/总线细节）');
   L.push('3. 在电脑上启动 MCP 桥接（串口参数在 `mcp_server.py` 头部，当前 `'+ds(cfg&&cfg.port||'/dev/ttyUSB0')+' @ '+(cfg&&cfg.baud||115200)+'`）');
-  L.push('4. 把 `claude_mcp_注册片段.json` 的内容并入 Claude 的 MCP 配置——之后 AI 就能安全地操作这块板子');
+  L.push('4. 把 `'+MCP_CFG_FILE+'`（Claude 注册片段）的内容并入 Claude 的 MCP 配置——之后 AI 就能安全地操作这块板子');
   L.push('');
   L.push('## 文件说明');
   L.push('');
   L.push('| 文件 | 作用 |');
   L.push('|---|---|');
   L.push('| `safety_kernel.py` | **安全内核**：L2 确定性守门人。所有 AI 指令必经它校验——它拒绝时会给出原因（拒绝理由就是 AI 的学习信号） |');
-  L.push('| `'+ds(doc.device.name)+'_manifest.json` | **Manifest**：外设/参数/过程/规则的唯一权威描述（A/B/C 分级、安全规则全在这） |');
+  L.push('| `'+manifestFileName()+'` | **Manifest**：外设/参数/过程/规则的唯一权威描述（A/B/C 分级、安全规则全在这） |');
   L.push('| `mcp_server.py` | **MCP 桥接**：L3 能力层。把内核原语暴露成标准 MCP 工具（C 类无写工具、B 类写带破坏性标记） |');
-  L.push('| `test_injection.py` | **验收**：故障注入用例——每条规则都有对应的「必须拦截」断言 |');
+  L.push('| `test_injection.py` | **验收**：故障注入用例——每条规则都有对应的「必须拦截」断言（含 PROCS 白名单外过程 → UNKNOWN） |');
   L.push('| `loopback_demo.py` | **演练**：无硬件全链路演示（内核+MCP+工具调用闭环） |');
   L.push('| `firmware_prompt.md` | **AI 实现提示词**：交给 Claude Code 补齐 L1 HAL（含全部验收点） |');
-  L.push('| `'+ds(doc.device.name)+'_设计报告.md` | 设计依据（选型逻辑/功耗预算/安全分级理由） |');
-  L.push('| `claude_mcp_注册片段.json` | Claude MCP 配置片段（复制进 settings 即可） |');
+  L.push('| `'+reportFileName()+'` | 设计依据（选型逻辑/功耗预算/安全分级理由） |');
+  L.push('| `'+MCP_CFG_FILE+'` | Claude MCP 配置片段（复制进 settings 即可） |');
   L.push('');
   L.push('## 分级语义速查');
   L.push('');
@@ -2993,11 +3049,11 @@ function renderCodegen(){
   const mcu = (state.slots||[]).find(s=>s.key==='mcu' && !s.skip);
   const mcuName = mcu && DBMAP[mcu.selected] ? DBMAP[mcu.selected].name : '（第 3 步未选主控）';
   const counts = {A:0,B:0,C:0};
-  let unknown = 0;
-  doc.peripherals.forEach(p=>{ if(counts[p.class]!=null) counts[p.class]++; else unknown++; });
+  // 未评估外设: manifest 里 class 已归一为 B（保守），真相在 evaluated=false —— 这里据此真实提示（此前按 class 计数恒为 0, 是死代码）
+  const unevaluated = doc.peripherals.filter(p=>p.evaluated===false);
   const tabs = Object.keys(arts).map(k=>'<div class="chk'+(cgTab===k?' on':'')+'" role="button" tabindex="0" aria-pressed="'+(cgTab===k)+'" onclick="app.cgTabSet(\''+k+'\')">'+arts[k].label+'</div>').join('');
   const cur = arts[cgTab] || arts.kernel;
-  const warnUnknown = unknown ? '<div class="msg warn">⚠ '+unknown+' 个外设未完成三问评估，已按 B 类保守处理（回第 8 步完成评估更准确）。</div>' : '';
+  const warnUnknown = unevaluated.length ? '<div class="msg warn">⚠ 三问未完成：'+unevaluated.length+' 个外设（'+esc(unevaluated.map(p=>p.name).join('、'))+'）未完成三问评估，已按 B 类保守处理（回第 8 步完成评估更准确）。</div>' : '';
   const noPer = doc.peripherals.length===0;   // 外设为 0: 产物无控制对象/无分级, 不具备可交付性(仍可看代码)
   const disBtn = noPer ? ' disabled' : '';
   const perWarn = noPer ? '<div class="msg danger">⛔ Manifest 外设为 0：生成的产物不含任何控制对象与 A/B/C 分级，<b>不具备可交付性</b>（仅供预览代码骨架）。请先到第 8 步定义外设（可一键加载 A/B/C 示例）。</div>' : '';
@@ -3013,9 +3069,10 @@ function renderCodegen(){
   +'<button class="btn primary" onclick="app.cgZip()"'+disBtn+'>🗜 打包下载 (zip)（推荐）</button>'
   +'<button class="btn" onclick="app.cgDownload()">📥 下载当前</button>'
   +'<button class="btn" onclick="app.cgDownloadAll()"'+disBtn+'>📥 下载全部 ('+Object.keys(arts).length+' 个文件)（易被浏览器拦截）</button>'
-  +'<button class="btn" onclick="app.cgCopy()">📋 复制</button>'
+  +'<button class="btn" onclick="app.cgCopy()">📋 复制当前页签</button>'
+  +'<button class="btn primary" onclick="app.cgCopyAll()"'+disBtn+' title="firmware_prompt.md + manifest.json + README.md + 主控摘要，不含 zip 二进制">📋 复制完整交付上下文（推荐）</button>'
   +(noPer?'<button class="btn" onclick="app.goto(7)">→ 去第 8 步 Manifest 定义外设</button>':'')+'</div>'
-  +'<div class="hint" style="margin-bottom:6px">'+cur.label+' → <b>'+esc(cur.file)+'</b>（'+cur.text.split('\n').length+' 行）</div>'
+  +'<div class="hint" style="margin-bottom:6px">'+cur.label+' → <b>'+esc(cur.file)+'</b>（'+cur.text.split('\n').length+' 行）｜ 💡 推荐切到「AI 实现提示词 (Claude Code)」页签单独复制，或一键「复制完整交付上下文」（firmware_prompt.md + '+esc(arts.manifest.file)+' + README.md + 主控摘要，<b>不含 zip 二进制</b>，直接粘贴给 Claude Code 即可开工）</div>'
   +'<textarea id="cgView" readonly style="min-height:420px;font-family:Menlo,monospace;font-size:12px">'+esc(cur.text)+'</textarea></div>'
   +'<div class="card"><h2>使用步骤</h2><div class="hint" style="line-height:2">'
   +(isLinuxMcu() ? '⓪ 检测到 <b>Linux 主控</b>：safety_kernel.py 已跨平台，可直接以 CPython 跑在主控本机；mcp_server 同机经管道桥接（参考 loopback_demo.py 的模式），无需串口<br>' : '')
@@ -3363,15 +3420,46 @@ const app = {
   pRuleDel(id,ix){  id=jsDecode(id);const p=findP(id); if(p&&p.rules&&p.rules[ix]){
     if(!confirm('删除规则「'+(p.rules[ix].type||'')+'」？固件将不再执行该约束，此操作不可撤销。')) return;
     p.rules.splice(ix,1); save(); renderManifest(); } },
-  exportManifest(){ download(JSON.stringify(buildManifestDoc(),null,2), fileSafe(state.name||'device')+'_manifest.json', 'application/json'); },
+  exportManifest(){ download(JSON.stringify(buildManifestDoc(),null,2), manifestFileName(), 'application/json'); },   // 与 zip 包内同名（ASCII），避免两套文件名
   /* ---- 代码生成页 ---- */
   cgTabSet(t){ cgTab=t; renderCodegen(); },
   cgSet(f,v){ state.agent.codegen=state.agent.codegen||{baud:115200,port:'/dev/ttyUSB0'};
     if(f==='baud'){ v=parseInt(v)||115200; if(![300,600,1200,2400,4800,9600,14400,19200,28800,38400,57600,115200,230400,460800,921600].includes(v)){ alert('⚠ 波特率 '+v+' 不是标准值（300~921600 的常用档位）。已回退 115200。'); v=115200; } }
     state.agent.codegen[f]=v; save(); renderCodegen(); },
-  cgCopy(){ const ta=document.getElementById('cgView'); if(!ta) return;
-    ta.select(); try{ document.execCommand('copy'); }catch(e){}
-    if(typeof navigator!=='undefined' && navigator.clipboard) navigator.clipboard.writeText(ta.value).catch(()=>{}); },
+  cgCopy(){ const ta=document.getElementById('cgView'); const a=cgArtifacts[cgTab];
+    const text = ta && typeof ta.value==='string' && ta.value ? ta.value : (a ? a.text : '');
+    if(!text){ showToast('复制失败：当前页签没有可复制内容', 'err'); return Promise.resolve(false); }
+    if(ta){ try{ ta.select(); }catch(e){} }
+    return copyToClipboard(text).then(ok=>{
+      showToast(ok ? '✓ 已复制「'+((a&&a.label)||'当前页签')+'」（'+text.split('\n').length+' 行）'
+                   : '✗ 复制失败：浏览器未授权剪贴板，请手动全选复制', ok?'ok':'err');
+    });
+  },
+  /* 完整交付上下文：prompt + manifest + README + 目标主控摘要（纯文本，不含 zip 二进制），粘贴给 Claude Code 即可首轮开工 */
+  cgCopyAll(){
+    const a = cgArtifacts || {};
+    if(!a.prompt || !a.manifest){ showToast('复制失败：产物尚未生成（外设为 0？）', 'err'); return Promise.resolve(false); }
+    const ctx = deviceContext();
+    const mcuLine = ctx.mcu ? (ctx.mcu+(ctx.mcuSpec?'（'+ctx.mcuSpec+'）':'')) : '（第 3 步未选主控）';
+    const head = [
+      '===== AI 交付上下文（硬件选型与BOM工具） =====',
+      '项目: '+(state.name||'未命名产品'),
+      '目标主控: '+mcuLine,
+      '供电: '+ctx.power,
+      '关键需求: '+(ctx.summary||'—'),
+      '包含文件: firmware_prompt.md + '+a.manifest.file+' + README.md（完整交付包请用「打包下载 zip」，共 '+(cgArtifacts?Object.keys(cgArtifacts).length:0)+' 个文件）',
+      '',
+    ].join('\n');
+    const sep = f => '\n\n════════ FILE: '+f+' ════════\n\n';
+    const text = head
+      +'════════ FILE: firmware_prompt.md ════════\n\n'+a.prompt.text
+      +sep(a.manifest.file)+a.manifest.text
+      +sep('README.md')+(a.readme ? a.readme.text : '（无 README）');
+    return copyToClipboard(text).then(ok=>{
+      showToast(ok ? '✓ 已复制完整交付上下文（firmware_prompt.md + '+a.manifest.file+' + README.md + 主控摘要，共 '+text.split('\n').length+' 行）'
+                   : '✗ 复制失败：浏览器未授权剪贴板，请改用「下载当前」后手动发送', ok?'ok':'err');
+    });
+  },
   cgDownload(){ const a=cgArtifacts[cgTab]; if(a) download(a.text, a.file, 'text/plain'); },
   cgDownloadAll(){ Object.keys(cgArtifacts).forEach((k,i)=>{ const a=cgArtifacts[k];
     setTimeout(()=>download(a.text, a.file, 'text/plain'), i*150); }); },
@@ -3457,6 +3545,45 @@ function clampCost(v){
 function fileSafe(s){
   s = String(s==null?'':s).replace(/[\/\\:*?"<>|]/g,'_').replace(/[\x00-\x1f]/g,'').replace(/^\.+/,'').slice(0,60);
   return s || 'device';
+}
+/* ASCII 安全名：zip 内条目名一律 ASCII（macOS /usr/bin/unzip 对 UTF-8 中文文件名会解出乱码/乱序字节）。
+   中文显示标题与文件内容不受影响，只有归档条目名用它：保留字母数字._-，其余（含全部中文）压成 _，限长 40，空则 device。
+   首尾的 _ . - 修剪掉，天然杜绝 '..' / '.gitstyle' 与路径穿越。 */
+function asciiSlug(s){
+  s = String(s==null?'':s).replace(/[^A-Za-z0-9._-]+/g,'_').replace(/_{2,}/g,'_').replace(/^[-._]+|[-._]+$/g,'').slice(0,40);
+  return s || 'device';
+}
+/* 产物文件名唯一出处（zip 条目/README/报告/提示词/下载全部引用同一函数，保证一致） */
+function manifestFileName(){ return asciiSlug(state&&state.name)+'_manifest.json'; }
+function reportFileName(){ return asciiSlug(state&&state.name)+'_design_report.md'; }
+const MCP_CFG_FILE = 'mcp_registration.json';   // 原中文名「claude_mcp_注册片段.json」的 ASCII 化归档名
+/* ---- 剪贴板：成功/失败都回报（Promise<boolean>），失败降级 execCommand，测试桩/极端 DOM 下不抛异常 ---- */
+function fallbackCopyText(text){
+  try{
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    if(ta.style){ ta.style.position='fixed'; ta.style.opacity='0'; }
+    if(document.body && typeof document.body.appendChild==='function') document.body.appendChild(ta);
+    let okFlag = false;
+    try{ if(typeof ta.select==='function') ta.select();
+         if(typeof document.execCommand==='function') okFlag = !!document.execCommand('copy'); }catch(e){ okFlag = false; }
+    if(typeof ta.remove==='function'){ try{ ta.remove(); }catch(e){} }
+    else if(document.body && typeof document.body.removeChild==='function'){ try{ document.body.removeChild(ta); }catch(e){} }
+    return okFlag;
+  }catch(e){ return false; }
+}
+function copyToClipboard(text){
+  return new Promise(resolve=>{
+    let settled = false;
+    const fin = ok=>{ if(!settled){ settled = true; resolve(!!ok); } };
+    try{
+      if(typeof navigator!=='undefined' && navigator.clipboard && typeof navigator.clipboard.writeText==='function'){
+        navigator.clipboard.writeText(text).then(()=>fin(true), ()=>fin(fallbackCopyText(text)));
+        return;
+      }
+    }catch(e){}
+    fin(fallbackCopyText(text));
+  });
 }
 /* ---- 极简 ZIP 写入器（STORE 无压缩，UTF-8 文件名） ---- */
 function crc32(u8){

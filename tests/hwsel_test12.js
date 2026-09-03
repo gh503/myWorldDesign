@@ -44,7 +44,7 @@ ok(rep.includes('loopback_demo.py'), '验证阶梯');
 // 7 个产物
 const arts = T.buildArtifacts(doc, {port:'/dev/x', baud:115200});
 ok(Object.keys(arts).length===9, '9 个产物(含README)');
-ok(arts.report.file.includes('设计报告.md'), '报告产物命名');
+ok(/^[A-Za-z0-9._-]+_design_report\.md$/.test(arts.report.file), '报告产物命名(ASCII)');
 fs.writeFileSync('/tmp/e2e/design_report.md', rep);
 
 // 页面 tab

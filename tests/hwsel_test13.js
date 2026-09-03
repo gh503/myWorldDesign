@@ -36,7 +36,7 @@ ok(cfg.mcpServers[slug].command==='python3' && cfg.mcpServers[slug].args[0].incl
 // 8 个产物
 const arts = T.buildArtifacts(doc, {port:'/dev/x', baud:115200});
 ok(Object.keys(arts).length===9, '9 个产物(含README)');
-ok(arts.config.file==='claude_mcp_注册片段.json', '注册片段产物');
+ok(arts.config.file==='mcp_registration.json', '注册片段产物(ASCII)');
 
 // 全量打包（含 8 个产物）→ 写出供 python 校验
 const fullZip = T.zipStore(Object.keys(arts).map(k=>({name:arts[k].file, text:arts[k].text})));

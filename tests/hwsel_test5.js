@@ -36,7 +36,8 @@ fs.writeFileSync('/tmp/e2e/safety_kernel.py', kernel, 'utf-8');
 // 注入测试生成
 const test = T.buildTestPy(doc);
 ok(test.includes('import safety_kernel as k'), '测试导入 kernel');
-ok(test.includes('"RANGE"') && test.includes('"STATE"') && test.includes('"RATE"') && test.includes('"READONLY"'), '四类注入用例');
+ok(test.includes('"RANGE"') && test.includes('"STATE"') && test.includes('"RATE"'), '三类注入用例');
+ok(test.includes('"UNKNOWN"') && test.includes('__not_in_manifest__'), '白名单外过程 → UNKNOWN 用例');   // 示例外设 C 类无清单内写过程, READONLY 用例按条件生成, 这里的红线断言是 UNKNOWN
 ok(test.includes('pwm_ch1.set_freq @状态 running'), '状态注入用例');
 ok((test.match(/check\(/g)||[]).length >= 15, '用例数量>=15');
 fs.writeFileSync('/tmp/e2e/test_injection.py', test, 'utf-8');

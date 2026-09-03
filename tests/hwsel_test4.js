@@ -55,7 +55,7 @@ fs.writeFileSync('/tmp/gen_mcp.py', mcp);
 const prompt = T.buildPromptMd(doc);
 ok(prompt.includes('"schema": "pmanifest/0.1"'), 'prompt 嵌入 manifest');
 ok(prompt.includes('`pwm_ch1.freq_hz` | 发送 `0` 和 `1000001`'), '自动生成范围注入用例');
-ok(prompt.includes('`charger_ic`（C 类） | 发送任意写过程'), 'C类注入用例');
+ok(prompt.includes('`charger_ic`（C 类） | 发送任意清单外过程') && prompt.includes('`UNKNOWN` 拒绝（PROCS 白名单外一律拒绝）'), 'C类注入用例(清单外→UNKNOWN)');
 ok(prompt.includes('100% 被拦截'), '验收标准');
 
 // 页面渲染与下载
