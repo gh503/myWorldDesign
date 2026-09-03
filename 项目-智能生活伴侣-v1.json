@@ -1,0 +1,561 @@
+{
+  "name": "智能生活伴侣",
+  "req": {
+    "arch": "panel",
+    "power": "battery",
+    "wireless": "wifi_bt",
+    "lowpower": true,
+    "funcs": [
+      "mic",
+      "audio",
+      "temp"
+    ],
+    "display": "tft",
+    "motors": [],
+    "storage": "tf",
+    "rtc": true,
+    "camera": false,
+    "temp": "indoor",
+    "volume": "proto",
+    "cost": 150
+  },
+  "slots": [
+    {
+      "key": "mcu",
+      "cat": "主控",
+      "title": "主控 MCU/MPU",
+      "optional": false,
+      "candidates": [
+        "esp32s3",
+        "esp32c3",
+        "rk3566",
+        "rk3588",
+        "rpi_cm4"
+      ],
+      "selected": "esp32s3",
+      "qty": 1,
+      "note": "",
+      "alt": "",
+      "skip": false,
+      "picked": false
+    },
+    {
+      "key": "conn",
+      "cat": "接口与保护",
+      "title": "供电/数据接口",
+      "optional": true,
+      "candidates": [
+        "typec16",
+        "xh254"
+      ],
+      "selected": "typec16",
+      "qty": 1,
+      "note": "",
+      "alt": "",
+      "skip": false,
+      "picked": false
+    },
+    {
+      "key": "charger",
+      "cat": "电源",
+      "title": "充电管理",
+      "optional": false,
+      "candidates": [
+        "tp4056",
+        "ip5306"
+      ],
+      "selected": "tp4056",
+      "qty": 1,
+      "note": "",
+      "alt": "",
+      "skip": false,
+      "picked": false
+    },
+    {
+      "key": "batprot",
+      "cat": "电源",
+      "title": "电池保护",
+      "optional": false,
+      "candidates": [
+        "dw01"
+      ],
+      "selected": "dw01",
+      "qty": 1,
+      "note": "",
+      "alt": "",
+      "skip": false,
+      "picked": false
+    },
+    {
+      "key": "batt",
+      "cat": "电池",
+      "title": "电芯",
+      "optional": false,
+      "candidates": [
+        "bat18650",
+        "lipo2000"
+      ],
+      "selected": "bat18650",
+      "qty": 1,
+      "note": "",
+      "alt": "",
+      "skip": false,
+      "picked": false
+    },
+    {
+      "key": "reg33",
+      "cat": "电源",
+      "title": "3.3V 稳压",
+      "optional": false,
+      "candidates": [
+        "xc6220",
+        "sy8120",
+        "ams1117"
+      ],
+      "selected": "xc6220",
+      "qty": 1,
+      "note": "",
+      "alt": "",
+      "skip": false,
+      "picked": false
+    },
+    {
+      "key": "dbg",
+      "cat": "通信",
+      "title": "调试串口",
+      "optional": true,
+      "candidates": [
+        "ch340c"
+      ],
+      "selected": "ch340c",
+      "qty": 1,
+      "note": "",
+      "alt": "",
+      "skip": false,
+      "picked": false
+    },
+    {
+      "key": "s_mic",
+      "cat": "音频",
+      "title": "麦克风",
+      "optional": false,
+      "candidates": [
+        "inmp441"
+      ],
+      "selected": "inmp441",
+      "qty": 1,
+      "note": "",
+      "alt": "",
+      "skip": false,
+      "picked": false
+    },
+    {
+      "key": "a_out",
+      "cat": "音频",
+      "title": "音频功放/蜂鸣",
+      "optional": false,
+      "candidates": [
+        "buzzer"
+      ],
+      "selected": "buzzer",
+      "qty": 1,
+      "note": "",
+      "alt": "",
+      "skip": false,
+      "picked": false
+    },
+    {
+      "key": "s_temp",
+      "cat": "传感器",
+      "title": "接触式温度",
+      "optional": false,
+      "candidates": [
+        "ds18b20"
+      ],
+      "selected": "ds18b20",
+      "qty": 1,
+      "note": "",
+      "alt": "",
+      "skip": false,
+      "picked": false
+    },
+    {
+      "key": "disp",
+      "cat": "显示",
+      "title": "显示屏",
+      "optional": false,
+      "candidates": [
+        "tft114"
+      ],
+      "selected": "tft114",
+      "qty": 1,
+      "note": "",
+      "alt": "",
+      "skip": false,
+      "picked": false
+    },
+    {
+      "key": "rtc",
+      "cat": "时钟",
+      "title": "RTC 实时时钟",
+      "optional": false,
+      "candidates": [
+        "ds3231"
+      ],
+      "selected": "ds3231",
+      "qty": 1,
+      "note": "",
+      "alt": "",
+      "skip": false,
+      "picked": false
+    },
+    {
+      "key": "stor",
+      "cat": "存储",
+      "title": "数据存储",
+      "optional": false,
+      "candidates": [
+        "tfcard"
+      ],
+      "selected": "tfcard",
+      "qty": 1,
+      "note": "",
+      "alt": "",
+      "skip": false,
+      "picked": false
+    },
+    {
+      "key": "crystal",
+      "cat": "辅料",
+      "title": "外部晶振",
+      "optional": true,
+      "candidates": [
+        "crystal8"
+      ],
+      "selected": "crystal8",
+      "qty": 1,
+      "note": "",
+      "alt": "",
+      "skip": false,
+      "picked": false
+    },
+    {
+      "key": "pcb",
+      "cat": "辅料",
+      "title": "PCB",
+      "optional": false,
+      "candidates": [
+        "pcb"
+      ],
+      "selected": "pcb",
+      "qty": 1,
+      "note": "",
+      "alt": "",
+      "skip": false,
+      "picked": false
+    },
+    {
+      "key": "passives",
+      "cat": "辅料",
+      "title": "阻容辅料",
+      "optional": false,
+      "candidates": [
+        "passives"
+      ],
+      "selected": "passives",
+      "qty": 1,
+      "note": "",
+      "alt": "",
+      "skip": false,
+      "picked": false
+    }
+  ],
+  "power": {
+    "duty": {},
+    "actOv": {},
+    "batteryMah": 2000,
+    "loadA": 1,
+    "tempRise": 15
+  },
+  "bomCustom": [],
+  "product": {
+    "dtype": "desktop",
+    "lifespan": "3-5",
+    "useHours": "2",
+    "standby": "7",
+    "size": "desktop",
+    "env": "indoor",
+    "net": [
+      "wifi",
+      "ble"
+    ],
+    "users": [
+      "adult",
+      "elderly"
+    ],
+    "senses": [
+      "listen",
+      "speak",
+      "show",
+      "temp",
+      "datetime"
+    ],
+    "power": "battery",
+    "volume": "proto",
+    "cost": 150,
+    "proOpen": true
+  },
+  "ui": {
+    "notice": ""
+  },
+  "blocks": [
+    "b_sense_ntc",
+    "b_voice_hub",
+    "b_pwr_li",
+    "b_disp_tft"
+  ],
+  "agent": {
+    "peripherals": [
+      {
+        "id": "ntc_temp",
+        "name": "板载温度采集 (ADC)",
+        "override": "",
+        "answers": {
+          "reversible": "yes",
+          "timescale": "s",
+          "observable": "full"
+        },
+        "states": [
+          "ready",
+          "streaming"
+        ],
+        "params": [
+          {
+            "name": "sample_hz",
+            "type": "u32",
+            "min": 1,
+            "max": 100,
+            "unit": "Hz",
+            "proc": "start_stream"
+          }
+        ],
+        "procedures": [
+          "read_once",
+          "start_stream",
+          "stop_stream"
+        ],
+        "rules": [
+          {
+            "type": "value_guard",
+            "proc": "start_stream",
+            "param": "sample_hz",
+            "op": ">",
+            "limit": 50,
+            "requires_state": "ready"
+          }
+        ],
+        "constraints": [],
+        "interlocks": [],
+        "telemetry": [
+          "temp_c",
+          "adc_raw"
+        ]
+      },
+      {
+        "id": "speaker_out",
+        "name": "喇叭输出（播放/音量）",
+        "override": "",
+        "answers": {
+          "reversible": "yes",
+          "timescale": "ms",
+          "observable": "full"
+        },
+        "states": [
+          "idle",
+          "playing"
+        ],
+        "params": [
+          {
+            "name": "volume",
+            "type": "u8",
+            "min": 0,
+            "max": 100,
+            "unit": "%"
+          }
+        ],
+        "procedures": [
+          {
+            "name": "play",
+            "params": [
+              {
+                "name": "clip",
+                "type": "string"
+              },
+              {
+                "name": "volume",
+                "type": "int"
+              }
+            ]
+          },
+          {
+            "name": "stop",
+            "params": []
+          },
+          {
+            "name": "set_volume",
+            "params": [
+              {
+                "name": "v",
+                "type": "int"
+              }
+            ]
+          }
+        ],
+        "rules": [],
+        "constraints": [
+          "音量安全上限 80%，夜间自动降 40%（Manifest 设计器加 value_guard/state_guard）",
+          "AI 可选曲目与音量，购买/删除资源不在白名单"
+        ],
+        "interlocks": [
+          "L0：功放使能引脚可硬断"
+        ],
+        "telemetry": [
+          "play_state",
+          "volume"
+        ]
+      },
+      {
+        "id": "mic_in",
+        "name": "麦克风采集（隐私：L0 硬件开关）",
+        "override": "",
+        "answers": {
+          "reversible": "yes",
+          "timescale": "ms",
+          "observable": "full"
+        },
+        "states": [
+          "off",
+          "listening"
+        ],
+        "params": [],
+        "procedures": [],
+        "rules": [],
+        "constraints": [
+          "A 类只读观测流：AI 只收数据不回写",
+          "隐私红线：外壳物理麦克风开关切断麦电路（L0），关=硬件级聋",
+          "上传录音逐次亮灯提示（指示灯串麦克风供电）"
+        ],
+        "interlocks": [
+          "L0 麦克风物理开关"
+        ],
+        "telemetry": [
+          "mic_state"
+        ]
+      },
+      {
+        "id": "charger_ic",
+        "name": "锂电池充电管理",
+        "override": "",
+        "answers": {
+          "reversible": "no",
+          "timescale": "us",
+          "observable": "partial"
+        },
+        "states": [
+          "idle",
+          "charging",
+          "done",
+          "fault"
+        ],
+        "params": [
+          {
+            "name": "chg_ma",
+            "type": "u32",
+            "min": 100,
+            "max": 1000,
+            "unit": "mA"
+          }
+        ],
+        "procedures": [
+          "get_status"
+        ],
+        "rules": [],
+        "constraints": [
+          "充电参数只能由充电 IC 按 JEITA 曲线执行（不暴露写入原语）",
+          "电池温度>45°C 必须硬件停充"
+        ],
+        "interlocks": [
+          "NTC 过温硬件停充",
+          "过压保护 IC"
+        ],
+        "telemetry": [
+          "bat_v",
+          "bat_temp_c",
+          "chg_current_ma"
+        ]
+      },
+      {
+        "id": "display_ui",
+        "name": "屏幕显示（文本/消息/时钟）",
+        "override": "",
+        "answers": {
+          "reversible": "yes",
+          "timescale": "ms",
+          "observable": "full"
+        },
+        "states": [
+          "idle",
+          "showing",
+          "backlight_off"
+        ],
+        "params": [
+          {
+            "name": "brightness",
+            "type": "u8",
+            "min": 0,
+            "max": 100,
+            "unit": "%"
+          }
+        ],
+        "procedures": [
+          {
+            "name": "show_text",
+            "params": [
+              {
+                "name": "text",
+                "type": "string"
+              },
+              {
+                "name": "timeout_s",
+                "type": "int"
+              }
+            ]
+          },
+          {
+            "name": "clear",
+            "params": []
+          },
+          {
+            "name": "set_backlight",
+            "params": [
+              {
+                "name": "on",
+                "type": "bool"
+              }
+            ]
+          }
+        ],
+        "rules": [],
+        "constraints": [
+          "AI 可展示文本/消息，但不能绕过熄屏策略常亮（背光策略下沉 L2）"
+        ],
+        "interlocks": [],
+        "telemetry": [
+          "backlight_state"
+        ]
+      }
+    ],
+    "roadmap": {}
+  },
+  "snapshots": []
+}

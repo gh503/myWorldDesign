@@ -1704,6 +1704,7 @@ function deriveProduct(p, r){
   // 设备类型 → 架构/供电
   const DT = {handheld:'portable', wearable:'portable', desktop:'sensor_node', wall:'sensor_node', outpost:'sensor_node', vehicle:'sensor_node', robot:'robot'};
   if(p.dtype && DT[p.dtype]) set('arch', DT[p.dtype], '设备类型→产品形态架构');
+  if((p.senses||[]).some(x=>x==='listen'||x==='speak') && r.arch==='sensor_node') set('arch','panel','会听/说→语音交互终端（带屏 panel 形态，非纯传感节点）');
   if(p.dtype==='vehicle' && !p.power) set('power', 'dc', '车载 12~24V 取电→DC 供电', 'L0');
   // 感知能力 → funcs/motors/display/rtc/camera/wireless
   const SN = {listen:['funcs','mic','听→麦克风'], speak:['funcs','audio','说→音频输出'], temp:['funcs','temp','温度→测温'],
