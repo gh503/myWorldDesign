@@ -13,7 +13,7 @@ window.BLOCKS = [
    reqPatch:{}, slots:{mcu:'esp32s3', dbg:'ch340c'}, peripherals:[]},
   {id:'b_core_c3', cat:'核心', icon:'🧠', name:'ESP32-C3 主控块',
    desc:'RISC-V 单核, 成本敏感型节点。够用就好, BOM 立省。',
-   match:r=>r.arch==='sensor_node' && (r.cost||'')!=='' && Number(r.cost)<=30,
+   match:r=>r.arch==='sensor_node' && Number(r.cost)>0 && Number(r.cost)<=30,   // 成本>0 才算低成本诉求(空/0/负数不算, 与 blocksAuto 同一规则)
    reqPatch:{}, slots:{mcu:'esp32c3', dbg:'ch340c'}, peripherals:[]},
   {id:'b_core_rp2040', cat:'核心', icon:'⚙️', name:'RP2040 实时控制块',
    desc:'双核 M0+ + PIO 精确时序。电机控制/多路 PWM/硬实时场景, 无无线。',

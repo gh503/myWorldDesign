@@ -17,11 +17,16 @@ const T = global.__t;
 let pass=0, fail=0;
 function ok(c,n){ if(c){pass++;} else {fail++; console.log('✗ FAIL:', n);} }
 
-// 默认项目（工具自带默认需求与选型）：第一个卡点是外设
+// 默认项目（零用户表达 + 默认预填槽位）：不再"假完成"——需求与选型都不能亮
 let cs = T.homeChecks();
 ok(cs.length===6, '6 项检查');
-ok(cs[0].ok && cs[1].ok, '默认需求与选型自动就绪');
-ok(cs.find(c=>!c.ok).step===7, '默认项目下一步=外设页(新导航)');
+ok(!cs[0].ok && !cs[1].ok, '默认状态不显示"需求已填写/器件选型完成"');
+ok(cs.find(c=>!c.ok).step===1, '默认项目下一步=需求页(新导航)');
+// 表达功能需求后: 需求检查亮, 选型仍因"仅默认预填未确认"拦截
+T.state.req.funcs = ['th'];
+cs = T.homeChecks();
+ok(cs[0].ok, '功能已表达 → 需求已填写');
+ok(!cs[1].ok && cs.find(c=>!c.ok).step===3, '选型未确认 → 下一步=选型页');
 try { T.app.goto(0); ok(true, '总览页渲染(空项目)'); } catch(e){ ok(false, '渲染异常: '+e.message); }
 ok(elems['main'].innerHTML.includes('下一步'), '含下一步指引');
 ok(elems['main'].innerHTML.includes('一键加载演示外设'), '空外设时显示演示按钮');
@@ -46,7 +51,10 @@ cs = T.homeChecks();
 ok(!cs[1].ok && cs.find(c=>!c.ok).step===3, '清空选型后下一步=选型页');
 T.state.slots.forEach((s,i)=>{ s.selected = origSel[i]; });
 cs = T.homeChecks();
-ok(cs[1].ok, '恢复选型完成');
+ok(!cs[1].ok, '恢复默认预填仍不算完成(缺用户确认)');
+T.state.slots.find(s=>!s.skip).picked = true;   // 用户在第 4 步确认过一个槽位
+cs = T.homeChecks();
+ok(cs[1].ok, '确认选型后完成');
 
 // 加载示例外设 → 检查 3/4/5 全过
 T.app.pExample();

@@ -126,6 +126,7 @@
   .btn.danger{color:var(--danger); border-color:var(--line);}
   .btn.danger:hover{background:var(--danger-bg); border-color:var(--danger); color:var(--danger);}
   .btn.sm{padding:3px 10px; font-size:12px; border-radius:var(--r-sm);}
+  .btn:disabled{opacity:.45; pointer-events:none;}   /* 禁用态可视化（如外设为 0 时整包下载不可交付） */
 
   /* ═══════════════════════════════════════════
      LAYOUT
@@ -533,6 +534,9 @@
     }
     nav .step.active::before{display:none;}
     nav .step .num{width:26px; height:26px; font-size:12px;}
+    /* 触控目标: 移动端(≤960 触控布局)按钮/选项 chip 高度≥40px; 桌面(>960)密度不变 */
+    .btn{min-height:40px;}
+    .chk{min-height:40px; display:inline-flex; align-items:center;}
   }
   @media (max-width:640px){
     .grid2,.quiz{grid-template-columns:1fr;}
@@ -627,7 +631,7 @@ function saveDB(){ try{ localStorage.setItem('hwsel-db-v1', JSON.stringify(DB));
 function sanitizeSlots(){ if(!state.slots) return;
   state.slots.forEach(s=>{ s.candidates=(s.candidates||[]).filter(id=>DBMAP[id]);
     if(!s.candidates.length){ s.skip=true; }
-    else if(!DBMAP[s.selected]){ s.selected=s.candidates[0]; } });
+    else if(!DBMAP[s.selected]){ s.selected=s.candidates[0]; s.picked=false; } });   // 器件删除致选型失效回退默认 → 旧"已确认"标记一并失效
 }
 rebuildMap();
 function buyLink(d){ if(d.links&&d.links.buy) return d.links.buy;
@@ -658,7 +662,8 @@ let state = loadState() || {
   name:'未命名产品', req:JSON.parse(JSON.stringify(DEFAULT_REQ)),
   slots:null, power:{duty:{}, actOv:{}, batteryMah:2000, loadA:1, tempRise:15},
   bomCustom:[],
-  product:{dtype:'', lifespan:'', useHours:'', standby:'', size:'', env:'', net:[], users:[], senses:[]}
+  product:{dtype:'', lifespan:'', useHours:'', standby:'', size:'', env:'', net:[], users:[], senses:[]},
+  ui:{notice:''}
 };
 function migrateState(st){
   st = st || state;
@@ -666,7 +671,7 @@ function migrateState(st){
   st.blocks = Array.isArray(st.blocks) ? [...new Set(st.blocks.filter(id=>typeof id==='string' && BLOCKS.some(b=>b.id===id)))] : [];   // 功能块: 合法块id去重
   st.product = (st.product && typeof st.product==='object' && !Array.isArray(st.product)) ? st.product : {};   // 产品定义向导答案(毒档对象化/数组化→重置)
   ['dtype','lifespan','useHours','standby','size','env','power','volume'].forEach(k=>{ if(typeof st.product[k]!=='string') st.product[k]=''; });
-  if(st.product.cost==null || !isFinite(Number(st.product.cost))) st.product.cost = '';   // 毒档 cost 对象/非有限数→空(合法空或数字串)
+  if(clampCost(st.product.cost)==='') st.product.cost = '';   // 毒档 cost 对象/负数/非有限数→空(原值合法则原样保留)
   st.product.proOpen = !!st.product.proOpen;   // 工程区折叠状态(默认收起)
   const NET_KEYS = ['none','wifi','ble','4g','lora'], USER_KEYS = ['adult','child','elderly','pro'];   // 与 PRODUCT_QUIZ 同步(migrateState 执行早于其定义, 不能引用)
   [['net',NET_KEYS],['users',USER_KEYS]].forEach(([k,keys])=>{   // 多选数组: 旧版单选字符串→单元素数组, 毒档对象/非法元素滤除
@@ -684,7 +689,7 @@ function migrateState(st){
   // 标量字段类型矫正：毒档可把枚举串改成数组/对象、布尔改成 truthy 字符串（'yes' 会扭曲 lowpower 分支）
   ['arch','power','wireless','display','storage','temp','volume'].forEach(k=>{ if(typeof st.req[k]!=='string') st.req[k] = REQ_DEF[k]; });
   ['lowpower','rtc','camera'].forEach(k=>{ if(typeof st.req[k]!=='boolean') st.req[k] = false; });   // 只认真布尔, 字符串'yes'/数字1 一律毒档归 false
-  st.req.cost = (typeof st.req.cost==='number' && isFinite(st.req.cost)) ? st.req.cost : (String(st.req.cost||'').trim() && isFinite(Number(st.req.cost)) ? Number(st.req.cost) : '');
+  st.req.cost = clampCost(st.req.cost);   // 目标成本: 空=空, 非负有限数保留, 负数/非法归空
   st.agent = (st.agent && typeof st.agent==='object') ? st.agent : {peripherals:[], roadmap:{}};
   if(!Array.isArray(st.agent.peripherals)) st.agent.peripherals = [];
   if(!st.agent.roadmap || typeof st.agent.roadmap!=='object') st.agent.roadmap = {};
@@ -707,6 +712,8 @@ function migrateState(st){
     if(!isFinite(sn.ts)) sn.ts = Date.now();
   });
   st.bomCustom = Array.isArray(st.bomCustom) ? st.bomCustom.filter(c=>c && typeof c==='object') : [];
+  st.ui = (st.ui && typeof st.ui==='object' && !Array.isArray(st.ui)) ? st.ui : {};   // 页面级一次性提示(结构性需求变更), 只存 notice 字符串
+  if(typeof st.ui.notice!=='string') st.ui.notice = '';
   if(st.slots != null){
     if(!Array.isArray(st.slots)) st.slots = null;   // 毒形态 → 重建
     else {
@@ -717,6 +724,7 @@ function migrateState(st){
         if(!Array.isArray(sl.candidates)) sl.candidates = [];
         sl.qty = Math.max(1, Math.round(num(sl.qty, 1)));
         sl.skip = !!sl.skip;
+        sl.picked = !!sl.picked;   // 第 4 步用户确认标记(缺省=默认预填)
         return true;
       });
     }
@@ -936,10 +944,12 @@ function genSlots(req){
     const def = SLOT_DEFS[k];
     const cands = cand(k, req);
     const prev = old[k];
-    const sel = (prev && cands.includes(prev.selected)) ? prev.selected : cands[0];
+    const keepSel = !!(prev && cands.includes(prev.selected));   // 旧选型仍在新候选中才算仍合法
+    const sel = keepSel ? prev.selected : cands[0];
     return {key:k, cat:def.cat, title:def.title, optional:!!def.optional,
       candidates:cands, selected:sel, qty:(prev?prev.qty:1), note:(prev?prev.note:''),
-      alt:(prev?prev.alt:''), skip:(prev?prev.skip:false)};
+      alt:(prev?prev.alt:''), skip:(prev?prev.skip:false),
+      picked:(keepSel ? !!prev.picked : false)};   // picked=用户确认标记: 选型仍合法才保留; selected 失效=已自动换默认, 旧确认不算数
   });
 }
 
@@ -1015,6 +1025,15 @@ function renderNav(){
       return '<div class="'+cls+'" role="button" tabindex="0"'+(i===curStep?' aria-current="page"':'')+' onclick="app.goto('+i+')"><span class="num">'+(i+1)+'</span>'+s+'</div>';
     }).join('')
   ).join('');
+  scrollNavActive();
+}
+/* 移动端导航横向滚动时把当前页滚到可视中心; block:'nearest' 保证纵向不跳页(桌面侧栏整体可见时无位移) */
+function scrollNavActive(){
+  try{
+    const nav = document.getElementById('nav');
+    const el = nav && typeof nav.querySelector==='function' ? nav.querySelector('.step.active') : null;
+    if(el && typeof el.scrollIntoView==='function') el.scrollIntoView({inline:'center', block:'nearest'});
+  }catch(e){}
 }
 function esc(s){ return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;'); }
 
@@ -1023,7 +1042,10 @@ function homeChecks(){
   const req = state.req||{};
   const slots = state.slots||[];
   const per = (state.agent&&state.agent.peripherals)||[];
-  const unsel = slots.filter(s=>!s.skip && !s.selected);
+  const needSel = slots.filter(s=>!s.skip);
+  const unsel = needSel.filter(s=>!s.selected);
+  const unconfirmed = needSel.filter(s=>!s.picked);   // 仅 genSlots/功能块默认预填, 用户未在第 4 步确认过选型
+  const pureDefault = needSel.length>0 && unconfirmed.length===needSel.length;   // 全部槽位均为默认预填(无一确认)
   const unknown = per.filter(p=>pCls(p)==='?');
   const cNoLock = per.filter(p=>pCls(p)==='C' && !(p.interlocks||[]).length);
   let costT = 0;
@@ -1037,11 +1059,23 @@ function homeChecks(){
   const powerOk = !isBatt || (lifeD!=null && lifeD>=7);
   const costTxt = target ? '成本 ¥'+costT.toFixed(0)+(costOk?' ≤ 目标 ¥'+target:' 超目标 ¥'+target) : '未设成本目标';
   const powerTxt = isBatt ? (lifeD==null?'平均电流为 0':'续航 ≈'+lifeD.toFixed(1)+' 天'+(powerOk?'':' < 7 天')) : '市电供电';
+  // ① 需求已填写: 功能/执行器至少有用户表达, 或产品向导有有效意图（空数组不能用 || 当真值, 默认 arch/power 也不算"已填写"）
+  const prod = state.product||{};
+  const pIntent = ['dtype','lifespan','useHours','standby','size','env','power','volume'].some(k=>!!prod[k])
+    || ['net','users','senses'].some(k=>Array.isArray(prod[k])&&prod[k].length>0)
+    || (prod.cost!=null && prod.cost!=='');
+  const fTxt = (req.funcs||[]).map(f=>FUNC_TEXT[f]||f).join('、');
+  const mTxt = (req.motors||[]).map(m=>MOTOR_TEXT[m]||m).join('、');
+  const reqTxt = [fTxt, mTxt].filter(Boolean).join(' + ');
   return [
-    {ok: !!(req.funcs||req.power||req.arch), step:1, label:'需求已填写',
-      good:(req.funcs||'已填').slice(0,26), bad:'第 2 步填写功能/供电/架构'},
-    {ok: slots.length>0 && !unsel.length, step:3, label:'器件选型完成',
-      good: slots.filter(s=>!s.skip).length+' 个槽位已定', bad:'未定: '+(unsel.map(s=>s.title||s.key).join('、')||'（未生成槽位，先填需求）')},
+    {ok: !!(fTxt||mTxt) || pIntent, step:1, label:'需求已填写',
+      good: reqTxt ? reqTxt.slice(0,42) : '产品向导已作答（待「应用推导」写入工程需求）',
+      bad: pIntent ? '向导已作答：点第 2 步「应用推导」生效' : '第 2 步填写功能/供电/架构'},
+    {ok: slots.length>0 && !unsel.length && !pureDefault, step:3, label:'器件选型完成',
+      good: needSel.length+' 个槽位已定',
+      bad: !slots.length ? '（未生成槽位，先填需求）'
+        : unsel.length ? '未定: '+unsel.map(s=>s.title||s.key).join('、')
+        : '均为默认预填：到第 4 步确认选型（更换任一候选器件，或从数据库/快照载入选型）'},
     {ok: costOk && powerOk, step: powerOk?5:4, label:'预算与功耗健康',
       good: costTxt+'；'+powerTxt, bad: (costOk?'':costTxt)+(!costOk&&!powerOk?'；':'')+(powerOk?'':powerTxt)},
     {ok: per.length>0, step:7, label:'外设已定义（控制对象）',
@@ -1113,6 +1147,10 @@ function renderHome(){
 function renderStep1(){
   const r = state.req;
   const p = state.product || {};
+  // 一次性需求变更提示: 结构性字段(power/wireless/arch/temp 等)改动后由 uiNotice 写入, 在此展示并消费(不用 alert 连击)
+  const notice = state.ui && typeof state.ui.notice==='string' ? state.ui.notice : '';
+  if(notice){ state.ui.notice = ''; save(); }   // 消费即持久化: 不 save 的话刷新后从 localStorage 复活, 变成永久横幅
+  const noticeHtml = notice ? '<div class="msg warn">♻ '+esc(notice)+'</div>' : '';
   // 产品定义向导: 产品语言问卷 → 实时预览工程推导
   const pqSel = (k)=>'<div class="field"><label>'+esc(PRODUCT_QUIZ[k].label)+'</label><select onchange="app.product(\''+k+'\',this.value)">'
     +'<option value="">（请选择）</option>'
@@ -1157,6 +1195,7 @@ function renderStep1(){
   const sumLine = '当前：'+esc(PW[r.power]||r.power)+' · '+esc((r.funcs||[]).length?(r.funcs||[]).length+' 项传感':'无传感')+(r.display!=='none'?' · 有显示':'')+' · '+esc(r.wireless==='none'?'不联网':r.wireless)+' · '+esc(r.volume==='proto'?'原型':r.volume==='small'?'小批量':'量产');
   const proBar = '<div class="card" style="cursor:pointer" onclick="app.productPro()"><h2 style="margin:0">⚙️ 工程需求（由向导生成，点此'+(proOpen?'收起':'展开微调')+'）'+(proOpen?' ▴':' ▸')+'</h2><div class="hint" style="margin-top:6px">'+sumLine+'</div></div>';
   document.getElementById('main').innerHTML =
+  noticeHtml+
   wizardCard+
   proBar+
   (proOpen?'<div class="card"><h2>① 产品定位与供电</h2><div class="grid2">'+
@@ -1170,6 +1209,7 @@ function renderStep1(){
       ['none','不需要'],['wifi_bt','WiFi + 蓝牙'],['ble','仅蓝牙 BLE'],['4g','4G Cat1（插卡）'],['lora','LoRa 自组网'],['gps','GPS/北斗定位']]}) +
     selHtml('temp', r.temp, {label:'工作环境温度', hint:'影响器件温度等级与电容选型', items:[
       ['indoor','室内 0~45°C'],['industrial','工业 -20~70°C'],['outdoor','户外 -40~85°C']]}) +
+    '<div class="field"><label>目标成本 (¥，可选)</label><input type="number" min="0" value="'+esc(String(r.cost==null?'':r.cost))+'" onchange="app.req(\'cost\',this.value)"><div class="hint">手动流程也可设成本目标：BOM 页与总览「预算健康」检查用</div></div>'+
   '</div></div>'+
   '<div class="card"><h2>② 功能需求（多选）</h2>'+
     '<h3>传感 / 音频</h3>'+chkGroup('funcs',[
@@ -2932,18 +2972,23 @@ function renderCodegen(){
   const tabs = Object.keys(arts).map(k=>'<div class="chk'+(cgTab===k?' on':'')+'" role="button" tabindex="0" aria-pressed="'+(cgTab===k)+'" onclick="app.cgTabSet(\''+k+'\')">'+arts[k].label+'</div>').join('');
   const cur = arts[cgTab] || arts.kernel;
   const warnUnknown = unknown ? '<div class="msg warn">⚠ '+unknown+' 个外设未完成三问评估，已按 B 类保守处理（回第 8 步完成评估更准确）。</div>' : '';
+  const noPer = doc.peripherals.length===0;   // 外设为 0: 产物无控制对象/无分级, 不具备可交付性(仍可看代码)
+  const disBtn = noPer ? ' disabled' : '';
+  const perWarn = noPer ? '<div class="msg danger">⛔ Manifest 外设为 0：生成的产物不含任何控制对象与 A/B/C 分级，<b>不具备可交付性</b>（仅供预览代码骨架）。请先到第 8 步定义外设（可一键加载 A/B/C 示例）。</div>' : '';
   document.getElementById('main').innerHTML =
   '<div class="card"><div class="msg info"><b>流水线</b>：Manifest（第 8 步）→ <b>safety_kernel.py</b>（L2 固件约束层）→ <b>mcp_server.py</b>（L3 MCP 桥接）→ Agent 连接。'
   +'骨架中所有 <code>TODO(L1)</code> 由 <b>firmware_prompt.md</b> 交给 Claude Code 完成；范围校验已自动生成，C 类外设只读。</div>'
+  +perWarn
   +warnUnknown
   +'<div class="kv" style="margin-top:6px"><div class="k">主控</div><div>'+esc(mcuName)+'</div>'
   +'<div class="k">外设统计</div><div>A 类 '+counts.A+' ｜ B 类 '+counts.B+' ｜ C 类 '+counts.C+'（C 类不生成执行工具）</div>'
   +'<div class="k">串口</div><div style="display:flex;gap:8px;flex-wrap:wrap"><input type="text" style="max-width:200px" value="'+esc(cfg.port)+'" onchange="app.cgSet(\'port\',this.value)"><input type="number" style="max-width:120px" value="'+cfg.baud+'" onchange="app.cgSet(\'baud\',this.value)"></div></div></div>'
   +'<div class="card"><div class="dbtools">'+tabs+'<div class="spacer"></div>'
-  +'<button class="btn" onclick="app.cgCopy()">📋 复制</button>'
+  +'<button class="btn primary" onclick="app.cgZip()"'+disBtn+'>🗜 打包下载 (zip)（推荐）</button>'
   +'<button class="btn" onclick="app.cgDownload()">📥 下载当前</button>'
-  +'<button class="btn" onclick="app.cgZip()">🗜 打包下载 (zip)</button>'
-  +'<button class="btn primary" onclick="app.cgDownloadAll()">📥 下载全部 ('+Object.keys(arts).length+' 个文件)</button></div>'
+  +'<button class="btn" onclick="app.cgDownloadAll()"'+disBtn+'>📥 下载全部 ('+Object.keys(arts).length+' 个文件)（易被浏览器拦截）</button>'
+  +'<button class="btn" onclick="app.cgCopy()">📋 复制</button>'
+  +(noPer?'<button class="btn" onclick="app.goto(7)">→ 去第 8 步 Manifest 定义外设</button>':'')+'</div>'
   +'<div class="hint" style="margin-bottom:6px">'+cur.label+' → <b>'+esc(cur.file)+'</b>（'+cur.text.split('\n').length+' 行）</div>'
   +'<textarea id="cgView" readonly style="min-height:420px;font-family:Menlo,monospace;font-size:12px">'+esc(cur.text)+'</textarea></div>'
   +'<div class="card"><h2>使用步骤</h2><div class="hint" style="line-height:2">'
@@ -2974,19 +3019,37 @@ function validItem(o){ return o && typeof o.id==='string' && o.id && typeof o.na
 function afterDBChange(){ saveDB(); rebuildMap(); sanitizeSlots(); save(); }
 
 /* ================= 操作 ================= */
+/* 结构性需求字段(改动会重建器件槽位/改变器件等级): 变更时写一次性提示, 下次 renderStep1 顶部展示并消费 */
+const STRUCT_REQ_KEYS = Object.assign(Object.create(null), {
+  power:'供电方式', wireless:'无线通信', arch:'产品形态', temp:'工作环境温度',
+  display:'显示屏', storage:'数据存储', rtc:'RTC 掉电走时', camera:'摄像头/视觉',
+  funcs:'传感/音频功能', motors:'执行器'});
+function uiNotice(key){
+  state.ui = (state.ui && typeof state.ui==='object' && !Array.isArray(state.ui)) ? state.ui : {};
+  state.ui.notice = '「'+(STRUCT_REQ_KEYS[key]||String(key))+'」需求已变更：器件槽位将按新需求重建（已选器件尽量保留）。请到第 4 步「器件选型」复核。';
+}
 const app = {
   setName(v){ state.name=v; save(); },
   req(k,v){ if((k==='funcs'||k==='motors') && !Array.isArray(v)){   // 数组字段禁止被字符串覆盖（毁档级）
       alert('⚠ '+k+' 是多选字段，应走 toggle(); 已忽略本次赋值。'); return; }
-    state.req[k]=v; state.slots=null; save(); renderStep1(); },
-  reqBool(k){ state.req[k]=!state.req[k]; state.slots=null; save(); renderStep1(); },
+    if(k==='cost') v = clampCost(v);   // 目标成本: 空=空, 非负有限数保留, 负数/非法归空
+    if(STRUCT_REQ_KEYS[k]) uiNotice(k);
+    state.req[k]=v;
+    if(k!=='cost') state.slots = genSlots(state.req);   // 结构变化→带旧槽位重建(仍合法的选型/qty/note/skip 保留); 先置 null 会把旧 map 一并丢掉
+    save(); renderStep1(); },
+  reqBool(k){ if(STRUCT_REQ_KEYS[k]) uiNotice(k);
+    state.req[k]=!state.req[k];
+    state.slots = genSlots(state.req);   // 同 req: 带旧槽位重建, 不置 null 丢选择
+    save(); renderStep1(); },
   toggle(group, id){ if(!Array.isArray(state.req[group])) state.req[group]=[].concat(state.req[group]||[]);
     const a=state.req[group]; const i=a.indexOf(id);
     if(i>=0) a.splice(i,1); else a.push(id);
-    state.slots=null; save(); renderStep1(); },
+    if(STRUCT_REQ_KEYS[group]) uiNotice(group);
+    state.slots = genSlots(state.req);   // 同 req: 带旧槽位重建, 不置 null 丢选择
+    save(); renderStep1(); },
   goto(i){ ensureSlots(); i=Math.max(0, Math.min(9, Math.round(num(i,0)))); curStep=i; renderNav();
     [renderHome,renderStep1,renderStep2,renderStep3,renderStep4,renderStep5,renderArch,renderManifest,renderCodegen,renderDB][i]();
-    window.scrollTo(0,0); },
+    window.scrollTo(0,0); scrollNavActive(); },   // scrollTo 置顶后再居中当前导航项(避免被重置/纵向跳动)
   homeDemo(){   // 演示 = 功能块组合 + 经典三外设(A/B/C), 与块库同源
     ['b_core_s3','b_pwr_li','b_sense_ntc','b_act_dc'].forEach(id=>app.blockApply(id));
     app.pExample(); app.goto(0); },
@@ -3001,14 +3064,15 @@ const app = {
       if(Array.isArray(v)){ state.req[k] = [...new Set([...(state.req[k]||[]), ...v])]; }   // funcs/motors 并集
       else state.req[k] = v;
     });
-    state.slots = null; ensureSlots();   // 需求变了 → 槽位重生成(保留旧选)
+    state.slots = genSlots(state.req);   // 需求变了 → 带旧槽位重建(仍合法的选型/确认标记保留); 先置 null 会把旧 map 一并丢掉
     // 块预填优先: 先记本块+此前所有块的预填意图, 重生成后统一恢复(顺序无关)
     const intent = {};
     state.blocks.forEach(bid=>{ const bb=BLOCKS.find(y=>y.id===bid); if(bb) Object.keys(bb.slots||{}).forEach(k=>intent[k]=bb.slots[k]); });
     const missed=[];   // 预填无法应用的槽位(槽位不存在或 candidates 不含意图值) → 汇总提醒去第 4 步确认
     Object.keys(intent).forEach(k=>{ const sl=state.slots.find(x=>x.key===k);
       if(!sl || !sl.candidates.includes(intent[k])) missed.push(k+'='+intent[k]);
-      else sl.selected = intent[k]; });
+      else { if(sl.selected!==intent[k]) sl.picked=false;   // 预填换掉了旧选型 → 旧确认标记失效(块预填≠用户确认)
+             sl.selected = intent[k]; } });
     (b.peripherals||[]).forEach(pe=>{ if(!findP(pe.id)) state.agent.peripherals.push(JSON.parse(JSON.stringify(pe))); });
     if(missed.length) alert('⚠ 功能块预填未应用: '+missed.join('、')+'\n请在第 4 步器件选型确认。');
     save(); renderStep2();
@@ -3023,7 +3087,7 @@ const app = {
       alert('已移除「'+b.name+'」。\n预填的需求/器件/外设为"块只预填不锁死"，会保留；如需清理请分别到第 2/4/8 步处理。');
   },
   /* 产品定义向导: 答案存 state.product(只存问卷, 不直接改 req — 推导显式应用) */
-  product(k,v){ state.product = state.product||{}; state.product[k]=String(v); save(); renderStep1(); },
+  product(k,v){ state.product = state.product||{}; state.product[k] = (k==='cost') ? clampCost(v) : String(v); save(); renderStep1(); },
   productPro(){ state.product = state.product||{}; state.product.proOpen = !state.product.proOpen; save(); renderStep1(); },
   productToggle(group,id){
     state.product = state.product||{};
@@ -3040,23 +3104,23 @@ const app = {
     derived.forEach(d=>{
       if(d.field==='_note') return;
       if(Array.isArray(d.val)) r[d.field] = [...new Set([...(r[d.field]||[]), ...d.val])];   // 数组并集: deriveProduct 纯预览不修改r, 多条同字段推导需累积而非覆盖
-      else r[d.field] = d.val;
+      else r[d.field] = (d.field==='cost') ? clampCost(d.val) : d.val;
       applied++;
     });
-    state.slots = null;
+    state.slots = genSlots(state.req);   // 推导写入需求后带旧槽位重建(保留仍合法选型); 置 null 会把旧 map 一并丢掉
     save();
     state.product.proOpen = true;   // 应用后自动展开工程区供复核
     if(applied) alert('已按产品定义写入 '+applied+' 项工程需求，并自动选功能块。\n推导依据见上方列表；工程需求已展开，可复核修改。');
     app.blocksAuto();
   },
   /* 按需求自动选块: 互斥类(核心/电源)各应用一个, 非互斥类全部应用, 跳到块规划页看结果
-     核心选择确定: 有电机需求或控制器架构→优先 RP2040; 否则成本非空且≤30→优先 C3; 否则→优先 S3;
+     核心选择确定: 有电机需求或控制器架构→优先 RP2040; 否则成本>0 且≤30→优先 C3(空/0/负数不算低成本诉求); 否则→优先 S3;
      首选块未匹配则从匹配块中取任一核心。电源仍取首个匹配。 */
   blocksAuto(){
     const r = state.req;
     const matched = BLOCKS.filter(b=>{ try{ return b.match && b.match(r); }catch(e){ return false; } });
     const prefCore = ((r.motors||[]).length>0 || r.arch==='controller') ? 'b_core_rp2040'
-      : ((r.cost||'')!=='' && Number(r.cost)<=30) ? 'b_core_c3' : 'b_core_s3';
+      : (Number(r.cost)>0 && Number(r.cost)<=30) ? 'b_core_c3' : 'b_core_s3';
     const cores = matched.filter(b=>b.cat==='核心');
     const core = cores.find(b=>b.id===prefCore) || cores[0];
     const power = matched.find(b=>b.cat==='电源');
@@ -3081,9 +3145,9 @@ const app = {
     save(); renderManifest();
     const cls = pCls(item.tp);
     alert('已预填外设「'+item.tp.name+'」（'+cls+' 类）\n\n'+(cls==='C' ? '⚠ 这是红线外设：AI 只读，通断归固化逻辑/L0 硬件互锁。\n' : '')+'引脚与互锁措辞请按原理图核对。'); },
-  pick(key,id){ const s=state.slots.find(x=>x.key===key); if(s){ s.selected=id; save(); renderStep3(); } },
+  pick(key,id){ const s=state.slots.find(x=>x.key===key); if(s){ s.selected=id; s.picked=true; save(); renderStep3(); } },   // picked=用户真实选型(区别于 genSlots 默认预填)
   slotField(key,f,v){ const s=state.slots.find(x=>x.key===key); if(s){ if(f==='qty') v=Math.max(1,parseInt(v)||1); s[f]=v; save(); } },
-  toggleSkip(key){ const s=state.slots.find(x=>x.key===key); if(s){ s.skip=!s.skip; save(); renderStep3(); } },
+  toggleSkip(key){ const s=state.slots.find(x=>x.key===key); if(s){ s.skip=!s.skip; save(); renderStep3(); } },   // 跳过/启用不是选型确认, 不置 picked(否则默认预填会冒充已确认)
   duty(key,v){ state.power.duty[key]=Math.min(100,Math.max(0,Number(v)||0)); save(); renderStep4(); },
   actOv(key,v){ state.power.actOv[key]=Math.max(0,num(v)); save(); renderStep4(); },
   powerField(f,v){ state.power[f]=Math.max(0,num(v)); save(); renderStep4(); },
@@ -3125,7 +3189,7 @@ const app = {
   },
   reset(){ if(confirm('确定重置？将清空当前所有选择与修改（器件库改动保留）。')){ localStorage.removeItem('hwsel-v1'); location.reload(); } },
   /* ---- 器件数据库页 ---- */
-  pickFromDB(key,id){ const s=state.slots.find(x=>x.key===key); if(s){ s.selected=id; save(); renderDB(); } },
+  pickFromDB(key,id){ const s=state.slots.find(x=>x.key===key); if(s){ s.selected=id; s.picked=true; save(); renderDB(); } },   // 用户在库页点击候选=真实选型确认
   dbFilter(v){ dbQuery=v; renderDB(); const el=document.querySelector('.dbtools input[type=text]'); if(el){ el.focus(); el.setSelectionRange(el.value.length, el.value.length); } },
   dbCat(v){ dbCat=v; renderDB(); },
   dbUrl(v){ localStorage.setItem('hwsel-db-url', v); },
@@ -3160,8 +3224,8 @@ const app = {
     save(); renderStep5(); },
   snapLoad(i){ const snap=state.snapshots[i]; if(!snap) return; ensureSlots();
     state.slots.forEach(s=>{ const v=snap.slots[s.key];
-      if(v==='(跳过)'){ s.skip=true; }
-      else if(v&&DBMAP[v]){ s.selected=v; s.skip=false; } });
+      if(v==='(跳过)'){ s.skip=true; }   // 载入跳过≠选型确认, picked 不动
+      else if(v&&DBMAP[v]){ s.selected=v; s.skip=false; s.picked=true; } });   // 用户点「载入」恢复选型=真实确认
     save(); renderStep5();
     alert('已载入「'+snap.name+'」的槽位选择（以当前器件库为准重新核算）。'); },
   snapDel(i){ if(!state.snapshots[i]) return;
@@ -3331,6 +3395,12 @@ function jsDecode(s){ try{ return decodeURIComponent(String(s==null?'':s)); }cat
 function jsArg(s){ return encodeURIComponent(String(s==null?'':s)).replace(/'/g,'%27'); }
 /* 数值卫生统一入口：NaN/Infinity 一律回退默认值（Number(x)||0 拦不住 Infinity） */
 function num(v, def){ const n = Number(v); return isFinite(n) ? n : (def||0); }
+/* 目标成本钳制：空=空，非负有限数保留（归一为 number），负数/非法输入归空 */
+function clampCost(v){
+  if(v==='' || v==null || typeof v==='boolean') return '';
+  const n = (typeof v==='number') ? v : (typeof v==='string' && v.trim()!=='' ? Number(v.trim()) : NaN);
+  return (isFinite(n) && n>=0) ? n : '';
+}
 /* 文件名消毒：去路径分隔与控制符（防 zip-slip / 目录穿越），限长 60，空则 device */
 function fileSafe(s){
   s = String(s==null?'':s).replace(/[\/\\:*?"<>|]/g,'_').replace(/[\x00-\x1f]/g,'').replace(/^\.+/,'').slice(0,60);
