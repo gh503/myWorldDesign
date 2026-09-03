@@ -1610,6 +1610,9 @@ const ROADMAP = [
  '开发板联调：核心板+面包板搭最小系统，串口跑通 Safety Kernel ↔ MCP 链路（本工具产物 loopback_demo）',
  '样板打样：第 6 步 BOM 采购 + 接口板 PCB（最难部分交给核心板/模组，自己只画接口）→ 焊接首板',
  '整机验证：烧写内核 → 真实外设联调（对照第 8 步 Manifest 逐项过）→ 组装 → 老化/跌落/防护测试 → 成品',
+ '原理图/PCB：立创EDA（新手友好，与打样/LCSC 打通）或 KiCad 画接口板，主控段抄模组官方参考设计，netlist+设计报告喂给 AI 帮审',
+ '打样贴装：嘉立创/JLC 打样 5~10 片 + SMT 贴片（0402 级手焊不现实）；LCSC 下单前逐型号核对现货与停产(EOL)，缺货先找替代',
+ '认证（要销售才做）：带无线的国内强制 SRRC，市电加 CCC，出海 CE/FCC——认证是时间+钱，不是 AI 能代劳的',
 ];
 let archSel = 'L2';
 function renderArch(){
@@ -3109,6 +3112,12 @@ function renderCodegen(){
   +(noPer?'<button class="btn" onclick="app.goto(7)">→ 去第 8 步 Manifest 定义外设</button>':'')+'</div>'
   +'<div class="hint" style="margin-bottom:6px">'+cur.label+' → <b>'+esc(cur.file)+'</b>（'+cur.text.split('\n').length+' 行）｜ 💡 推荐切到「AI 实现提示词 (Claude Code)」页签单独复制，或一键「复制完整交付上下文」（firmware_prompt.md + '+esc(arts.manifest.file)+' + README.md + 主控摘要，<b>不含 zip 二进制</b>，直接粘贴给 Claude Code 即可开工）</div>'
   +'<textarea id="cgView" readonly style="min-height:420px;font-family:Menlo,monospace;font-size:12px">'+esc(cur.text)+'</textarea></div>'
+  /* 产物之后的落地路径(评审补盲): 新手最易在"9 个产物之后"断档, 这里只给最小可执行三步, 不展开教程 */
+  +'<div class="card"><h2>产物之后怎么走（首项目）</h2>'
+  +'<div class="msg info">① <b>面包板联调</b>（零 PCB 成本）：本包 <code>loopback_demo.py</code> 跑通内核↔MCP，让 AI 按 <code>firmware_prompt.md</code> 写驱动。</div>'
+  +'<div class="msg info">② <b>画板打样</b>：设计报告+BOM 进立创EDA 画接口板，主控用模组官方参考设计，嘉立创打样+SMT 贴片。</div>'
+  +'<div class="msg info">③ <b>先核对现货再下单</b>：BOM 逐型号核对 LCSC 现货与停产(EOL)，缺货先找替代；预算 2~3 次改版。</div>'
+  +'</div>'
   +'<div class="card"><h2>使用步骤</h2><div class="hint" style="line-height:2">'
   +(isLinuxMcu() ? '⓪ 检测到 <b>Linux 主控</b>：safety_kernel.py 已跨平台，可直接以 CPython 跑在主控本机；mcp_server 同机经管道桥接（参考 loopback_demo.py 的模式），无需串口<br>' : '')
   +'1️⃣ 无硬件全栈演练：<code>python3 loopback_demo.py</code> —— 真实加载 MCP 桥接+固件主循环，确定性校验 100% PASS 再继续<br>'
