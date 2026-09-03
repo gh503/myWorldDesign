@@ -41,7 +41,8 @@ function tableAudit(name){
   const h = elems['main'].innerHTML;
   const t = (h.match(/<table>/g)||[]).length;
   const w = (h.match(/<div class="tbl-wrap"><table>/g)||[]).length;
-  const th = (h.match(/<thead>/g)||[]).length, tb = (h.match(/<tbody>/g)||[]).length;
+  /* B 批输入重构: 器件库结果 tbody 带 id="dbTbody"(防抖局部重绘用) → 统计兼容 <tbody 属性> 形式 */
+  const th = (h.match(/<thead[\s>]/g)||[]).length, tb = (h.match(/<tbody[\s>]/g)||[]).length;
   ok(t>0 && t===w, name+': 全部 '+t+' 个表都包了 .tbl-wrap');
   ok(th===t && tb===t, name+': thead/tbody 各 '+t+' 个 (实际 '+th+'/'+tb+')');
   ok(!h.includes('<table><tr>'), name+': 无"表头直连 table"的旧结构残留');

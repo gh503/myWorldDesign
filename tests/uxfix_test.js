@@ -99,7 +99,8 @@ T.state.product.proOpen = true;
 T.app.goto(1);
 h1 = elems['main'].innerHTML;
 ok(h1.includes('① 产品定位与供电') && h1.includes('目标成本'), 'E1 展开的工程区①卡含目标成本输入');
-ok(/onchange="app\.req\('cost',this\.value\)"/.test(h1), 'E2 输入走 app.req(\'cost\', this.value)');
+/* B 批输入重构: 数值/文本编辑类 onchange → oninput+live(200ms 防抖落盘, 不整页重建)。断言同步到新契约 */
+ok(/oninput="app\.req\('cost',this\.value,1\)"/.test(h1), 'E2 输入走 app.req(\'cost\', this.value, 1) [oninput live]');
 T.state.product.proOpen = false;
 T.app.goto(1);
 ok(!elems['main'].innerHTML.includes('目标成本'), 'E3 折叠态不渲染(跟随工程区折叠逻辑)');

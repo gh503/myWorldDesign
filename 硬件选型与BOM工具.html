@@ -148,7 +148,7 @@
   }
   nav .navgrp{
     font-size:10.5px; letter-spacing:1.6px; text-transform:uppercase;
-    color:var(--muted); padding:3px 10px;
+    color:var(--sub); padding:3px 10px;
     margin:18px 0 6px; border-top:1px solid var(--line); font-weight:700;
   }
   nav .navgrp:first-child{border-top:none; margin-top:4px;}
@@ -218,7 +218,6 @@
      GRID LAYOUTS
   ═══════════════════════════════════════════ */
   .grid2{display:grid; grid-template-columns:repeat(2,1fr); gap:14px 28px;}
-  .grid3{display:grid; grid-template-columns:repeat(3,1fr); gap:12px;}
 
   /* ═══════════════════════════════════════════
      FORM CONTROLS
@@ -572,18 +571,22 @@
     .card{padding:14px 15px;}
     .layout{padding:10px 12px;}
   }
+  /* 减少动态效果(前庭障碍/晕动症用户偏好): 关闭全部过渡与动画 */
+  @media (prefers-reduced-motion: reduce){
+    *{transition:none!important; animation:none!important;}
+  }
 </style>
 </head>
 <body>
 <header>
   <h1>硬件选型与 BOM 工具</h1>
-  <input class="pname" id="pname" type="text" aria-label="产品名称" placeholder="输入产品名称…" onchange="app.setName(this.value)">
+  <input class="pname" id="pname" type="text" aria-label="产品名称" placeholder="输入产品名称…" oninput="app.setName(this.value)">
   <div class="spacer"></div>
   <div class="hbtn-group">
-    <button class="btn" aria-label="导出项目 JSON" onclick="app.exportJSON()">📤 导出</button>
-    <button class="btn" aria-label="导入项目 JSON" onclick="document.getElementById('impFile').click()">📥 导入</button>
+    <button class="btn" aria-label="导出项目 JSON" onclick="app.exportJSON()"><span aria-hidden="true">📤</span> 导出</button>
+    <button class="btn" aria-label="导入项目 JSON" onclick="document.getElementById('impFile').click()"><span aria-hidden="true">📥</span> 导入</button>
     <input type="file" id="impFile" accept=".json" style="display:none" onchange="app.importJSON(this)">
-    <button class="btn primary" aria-label="导出 BOM CSV" onclick="app.exportCSV()">⬇ BOM CSV</button>
+    <button class="btn primary" aria-label="导出 BOM CSV" onclick="app.exportCSV()"><span aria-hidden="true">⬇</span> BOM CSV</button>
     <button class="btn danger" onclick="app.reset()">重置</button>
   </div>
 </header>
@@ -821,6 +824,18 @@ let saveWarned = false;
 function save(){ try{ localStorage.setItem('hwsel-v1', JSON.stringify(state)); saveWarned = false; }
   catch(e){ if(!saveWarned){ saveWarned = true;
     alert('⚠ 无法写入浏览器本地存储（' + (e && e.name ? e.name : '存储异常') + '）。\n您的修改将不会持久化——请立即用顶栏「导入/导出」导出项目 JSON 备份！'); } } }
+
+/* 输入防抖工具(B 批通用): oninput 高频触发, 连续击键停顿 ms 毫秒后才真正执行(落盘/刷局部 DOM)。
+   约定: save() 本体保持同步语义(流程性代码/程序化调用直接用); 输入路径一律走 saveSoon() 防抖落盘。 */
+function debounce(fn, ms){
+  let t = null;
+  return function(){
+    const self = this, args = arguments;
+    if(t) clearTimeout(t);
+    t = setTimeout(function(){ t = null; fn.apply(self, args); }, ms || 200);
+  };
+}
+const saveSoon = debounce(function(){ save(); }, 200);
 
 /* ================= 槽位生成（规则引擎） ================= */
 const SLOT_DEFS = {
@@ -1169,6 +1184,18 @@ function renderHome(){
 }
 
 /* ---- Step1 需求 ---- */
+/* 向导推导预览(整页渲染与 cost 输入局部刷新共用; cost 是页面上唯一依赖 product.cost 的显示区块) */
+function drvPreviewHtml(p, r){
+  const derived = deriveProduct(p, r);
+  return derived.length
+    ? '<div style="margin-top:10px"><b>→ 将推导出 '+derived.filter(d=>d.field!=='_note').length+' 项工程需求'+(derived.filter(d=>d.field==='_note').length?' + '+derived.filter(d=>d.field==='_note').length+' 条约束提示':'')+'：</b><div class="hint" style="margin-top:6px">分层标注——<b>L0</b>=硬件层限定(物理/结构/安全红线) · <b>L2</b>=安全内核约束 · <b>L3</b>=AI 可调能力 · <b>L1</b>=驱动实现</div>'
+      +'<div style="margin-top:6px">'+derived.map(d=>{
+        const tag = d.field==='_note' ? '<b>'+esc(String(d.val))+'</b> ' : '<span class="tag">'+d.field+'='+esc(String(d.val))+'</span> ';
+        const lv = '<span class="tag" style="background:'+(d.layer==='L0'?'#c0392b':d.layer==='L2'?'#8e44ad':'#2980b9')+';color:#fff">'+d.layer+'</span> ';
+        return '<div style="margin:3px 0;font-size:13px">'+lv+tag+esc(d.why)+'</div>';
+      }).join('')+'</div></div>'
+    : '<div class="hint" style="margin-top:8px">回答上面的问题，这里会实时显示将生成的工程需求（含分层依据）。</div>';
+}
 function renderStep1(){
   const r = state.req;
   const p = state.product || {};
@@ -1184,22 +1211,14 @@ function renderStep1(){
       const on = (Array.isArray(p[k])?p[k]:[]).includes(it[0]);
       return '<div class="chk'+(on?' on':'')+'" role="button" tabindex="0" aria-pressed="'+on+'" onclick="app.productToggle(\''+k+'\',\''+it[0]+'\')">'+esc(it[1])+'</div>';
     }).join('')+'</div>';
-  const derived = deriveProduct(p, r);
-  const drvHtml = derived.length
-    ? '<div style="margin-top:10px"><b>→ 将推导出 '+derived.filter(d=>d.field!=='_note').length+' 项工程需求'+(derived.filter(d=>d.field==='_note').length?' + '+derived.filter(d=>d.field==='_note').length+' 条约束提示':'')+'：</b><div class="hint" style="margin-top:6px">分层标注——<b>L0</b>=硬件层限定(物理/结构/安全红线) · <b>L2</b>=安全内核约束 · <b>L3</b>=AI 可调能力 · <b>L1</b>=驱动实现</div>'
-      +'<div style="margin-top:6px">'+derived.map(d=>{
-        const tag = d.field==='_note' ? '<b>'+esc(String(d.val))+'</b> ' : '<span class="tag">'+d.field+'='+esc(String(d.val))+'</span> ';
-        const lv = '<span class="tag" style="background:'+(d.layer==='L0'?'#c0392b':d.layer==='L2'?'#8e44ad':'#2980b9')+';color:#fff">'+d.layer+'</span> ';
-        return '<div style="margin:3px 0;font-size:13px">'+lv+tag+esc(d.why)+'</div>';
-      }).join('')+'</div></div>'
-    : '<div class="hint" style="margin-top:8px">回答上面的问题，这里会实时显示将生成的工程需求（含分层依据）。</div>';
+  const drvHtml = drvPreviewHtml(p, r);
   const wizardCard =
   '<div class="card"><h2>⓪ 产品定义向导（不确定需求时，从这开始）</h2>'
   +'<div class="hint">用产品语言回答「做什么、给谁用、用多久、怎么供电、做多少台」，一键翻译成工程需求并自动选功能块。<b>不确定的先跳过</b>；下方「⚙️ 工程需求」可展开直接微调。</div>'
   +'<div class="grid2" style="margin-top:10px">'+pqSel('dtype')+pqSel('power')+pqSel('lifespan')+pqSel('useHours')+pqSel('standby')+pqSel('size')+pqSel('env')+pqSel('volume')+'</div>'
-  +'<div class="field" style="margin-top:10px;max-width:340px"><label>目标整机成本 (¥，可选)</label><input type="number" value="'+esc(String(p.cost==null?'':p.cost))+'" onchange="app.product(\'cost\',this.value)"></div>'
+  +'<div class="field" style="margin-top:10px;max-width:340px"><label>目标整机成本 (¥，可选)</label><input type="number" value="'+esc(String(p.cost==null?'':p.cost))+'" oninput="app.product(\'cost\',this.value,1)"></div>'
   +pqChk('net')+pqChk('users')+pqChk('senses')
-  +drvHtml
+  +'<div id="drvPreview">'+drvHtml+'</div>'
   +'<div class="row-actions" style="margin-top:12px">'
     +'<button class="btn primary" onclick="app.productApply()">应用推导 + 按需求自动选功能块 →</button>'
     +'<span class="hint">形态/环境/供电/联网按答卷直接生效；显示等建议项仅填默认值；应用后工程需求自动展开供复核</span>'
@@ -1234,7 +1253,7 @@ function renderStep1(){
       ['none','不需要'],['wifi_bt','WiFi + 蓝牙'],['ble','仅蓝牙 BLE'],['4g','4G Cat1（插卡）'],['lora','LoRa 自组网'],['gps','GPS/北斗定位']]}) +
     selHtml('temp', r.temp, {label:'工作环境温度', hint:'影响器件温度等级与电容选型', items:[
       ['indoor','室内 0~45°C'],['industrial','工业 -20~70°C'],['outdoor','户外 -40~85°C']]}) +
-    '<div class="field"><label>目标成本 (¥，可选)</label><input type="number" min="0" value="'+esc(String(r.cost==null?'':r.cost))+'" onchange="app.req(\'cost\',this.value)"><div class="hint">手动流程也可设成本目标：BOM 页与总览「预算健康」检查用</div></div>'+
+    '<div class="field"><label>目标成本 (¥，可选)</label><input type="number" min="0" value="'+esc(String(r.cost==null?'':r.cost))+'" oninput="app.req(\'cost\',this.value,1)"><div class="hint">手动流程也可设成本目标：BOM 页与总览「预算健康」检查用</div></div>'+
   '</div></div>'+
   '<div class="card"><h2>② 功能需求（多选）</h2>'+
     '<h3>传感 / 音频</h3>'+chkGroup('funcs',[
@@ -1333,9 +1352,9 @@ function slotCard(s){
       '<div class="k">封装</div><div>'+esc(d.pkg)+'</div>'+
       '<div class="k">参考单价</div><div>¥'+d.price+'</div>'+
       '<div class="k">资料</div><div>'+linkBtns(d)+'</div>'+
-      '<div class="k">备选料</div><div><input type="text" value="'+esc(s.alt||d.alt)+'" onchange="app.slotField(\''+s.key+'\',\'alt\',this.value)"></div>'+
-      '<div class="k">数量</div><div><input type="number" class="w60" min="1" value="'+s.qty+'" onchange="app.slotField(\''+s.key+'\',\'qty\',this.value)"></div>'+
-      '<div class="k">备注</div><div><input type="text" value="'+esc(s.note)+'" placeholder="如：量产后可换国产替代" onchange="app.slotField(\''+s.key+'\',\'note\',this.value)"></div>'+
+      '<div class="k">备选料</div><div><input type="text" value="'+esc(s.alt||d.alt)+'" oninput="app.slotField(\''+s.key+'\',\'alt\',this.value,1)"></div>'+
+      '<div class="k">数量</div><div><input type="number" class="w60" min="1" value="'+s.qty+'" oninput="app.slotField(\''+s.key+'\',\'qty\',this.value,1)"></div>'+
+      '<div class="k">备注</div><div><input type="text" value="'+esc(s.note)+'" placeholder="如：量产后可换国产替代" oninput="app.slotField(\''+s.key+'\',\'note\',this.value,1)"></div>'+
       '</div>'+
     '</div>'+ risk +
     '<div class="msg info" style="margin-top:8px">💡 '+esc(d.note)+'</div>';
@@ -1381,6 +1400,26 @@ function powerRows(){
     return {s:s, d:d, duty:duty, act:act, avg:avg};
   }).filter(r=>r.act>0 || r.d.slp>0);
 }
+/* 续航/散热提示(整页渲染与 pwRefresh 局部刷新共用, 单一事实来源) */
+function pwLifeMsg(rows, totAvg){
+  const p = state.power;
+  const isBatt = state.req.power==='battery'||state.req.power==='aa';
+  if(isBatt){
+    const eff = 0.85;
+    const hours = totAvg>0 ? (p.batteryMah*eff/totAvg) : 0;
+    return '<div class="msg '+(hours>24*30?'ok':(hours>24*7?'info':'warn'))+'">🔋 电池 '+p.batteryMah+'mAh × 效率0.85 ÷ 平均 '+totAvg.toFixed(1)+'mA ≈ <b>'+hours.toFixed(0)+' 小时 ≈ '+(hours/24).toFixed(1)+' 天</b>'+
+      (hours<24*7 ? '（续航偏短：检查占空比、换低功耗主控/传感器、或加大电池）':'')+'</div>';
+  }
+  const peakM = rows.reduce((a,r)=>Math.max(a, r.d.peak||0), 0);
+  const psuA = Math.max(totAvg*2, peakM*1.2)/1000;
+  return '<div class="msg '+(peakM?'warn':'info')+'">市电供电：平均电流约 '+totAvg.toFixed(0)+'mA，电源按 ≥<b>'+psuA.toFixed(1)+'A</b> 能力选型（'
+    +(peakM?'含峰值 '+(peakM/1000).toFixed(1)+'A × 1.2 裕量——峰值功率必须够，DC 输入侧可经 Buck 折算电流':'留一倍裕量')+'）。</div>';
+}
+function pwThermoMsg(totW){
+  if(totW<1) return '<div class="msg ok">总功耗 ≈'+totW.toFixed(2)+'W：自然散热即可，无需特别处理。</div>';
+  if(totW<3) return '<div class="msg info">总功耗 ≈'+totW.toFixed(2)+'W：主发热芯片底部留铜皮+散热过孔，样机做满载温升测试。</div>';
+  return '<div class="msg warn">总功耗 ≈'+totW.toFixed(2)+'W：需评估散热片/风道，外壳开孔或金属壳导热，务必热成像实测。</div>';
+}
 function renderStep4(){
   ensureSlots();
   const rows = powerRows();
@@ -1388,47 +1427,62 @@ function renderStep4(){
   rows.forEach(r=>{ totAvg += r.avg; totW += r.avg*r.d.v/1000; });
   const p = state.power;
   const isBatt = state.req.power==='battery'||state.req.power==='aa';
-  let lifeHtml = '';
-  if(isBatt){
-    const eff = 0.85;
-    const hours = totAvg>0 ? (p.batteryMah*eff/totAvg) : 0;
-    lifeHtml = '<div class="msg '+(hours>24*30?'ok':(hours>24*7?'info':'warn'))+'">🔋 电池 '+p.batteryMah+'mAh × 效率0.85 ÷ 平均 '+totAvg.toFixed(1)+'mA ≈ <b>'+hours.toFixed(0)+' 小时 ≈ '+(hours/24).toFixed(1)+' 天</b>'+
-      (hours<24*7 ? '（续航偏短：检查占空比、换低功耗主控/传感器、或加大电池）':'')+'</div>';
-  } else {
-    const peakM = rows.reduce((a,r)=>Math.max(a, r.d.peak||0), 0);
-    const psuA = Math.max(totAvg*2, peakM*1.2)/1000;
-    lifeHtml = '<div class="msg '+(peakM?'warn':'info')+'">市电供电：平均电流约 '+totAvg.toFixed(0)+'mA，电源按 ≥<b>'+psuA.toFixed(1)+'A</b> 能力选型（'
-      +(peakM?'含峰值 '+(peakM/1000).toFixed(1)+'A × 1.2 裕量——峰值功率必须够，DC 输入侧可经 Buck 折算电流':'留一倍裕量')+'）。</div>';
-  }
-  let thermo;
-  if(totW<1) thermo = '<div class="msg ok">总功耗 ≈'+totW.toFixed(2)+'W：自然散热即可，无需特别处理。</div>';
-  else if(totW<3) thermo = '<div class="msg info">总功耗 ≈'+totW.toFixed(2)+'W：主发热芯片底部留铜皮+散热过孔，样机做满载温升测试。</div>';
-  else thermo = '<div class="msg warn">总功耗 ≈'+totW.toFixed(2)+'W：需评估散热片/风道，外壳开孔或金属壳导热，务必热成像实测。</div>';
+  const lifeHtml = pwLifeMsg(rows, totAvg);
+  const thermo = pwThermoMsg(totW);
   const vmax = state.req.power==='dc'?24:(state.req.power==='battery'?4.35:5);
   const envT = {indoor:45, industrial:70, outdoor:85}[state.req.temp];
   const capV = vmax*2;
   const chgI = 1000; const cRate = p.batteryMah>0 ? (chgI/p.batteryMah) : 0;
   const checksHtml =
     '<tr><td>电容耐压降额</td><td>最高工作电压 '+vmax+'V → 电容耐压 ≥ <b>'+capV.toFixed(0)+'V</b>（2倍规则）</td><td><span class="tag green">按此选型</span></td></tr>'+
-    '<tr><td>电流降额</td><td>负载电流 <input type="number" class="w60" value="'+p.loadA+'" onchange="app.powerField(\'loadA\',this.value)" step="0.1"> A → 器件额定 ≥ <b>'+(p.loadA/0.7).toFixed(1)+'A</b>（70%使用）</td><td><span class="tag green">按此选型</span></td></tr>'+
-    '<tr><td>温度裕量</td><td>环境上限 '+envT+'°C + 预计温升 <input type="number" class="w60" value="'+p.tempRise+'" onchange="app.powerField(\'tempRise\',this.value)">°C = '+(envT+Number(p.tempRise))+'°C，器件上限应再高 20°C</td><td>'+((envT+Number(p.tempRise)+20)>105?'<span class="tag red">超商用级，选工业/汽车级</span>':'<span class="tag green">常规料可满足</span>')+'</td></tr>'+
-    (isBatt?'<tr><td>充电倍率</td><td>充电 '+chgI+'mA ÷ 电池 '+p.batteryMah+'mAh = <b>'+cRate.toFixed(2)+'C</b>（建议 ≤0.5C）</td><td>'+(cRate<=0.5?'<span class="tag green">OK</span>':'<span class="tag orange">偏大，换大电池或调低充电电流</span>')+'</td></tr>':'')+
+    '<tr><td>电流降额</td><td>负载电流 <input type="number" class="w60" value="'+p.loadA+'" oninput="app.powerField(\'loadA\',this.value,1)" step="0.1"> A → 器件额定 ≥ <b id="pwLoadVal">'+(p.loadA/0.7).toFixed(1)+'A</b>（70%使用）</td><td><span class="tag green">按此选型</span></td></tr>'+
+    '<tr><td>温度裕量</td><td>环境上限 '+envT+'°C + 预计温升 <input type="number" class="w60" value="'+p.tempRise+'" oninput="app.powerField(\'tempRise\',this.value,1)">°C <span id="pwTempVal">= '+(envT+Number(p.tempRise))+'°C，器件上限应再高 20°C</span></td><td id="pwTempTag">'+((envT+Number(p.tempRise)+20)>105?'<span class="tag red">超商用级，选工业/汽车级</span>':'<span class="tag green">常规料可满足</span>')+'</td></tr>'+
+    (isBatt?'<tr><td>充电倍率</td><td id="pwRateCell">充电 '+chgI+'mA ÷ 电池 '+p.batteryMah+'mAh = <b>'+cRate.toFixed(2)+'C</b>（建议 ≤0.5C）</td><td id="pwRateTag">'+(cRate<=0.5?'<span class="tag green">OK</span>':'<span class="tag orange">偏大，换大电池或调低充电电流</span>')+'</td></tr>':'')+
     '<tr><td>去耦电容</td><td>每个芯片电源引脚就近 100nF，电源入口 10~100µF</td><td><span class="tag green">必做</span></td></tr>'+
     '<tr><td>ESD/TVS</td><td>所有对外接口加 ESD；DC 入口加 TVS + 保险丝</td><td><span class="tag green">已在BOM</span></td></tr>';
   document.getElementById('main').innerHTML =
   '<div class="card"><h2>功耗预算（可修改电流与占空比）</h2>'+
   '<div class="tbl-wrap"><table><thead><tr><th>器件</th><th>电压域</th><th>工作电流(mA)</th><th>占空比(%)</th><th class="right">平均(mA)</th></tr></thead><tbody>'+
   rows.map(r=>'<tr><td>'+esc(r.d.name)+(r.s.qty>1?' ×'+r.s.qty:'')+(LOAD_TYPICAL[r.s.key]!=null?' <span class="hint">（含典型负载）</span>':'')+'</td><td>'+r.d.v+'V</td>'+
-    '<td><input type="number" class="w80" value="'+r.act+'" onchange="app.actOv(\''+r.s.key+'\',this.value)"></td>'+
-    '<td><input type="number" class="w60" value="'+r.duty+'" min="0" max="100" onchange="app.duty(\''+r.s.key+'\',this.value)"></td>'+
-    '<td class="right">'+r.avg.toFixed(2)+'</td></tr>').join('')+
-  '<tr class="total-row"><td>合计（执行器含典型负载估算）</td><td></td><td></td><td></td><td class="right">'+totAvg.toFixed(1)+' mA ≈ '+totW.toFixed(2)+' W</td></tr></tbody></table></div>'+
+    '<td><input type="number" class="w80" value="'+r.act+'" oninput="app.actOv(\''+r.s.key+'\',this.value,1)"></td>'+
+    '<td><input type="number" class="w60" value="'+r.duty+'" min="0" max="100" oninput="app.duty(\''+r.s.key+'\',this.value,1)"></td>'+
+    '<td class="right" id="pwAvg-'+r.s.key+'">'+r.avg.toFixed(2)+'</td></tr>').join('')+
+  '<tr class="total-row"><td>合计（执行器含典型负载估算）</td><td></td><td></td><td></td><td class="right" id="pwTotCell">'+totAvg.toFixed(1)+' mA ≈ '+totW.toFixed(2)+' W</td></tr></tbody></table></div>'+
   '<div class="hint">直流电机/步进/MOSFET 槽位已按<b>典型负载电流</b>（800 / 1200 / 1000mA）计入，请按实际电机额定值直接在表中修改；加热丝等大电流负载请按独立回路估算。占空比 = 工作时间占比（如传感器每5秒采一次 ≈ 5%）。</div>'+
-  (isBatt?'<div class="field" style="max-width:260px;margin-top:10px"><label>电池容量 (mAh)</label><input type="number" value="'+p.batteryMah+'" onchange="app.powerField(\'batteryMah\',this.value)"></div>':'')+
-  '<div style="margin-top:10px">'+lifeHtml+thermo+'</div></div>'+
+  (isBatt?'<div class="field" style="max-width:260px;margin-top:10px"><label>电池容量 (mAh)</label><input type="number" value="'+p.batteryMah+'" oninput="app.powerField(\'batteryMah\',this.value,1)"></div>':'')+
+  '<div style="margin-top:10px" id="pwSummary">'+lifeHtml+thermo+'</div></div>'+
   '<div class="card"><h2>降额与设计规则核算</h2><div class="tbl-wrap"><table><thead><tr><th>规则</th><th>计算</th><th>结论</th></tr></thead><tbody>'+checksHtml+'</tbody></table></div>'+
   '<div class="hint" style="margin-top:8px">降额原则：器件在满额边界工作，寿命指数级下降。电容耐压×2、电流×0.7、结温留20°C，是最便宜的三份"保险"。</div></div>'+
   footNav(4);
+}
+/* 功耗页局部刷新: 电流/占空比/电池容量输入时只更新平均列、合计行、续航散热提示与降额核算格, 不整页重建 DOM(输入焦点与 IME 不被打断)。
+   全部元素按 id 查找、缺失即静默跳过(测试桩/极端 DOM 兼容)。 */
+function pwRefresh(){
+  try{
+    const rows = powerRows();
+    let totAvg = 0, totW = 0;
+    rows.forEach(r=>{ totAvg += r.avg; totW += r.avg*r.d.v/1000; });
+    rows.forEach(r=>{ const el=document.getElementById('pwAvg-'+r.s.key); if(el) el.textContent=r.avg.toFixed(2); });
+    const tot = document.getElementById('pwTotCell');
+    if(tot) tot.textContent = totAvg.toFixed(1)+' mA ≈ '+totW.toFixed(2)+' W';
+    const sum = document.getElementById('pwSummary');
+    if(sum) sum.innerHTML = pwLifeMsg(rows, totAvg)+pwThermoMsg(totW);
+    const p = state.power;
+    const lv = document.getElementById('pwLoadVal');
+    if(lv) lv.textContent = (p.loadA/0.7).toFixed(1)+'A';
+    const envT = {indoor:45, industrial:70, outdoor:85}[state.req.temp];
+    const tv = document.getElementById('pwTempVal');
+    if(tv) tv.textContent = '= '+(envT+Number(p.tempRise))+'°C，器件上限应再高 20°C';
+    const tt = document.getElementById('pwTempTag');
+    if(tt) tt.innerHTML = ((envT+Number(p.tempRise)+20)>105?'<span class="tag red">超商用级，选工业/汽车级</span>':'<span class="tag green">常规料可满足</span>');
+    if(p.batteryMah>0){
+      const cRate = 1000/p.batteryMah;
+      const rc = document.getElementById('pwRateCell');
+      if(rc) rc.innerHTML = '充电 1000mA ÷ 电池 '+p.batteryMah+'mAh = <b>'+cRate.toFixed(2)+'C</b>（建议 ≤0.5C）';
+      const rt = document.getElementById('pwRateTag');
+      if(rt) rt.innerHTML = (cRate<=0.5?'<span class="tag green">OK</span>':'<span class="tag orange">偏大，换大电池或调低充电电流</span>');
+    }
+  }catch(e){ /* 局部刷新失败不阻断输入 */ }
 }
 
 /* ---- Step5 BOM ---- */
@@ -1451,18 +1505,19 @@ function renderStep5(){
   let i = 0;
   const rowHtml = r=>{
     i++;
+    const ref = r.custom?('c'+r.idx):r.key;
     const edit = r.custom
-      ? '<td><input type="text" value="'+esc(r.name)+'" onchange="app.customField('+r.idx+',\'name\',this.value)"></td>'+
-        '<td><input type="text" value="'+esc(r.spec)+'" onchange="app.customField('+r.idx+',\'spec\',this.value)"></td>'+
-        '<td><input type="text" value="'+esc(r.pkg)+'" onchange="app.customField('+r.idx+',\'pkg\',this.value)"></td>'
+      ? '<td><input type="text" value="'+esc(r.name)+'" oninput="app.customField('+r.idx+',\'name\',this.value,1)"></td>'+
+        '<td><input type="text" value="'+esc(r.spec)+'" oninput="app.customField('+r.idx+',\'spec\',this.value,1)"></td>'+
+        '<td><input type="text" value="'+esc(r.pkg)+'" oninput="app.customField('+r.idx+',\'pkg\',this.value,1)"></td>'
       : '<td>'+esc(r.name)+'</td><td>'+esc(r.spec)+'</td><td>'+esc(r.pkg)+'</td>';
     return '<tr><td>'+i+'</td>'+edit+
-      '<td><input type="number" class="w60" min="0" value="'+r.qty+'" onchange="app.bomQty('+(r.custom?('\'c'+r.idx+'\''):('\''+r.key+'\''))+',this.value)"></td>'+
-      '<td><input type="number" class="w80" step="0.01" value="'+(r.custom?r.price:r.price)+'" '+(r.custom?('onchange="app.customField('+r.idx+',\'price\',this.value)"'):'disabled title="器件库参考价，实际按采购价"')+'></td>'+
-      '<td class="right">¥'+(r.sub||0).toFixed(2)+'</td>'+
+      '<td><input type="number" class="w60" min="0" value="'+r.qty+'" oninput="app.bomQty(\''+ref+'\',this.value,1)"></td>'+
+      '<td><input type="number" class="w80" step="0.01" value="'+(r.custom?r.price:r.price)+'" '+(r.custom?('oninput="app.customField('+r.idx+',\'price\',this.value,1)"'):'disabled title="器件库参考价，实际按采购价"')+'></td>'+
+      '<td class="right" id="bomSub-'+ref+'">¥'+(r.sub||0).toFixed(2)+'</td>'+
       '<td>'+(r.risk?'<span class="tag orange">'+esc(r.risk.split('：')[0])+'</span>':'')+'</td>'+
       '<td>'+esc(r.alt||'')+'</td>'+
-      '<td><input type="text" value="'+esc(r.note)+'" '+(r.custom?('onchange="app.customField('+r.idx+',\'note\',this.value)"'):('onchange="app.slotField(\''+r.key+'\',\'note\',this.value)"'))+'></td>'+
+      '<td><input type="text" value="'+esc(r.note)+'" '+(r.custom?('oninput="app.customField('+r.idx+',\'note\',this.value,1)"'):('oninput="app.slotField(\''+r.key+'\',\'note\',this.value,1)"'))+'></td>'+
       (r.custom?'<td><button class="btn danger" onclick="app.delCustom('+r.idx+')">删</button></td>':'<td></td>')+
       '</tr>';
   };
@@ -1473,21 +1528,46 @@ function renderStep5(){
     costMsg = total<=target ? '<div class="msg ok">✅ 当前 BOM 成本 ¥'+total.toFixed(2)+' ≤ 目标 ¥'+target+'（注意：未含结构件/组装/税费/损耗，量产综合成本通常按 BOM×1.3~1.5 估算）</div>'
       : '<div class="msg warn">⚠ 当前 BOM 成本 ¥'+total.toFixed(2)+' 超出目标 ¥'+target+'：优先检查主控/无线/电池三大件是否有降配空间。</div>';
   }
-  CAT_ORDER.concat(['自定义']).forEach(cat=>{
+  CAT_ORDER.concat(['自定义']).forEach((cat,ci)=>{
     const list = byCat[cat]; if(!list) return;
     const sub = list.reduce((a,r)=>a+(r.sub||0),0);
-    html += '<div class="card"><h2>'+cat+'<span style="float:right;color:var(--sub);font-size:13px">小计 ¥'+sub.toFixed(2)+'</span></h2>'+
+    html += '<div class="card"><h2>'+cat+'<span style="float:right;color:var(--sub);font-size:13px" id="bomCatSub-'+ci+'">小计 ¥'+sub.toFixed(2)+'</span></h2>'+
       '<div class="tbl-wrap"><table><thead><tr><th>#</th><th>型号</th><th>关键参数</th><th>封装</th><th>数量</th><th>单价¥</th><th class="right">小计</th><th>寿命提醒</th><th>备选料</th><th>备注</th><th></th></tr></thead><tbody>'+
       list.map(rowHtml).join('')+'</tbody></table></div></div>';
   });
   document.getElementById('main').innerHTML =
   '<div class="card"><h2>BOM 汇总</h2>'+
-    '<div class="msg info">共 <b>'+rows.length+'</b> 项物料，BOM 成本合计 <b style="font-size:18px">¥'+total.toFixed(2)+'</b> / 台</div>'+costMsg+
+    '<div class="msg info">共 <b>'+rows.length+'</b> 项物料，BOM 成本合计 <b style="font-size:18px" id="bomTotal">¥'+total.toFixed(2)+'</b> / 台</div><div id="bomCostMsg">'+costMsg+'</div>'+
     '<div class="hint">带 <span class="tag orange">寿命短板</span> 标记的器件是整机寿命最短板的候选：电解电容、电池、继电器、风扇、连接器——量产前逐项确认规格书中的寿命指标。价格为参考价，实际按立创/供应商实时报价。</div></div>'+
   html+buildSnapshotCard()+
   '<div class="card"><button class="btn" onclick="app.addCustom()">+ 添加自定义物料（结构件/包装/线材等）</button>'+
   '<div class="row-actions" style="margin-top:8px"><button class="btn primary" onclick="app.exportCSV()">导出 BOM (CSV) ⬇</button><span class="hint">翻页用页尾导航（← 上一步 / 下一步）</span></div></div>'+
   footNav(5);   // BOM 页与其他页统一: 页尾标准 prev/next, 不再另有重复跳转入口
+}
+/* BOM 页局部刷新: 数量/单价输入时只更新行小计、分类小计、BOM 合计与预算提示, 不整页重建 DOM(输入焦点与 IME 不被打断)。
+   与 renderStep5 同一套计算口径; 元素按 id 查找、缺失即静默跳过(测试桩/极端 DOM 兼容)。 */
+function bomRefresh(){
+  try{
+    const rows = bomRows();
+    let total = 0; const subOf = {};
+    rows.forEach(r=>{ const t=(Number(r.qty)||0)*(Number(r.price)||0); subOf[r.custom?('c'+r.idx):String(r.key)]=t; total+=t; });
+    Object.keys(subOf).forEach(k=>{ const el=document.getElementById('bomSub-'+k); if(el) el.textContent='¥'+subOf[k].toFixed(2); });
+    const byCat = {};
+    rows.forEach(r=>{ (byCat[r.cat]=byCat[r.cat]||[]).push(subOf[r.custom?('c'+r.idx):String(r.key)]); });
+    CAT_ORDER.concat(['自定义']).forEach((cat,ci)=>{
+      const list = byCat[cat]; if(!list) return;
+      const el = document.getElementById('bomCatSub-'+ci);
+      if(el) el.textContent = '小计 ¥'+list.reduce((a,t)=>a+t,0).toFixed(2);
+    });
+    const tEl = document.getElementById('bomTotal');
+    if(tEl) tEl.textContent = '¥'+total.toFixed(2);
+    const cEl = document.getElementById('bomCostMsg');
+    if(cEl){ const target = Number(state.req.cost)||0;
+      cEl.innerHTML = target>0
+        ? (total<=target ? '<div class="msg ok">✅ 当前 BOM 成本 ¥'+total.toFixed(2)+' ≤ 目标 ¥'+target+'（注意：未含结构件/组装/税费/损耗，量产综合成本通常按 BOM×1.3~1.5 估算）</div>'
+                         : '<div class="msg warn">⚠ 当前 BOM 成本 ¥'+total.toFixed(2)+' 超出目标 ¥'+target+'：优先检查主控/无线/电池三大件是否有降配空间。</div>')
+        : ''; }
+  }catch(e){ /* 局部刷新失败不阻断输入 */ }
 }
 /* ---- 方案快照：保存选型组合，横向对比决策 ---- */
 function buildSnapshotCard(){
@@ -1545,24 +1625,13 @@ function renderDB(){
     }).join('');
     return '<div class="recline"><span class="recslot">'+esc(s.title)+(s.skip?'（已跳过）':'')+'</span>'+(chips||'<span class="hint">无候选</span>')+'</div>';
   }).join('');
-  // 筛选
-  const q = dbQuery.trim().toLowerCase();
-  const list = DB.filter(d=>(!dbCat || d.cat===dbCat) &&
-    (!q || (d.name+' '+d.spec+' '+(d.note||'')+' '+(d.alt||'')+' '+(d.pkg||'')).toLowerCase().includes(q)));
+  // 筛选与结果行(整页渲染与防抖局部刷新共用)
+  const lr = dbListRows();
+  const list = lr.list, rows = lr.rows;
   const cats = CAT_ORDER.slice(); DB.forEach(d=>{ if(!cats.includes(d.cat)) cats.push(d.cat); });
   const catOpts = '<option value="">全部类别</option>'+cats.map(c=>'<option'+(c===dbCat?' selected':'')+' value="'+esc(c)+'">'+esc(c)+'</option>').join('');
-  const rows = list.map((d,ix)=>{
-    const pwr = (d.act||d.slp) ? (d.act+' / '+d.slp+' mA @ '+d.v+'V') : '—';
-    return '<tr><td>'+(ix+1)+'</td><td><span class="tag green">'+esc(d.cat)+'</span></td>'+
-      '<td><b>'+esc(d.name)+'</b></td><td>'+esc(d.spec)+'</td><td>'+esc(d.pkg)+'</td>'+
-      '<td class="right">¥'+d.price+'</td><td style="white-space:nowrap">'+pwr+'</td>'+
-      '<td>'+(d.risk?'<span class="tag orange" title="'+esc(d.risk)+'">'+esc(d.risk.split('：')[0])+'</span>':'')+'</td>'+
-      '<td style="min-width:230px">'+linkBtns(d)+'</td>'+
-      '<td style="white-space:nowrap"><button class="btn" onclick="app.editItem(\''+jsArg(d.id)+'\')">编辑</button> '+
-      '<button class="btn danger" onclick="app.delItem(\''+jsArg(d.id)+'\')">删</button></td></tr>';
-  }).join('');
   document.getElementById('main').innerHTML =
-  '<div class="card"><h2>器件数据库<span style="float:right;font-size:12.5px;color:var(--sub)">来源：'+src+' ｜ 共 '+DB.length+' 颗，显示 '+list.length+' 颗</span></h2>'+
+  '<div class="card"><h2>器件数据库<span style="float:right;font-size:12.5px;color:var(--sub)" id="dbCount">来源：'+src+' ｜ 共 '+DB.length+' 颗，显示 '+list.length+' 颗</span></h2>'+
     banner+
     '<div class="dbtools">'+
       '<input type="text" placeholder="搜索 型号/参数/备注/封装…" value="'+esc(dbQuery)+'" oninput="app.dbFilter(this.value)">'+
@@ -1580,9 +1649,38 @@ function renderDB(){
     '</div></div>'+
   '<details class="card" open><summary><b>📌 推荐依据（当前需求）</b>——每个槽位的完整候选排序，★ 为首选，点击任意候选可直接更换</summary>'+
     '<div style="margin-top:10px">'+recHtml+'</div></details>'+
-  '<div class="card"><div class="tbl-wrap"><table><thead><tr><th>#</th><th>类别</th><th>型号</th><th>关键参数</th><th>封装</th><th class="right">参考价</th><th>工作/休眠</th><th>寿命风险</th><th>资料</th><th>操作</th></tr></thead><tbody>'+
+  '<div class="card"><div class="tbl-wrap"><table><thead><tr><th>#</th><th>类别</th><th>型号</th><th>关键参数</th><th>封装</th><th class="right">参考价</th><th>工作/休眠</th><th>寿命风险</th><th>资料</th><th>操作</th></tr></thead><tbody id="dbTbody">'+
     (rows || '<tr><td colspan="10" style="text-align:center;color:var(--sub)">无匹配器件</td></tr>')+'</tbody></table></div>'+
   '<div class="hint" style="margin-top:8px">价格为参考价（采购前以立创/供应商实时报价为准）；链接指向官网产品页、数据手册 PDF、官方参考设计/硬件设计指南。部分链接可能因官网改版失效，可用"购买/立创"搜索页兜底（含数据手册与替代料）。</div></div>';
+}
+/* 器件库筛选计算与结果行渲染(整页渲染 dbRefreshResults 局部刷新共用) */
+function dbListRows(){
+  const q = dbQuery.trim().toLowerCase();
+  const list = DB.filter(d=>(!dbCat || d.cat===dbCat) &&
+    (!q || (d.name+' '+d.spec+' '+(d.note||'')+' '+(d.alt||'')+' '+(d.pkg||'')).toLowerCase().includes(q)));
+  const rows = list.map((d,ix)=>{
+    const pwr = (d.act||d.slp) ? (d.act+' / '+d.slp+' mA @ '+d.v+'V') : '—';
+    return '<tr><td>'+(ix+1)+'</td><td><span class="tag green">'+esc(d.cat)+'</span></td>'+
+      '<td><b>'+esc(d.name)+'</b></td><td>'+esc(d.spec)+'</td><td>'+esc(d.pkg)+'</td>'+
+      '<td class="right">¥'+d.price+'</td><td style="white-space:nowrap">'+pwr+'</td>'+
+      '<td>'+(d.risk?'<span class="tag orange" title="'+esc(d.risk)+'">'+esc(d.risk.split('：')[0])+'</span>':'')+'</td>'+
+      '<td style="min-width:230px">'+linkBtns(d)+'</td>'+
+      '<td style="white-space:nowrap"><button class="btn" onclick="app.editItem(\''+jsArg(d.id)+'\')">编辑</button> '+
+      '<button class="btn danger" onclick="app.delItem(\''+jsArg(d.id)+'\')">删</button></td></tr>';
+  }).join('');
+  return {list:list, rows:rows};
+}
+/* 搜索防抖刷新: 200ms 停顿后只重绘结果 tbody 与"显示 N 颗"计数, 不再整页重建、不再触碰搜索输入框(焦点/IME 完全不动) */
+const dbFilterSoon = debounce(function(){ dbRefreshResults(); }, 200);
+function dbRefreshResults(){
+  try{
+    const lr = dbListRows();
+    const tb = document.getElementById('dbTbody');
+    if(tb) tb.innerHTML = lr.rows || '<tr><td colspan="10" style="text-align:center;color:var(--sub)">无匹配器件</td></tr>';
+    const cnt = document.getElementById('dbCount');
+    if(cnt){ const override = !!localStorage.getItem('hwsel-db-v1');
+      cnt.textContent = '来源：'+(override?'页面内副本（覆盖文件库）':'文件库 data/')+' ｜ 共 '+DB.length+' 颗，显示 '+lr.list.length+' 颗'; }
+  }catch(e){ /* 局部刷新失败不阻断输入 */ }
 }
 /* ================= Step7 控制架构 ================= */
 const LAYERS = [
@@ -1824,22 +1922,22 @@ function periphCard(p){
   }).join('');
   const reasonHtml = r.reasons.map(t=>'<div class="msg '+(cls==='C'?'danger':(cls==='B'?'warn':'ok'))+'">'+esc(t)+'</div>').join('');
   const paramsRows = p.params.map((pm,ix)=>'<tr class="ptable">'
-    +'<td><input value="'+esc(pm.name)+'" onchange="app.pParamField(\''+jsArg(p.id)+'\','+ix+',\'name\',this.value)"></td>'
-    +'<td><input style="width:56px" value="'+esc(pm.type)+'" onchange="app.pParamField(\''+jsArg(p.id)+'\','+ix+',\'type\',this.value)"></td>'
-    +'<td><input style="width:76px" type="number" value="'+pm.min+'" onchange="app.pParamField(\''+jsArg(p.id)+'\','+ix+',\'min\',this.value)"></td>'
-    +'<td><input style="width:76px" type="number" value="'+pm.max+'" onchange="app.pParamField(\''+jsArg(p.id)+'\','+ix+',\'max\',this.value)"></td>'
-    +'<td><input style="width:56px" value="'+esc(pm.unit)+'" onchange="app.pParamField(\''+jsArg(p.id)+'\','+ix+',\'unit\',this.value)"></td>'
+    +'<td><input value="'+esc(pm.name)+'" oninput="app.pParamField(\''+jsArg(p.id)+'\','+ix+',\'name\',this.value,1)" onchange="app.pParamField(\''+jsArg(p.id)+'\','+ix+',\'name\',this.value)"></td>'
+    +'<td><input style="width:56px" value="'+esc(pm.type)+'" oninput="app.pParamField(\''+jsArg(p.id)+'\','+ix+',\'type\',this.value,1)"></td>'
+    +'<td><input style="width:76px" type="number" value="'+pm.min+'" oninput="app.pParamField(\''+jsArg(p.id)+'\','+ix+',\'min\',this.value,1)"></td>'
+    +'<td><input style="width:76px" type="number" value="'+pm.max+'" oninput="app.pParamField(\''+jsArg(p.id)+'\','+ix+',\'max\',this.value,1)"></td>'
+    +'<td><input style="width:56px" value="'+esc(pm.unit)+'" oninput="app.pParamField(\''+jsArg(p.id)+'\','+ix+',\'unit\',this.value,1)"></td>'
     +'<td><select onchange="app.pParamField(\''+jsArg(p.id)+'\','+ix+',\'proc\',this.value)"><option value="">自动</option>'
     +(p.procedures||[]).map(x=>'<option'+(pm.proc===x?' selected':'')+'>'+esc(x)+'</option>').join('')+'</select></td>'
     +'<td><button class="btn danger" onclick="app.pParamDel(\''+jsArg(p.id)+'\','+ix+')">删</button></td></tr>').join('');
-  const ta = (f, placeholder)=>'<textarea placeholder="'+placeholder+'" onchange="app.pList(\''+jsArg(p.id)+'\',\''+f+'\',this.value)">'+esc((p[f]||[]).join('\n'))+'</textarea>';
+  const ta = (f, placeholder)=>'<textarea placeholder="'+placeholder+'" oninput="app.pList(\''+jsArg(p.id)+'\',\''+f+'\',this.value,1)" onchange="app.pList(\''+jsArg(p.id)+'\',\''+f+'\',this.value)">'+esc((p[f]||[]).join('\n'))+'</textarea>';
   const rulesRows = (p.rules||[]).map((rl,ix)=>{
     const procOpts = '<option value="">—过程—</option>'+(p.procedures||[]).map(x=>'<option'+(rl.proc===x?' selected':'')+'>'+esc(x)+'</option>').join('');
     const typeOpts = [['state_guard','状态守卫: 仅在指定状态允许'],['rate_limit','速率限制: 最小调用间隔'],['mutex','互斥: 与冲突过程不能接力执行'],['value_guard','参数条件: 越阈值需指定状态']].map(t=>'<option value="'+t[0]+'"'+(rl.type===t[0]?' selected':'')+'>'+t[1]+'</option>').join('');
     const fid = f=>'\''+jsArg(p.id)+'\','+ix+',\''+f+'\'';
     let extra = '';
     if(rl.type==='rate_limit'){
-      extra = '<input type="number" style="width:90px" value="'+(rl.min_ms==null?50:rl.min_ms)+'" onchange="app.pRuleField('+fid('min_ms')+',this.value)"> ms 最小间隔';
+      extra = '<input type="number" style="width:90px" value="'+(rl.min_ms==null?50:rl.min_ms)+'" oninput="app.pRuleField('+fid('min_ms')+',this.value,1)"> ms 最小间隔';
     } else if(rl.type==='mutex'){
       const others = (p.procedures||[]).filter(x=>x!==rl.proc);
       extra = '冲突过程: '+(others.length? others.map(x=>'<span class="chk'+((rl.blocked_by||[]).includes(x)?' on':'')+'" role="button" tabindex="0" aria-pressed="'+(rl.blocked_by||[]).includes(x)+'" style="padding:2px 8px;font-size:12px" onclick="app.pRuleBlocked(\''+jsArg(p.id)+'\','+ix+',\''+jsArg(x)+'\')">'+esc(x)+'</span>').join(' ') : '<span class="hint">（无其他过程）</span>')
@@ -1850,7 +1948,7 @@ function periphCard(p){
         +(p.params||[]).map(pm=>'<option'+(rl.param===pm.name?' selected':'')+'>'+esc(pm.name)+'</option>').join('')+'</select>'
         +' <select onchange="app.pRuleField('+fid('op')+',this.value)">'
         +['>','>=','<','<=','=='].map(o=>'<option'+(rl.op===o?' selected':'')+'>'+o+'</option>').join('')+'</select>'
-        +' <input type="number" style="width:80px" value="'+(rl.limit==null?90:rl.limit)+'" onchange="app.pRuleField('+fid('limit')+',this.value)">'
+        +' <input type="number" style="width:80px" value="'+(rl.limit==null?90:rl.limit)+'" oninput="app.pRuleField('+fid('limit')+',this.value,1)">'
         +' 需要状态: <select onchange="app.pRuleField('+fid('requires_state')+',this.value)">'
         +(p.states||[]).map(st=>'<option'+(rl.requires_state===st?' selected':'')+'>'+esc(st)+'</option>').join('')+'</select>';
     } else {
@@ -1864,8 +1962,8 @@ function periphCard(p){
       +'<td><button class="btn danger" onclick="app.pRuleDel(\''+jsArg(p.id)+'\','+ix+')">删</button></td></tr>';
   }).join('');
   return '<div class="pcard">'
-    +'<div class="slot-head"><input type="text" style="max-width:220px;font-weight:700" value="'+esc(p.name)+'" onchange="app.pField(\''+jsArg(p.id)+'\',\'name\',this.value)">'
-    +' <span class="hint">id:</span><input type="text" style="max-width:130px" value="'+esc(p.id)+'" onchange="app.pField(\''+jsArg(p.id)+'\',\'id\',this.value)">'
+    +'<div class="slot-head"><input type="text" style="max-width:220px;font-weight:700" value="'+esc(p.name)+'" oninput="app.pField(\''+jsArg(p.id)+'\',\'name\',this.value,1)">'
+    +' <span class="hint">id:</span><input type="text" style="max-width:130px" value="'+esc(p.id)+'" oninput="app.pField(\''+jsArg(p.id)+'\',\'id\',this.value,1)" onchange="app.pField(\''+jsArg(p.id)+'\',\'id\',this.value)">'
     +badge+'<div class="spacer"></div><button class="btn danger" onclick="app.pDel(\''+jsArg(p.id)+'\')">删除外设</button></div>'
     +'<div class="quiz" style="margin-top:10px">'+quizHtml+'</div>'
     +'<div style="margin-top:8px">'+reasonHtml
@@ -3103,7 +3201,7 @@ function renderCodegen(){
   +warnUnknown
   +'<div class="kv" style="margin-top:6px"><div class="k">主控</div><div>'+esc(mcuName)+'</div>'
   +'<div class="k">外设统计</div><div>A 类 '+counts.A+' ｜ B 类 '+counts.B+' ｜ C 类 '+counts.C+'（C 类不生成执行工具）'+(unevaluated.length?'，其中 '+unevaluated.length+' 个未完成三问评估按 B 类保守':'')+'</div>'
-  +'<div class="k">串口</div><div style="display:flex;gap:8px;flex-wrap:wrap"><input type="text" style="max-width:200px" value="'+esc(cfg.port)+'" onchange="app.cgSet(\'port\',this.value)"><input type="number" style="max-width:120px" value="'+cfg.baud+'" onchange="app.cgSet(\'baud\',this.value)"></div></div></div>'
+  +'<div class="k">串口</div><div style="display:flex;gap:8px;flex-wrap:wrap"><input type="text" style="max-width:200px" value="'+esc(cfg.port)+'" oninput="app.cgSet(\'port\',this.value,1)"><input type="number" style="max-width:120px" value="'+cfg.baud+'" oninput="app.cgSet(\'baud\',this.value,1)" onchange="app.cgSet(\'baud\',this.value)"></div></div></div>'
   +'<div class="card"><div class="dbtools">'+tabs+'<div class="spacer"></div>'
   +'<button class="btn primary" onclick="app.cgZip()"'+disBtn+'>🗜 打包下载 (zip)（推荐）</button>'
   +'<button class="btn" onclick="app.cgDownload()">📥 下载当前</button>'
@@ -3111,7 +3209,7 @@ function renderCodegen(){
   +'<button class="btn" onclick="app.cgCopy()">📋 复制当前页签</button>'
   +'<button class="btn primary" onclick="app.cgCopyAll()"'+disBtn+' title="firmware_prompt.md + '+esc(arts.manifest.file)+' + README.md + 主控摘要，不含 zip 二进制">📋 复制完整交付上下文（推荐）</button>'
   +(noPer?'<button class="btn" onclick="app.goto(7)">→ 去第 8 步 Manifest 定义外设</button>':'')+'</div>'
-  +'<div class="hint" style="margin-bottom:6px">'+cur.label+' → <b>'+esc(cur.file)+'</b>（'+cur.text.split('\n').length+' 行）｜ 💡 推荐切到「AI 实现提示词 (Claude Code)」页签单独复制，或一键「复制完整交付上下文」（firmware_prompt.md + '+esc(arts.manifest.file)+' + README.md + 主控摘要，<b>不含 zip 二进制</b>，直接粘贴给 Claude Code 即可开工）</div>'
+  +'<div class="hint" style="margin-bottom:6px" id="cgHint">'+cgHintHtml(cur, arts)+'</div>'
   +'<textarea id="cgView" readonly style="min-height:420px;font-family:Menlo,monospace;font-size:12px">'+esc(cur.text)+'</textarea></div>'
   /* 产物之后的落地路径(评审补盲): 新手最易在"9 个产物之后"断档, 这里只给最小可执行三步, 不展开教程 */
   +'<div class="card"><h2>产物之后怎么走（首项目）</h2>'
@@ -3131,11 +3229,32 @@ function renderCodegen(){
   +'5️⃣ 主机 <code>pip install mcp pyserial</code>，改 mcp_server.py 串口；把「Claude 注册片段」合并到配置（macOS: <code>~/Library/Application Support/Claude/claude_desktop_config.json</code>），或用 Claude Code：<code>claude mcp add 设备名 -- python3 /绝对路径/mcp_server.py</code><br>'
   +'6️⃣ 开始用自然语言安全控制硬件</div></div>';
 }
+/* 产物视图提示行(整页渲染与 cgRefresh 局部刷新共用) */
+function cgHintHtml(cur, arts){
+  return cur.label+' → <b>'+esc(cur.file)+'</b>（'+cur.text.split('\n').length+' 行）｜ 💡 推荐切到「AI 实现提示词 (Claude Code)」页签单独复制，或一键「复制完整交付上下文」（firmware_prompt.md + '+esc(arts.manifest.file)+' + README.md + 主控摘要，<b>不含 zip 二进制</b>，直接粘贴给 Claude Code 即可开工）';
+}
+/* 串口配置防抖局部刷新: 端口/波特率进了产物文本(mcp_server.py 等), 200ms 停顿后重建产物字符串并只更新视图 textarea 与提示行, 不整页重建 DOM */
+const cgRefreshSoon = debounce(function(){ cgRefresh(); }, 200);
+function cgRefresh(){
+  try{
+    const doc = buildManifestDoc();
+    const arts = buildArtifacts(doc, state.agent.codegen||{baud:115200, port:'/dev/ttyUSB0'});
+    cgArtifacts = arts;
+    const cur = arts[cgTab] || arts.kernel;
+    if(!cur) return;
+    const ta = document.getElementById('cgView');
+    if(ta) ta.value = cur.text;
+    const hint = document.getElementById('cgHint');
+    if(hint) hint.innerHTML = cgHintHtml(cur, arts);
+  }catch(e){ /* 局部刷新失败不阻断输入 */ }
+}
 
 /* ---- JSON 编辑弹窗 ---- */
 let modalMode = null;
+let modalReturnFocus = null;   // 打开弹窗前的触发元素: 关闭时焦点归还(焦点圈闭配套)
 function openModal(title, text, mode){
   modalMode = mode;
+  try{ modalReturnFocus = (document.activeElement && document.activeElement!==document.body && typeof document.activeElement.focus==='function') ? document.activeElement : null; }catch(e){ modalReturnFocus = null; }
   document.getElementById('modalTitle').textContent = title;
   const mt = document.getElementById('modalText');
   mt.value = text;
@@ -3176,12 +3295,14 @@ function showToast(text, kind){
   }catch(e){ /* toast 只是提示, 任何 DOM 异常都不应让业务操作失败 */ }
 }
 const app = {
-  setName(v){ state.name=v; save(); },
-  req(k,v){ if((k==='funcs'||k==='motors') && !Array.isArray(v)){   // 数组字段禁止被字符串覆盖（毁档级）
+  /* 项目名输入(oninput): 状态即改 + 防抖落盘; 页面上无依赖 name 的实时显示, 无需局部刷新 */
+  setName(v){ state.name=v; saveSoon(); },
+  req(k,v,live){ if((k==='funcs'||k==='motors') && !Array.isArray(v)){   // 数组字段禁止被字符串覆盖（毁档级）
       alert('⚠ '+k+' 是多选字段，应走 toggle(); 已忽略本次赋值。'); return; }
     if(k==='cost') v = clampCost(v);   // 目标成本: 空=空, 非负有限数保留, 负数/非法归空
     if(STRUCT_REQ_KEYS[k]) uiNotice(k);
     state.req[k]=v;
+    if(live && !STRUCT_REQ_KEYS[k]){ saveSoon(); return; }   // live 输入(仅 cost 走此路径, 非结构字段): 防抖落盘, 不整页重建
     if(k!=='cost') state.slots = genSlots(state.req);   // 结构变化→带旧槽位重建(仍合法的选型/qty/note/skip 保留); 先置 null 会把旧 map 一并丢掉
     save(); renderStep1(); },
   reqBool(k){ if(STRUCT_REQ_KEYS[k]) uiNotice(k);
@@ -3233,8 +3354,13 @@ const app = {
     if(b && (Object.keys(b.slots||{}).length>0 || (b.peripherals||[]).length>0))
       alert('已移除「'+b.name+'」。\n预填的需求/器件/外设为"块只预填不锁死"，会保留；如需清理请分别到第 2/4/8 步处理。');
   },
-  /* 产品定义向导: 答案存 state.product(只存问卷, 不直接改 req — 推导显式应用) */
-  product(k,v){ state.product = state.product||{}; state.product[k] = (k==='cost') ? clampCost(v) : String(v); save(); renderStep1(); },
+  /* 产品定义向导: 答案存 state.product(只存问卷, 不直接改 req — 推导显式应用)。
+     live=oninput 输入路径: 状态即改 + 防抖落盘, 不整页重建; cost 变化只局部刷新推导预览(页面上唯一依赖它的区块)。 */
+  product(k,v,live){ state.product = state.product||{}; state.product[k] = (k==='cost') ? clampCost(v) : String(v);
+    if(live){ saveSoon();
+      if(k==='cost'){ const el = document.getElementById('drvPreview'); if(el) el.innerHTML = drvPreviewHtml(state.product||{}, state.req); }
+      return; }
+    save(); renderStep1(); },
   productPro(){ state.product = state.product||{}; state.product.proOpen = !state.product.proOpen; save(); renderStep1(); },
   productToggle(group,id){
     state.product = state.product||{};
@@ -3298,19 +3424,26 @@ const app = {
     const cls = pCls(item.tp);
     alert('已预填外设「'+item.tp.name+'」（'+cls+' 类）\n\n'+(cls==='C' ? '⚠ 这是红线外设：AI 只读，通断归固化逻辑/L0 硬件互锁。\n' : '')+'引脚与互锁措辞请按原理图核对。'); },
   pick(key,id){ const s=state.slots.find(x=>x.key===key); if(s){ s.selected=id; s.picked=true; save(); renderStep3(); } },   // picked=用户真实选型(区别于 genSlots 默认预填)
-  slotField(key,f,v){ const s=state.slots.find(x=>x.key===key); if(s){ if(f==='qty') v=Math.max(1,parseInt(v)||1); s[f]=v; save(); } },
+  /* 槽位 alt/qty/note 输入(oninput live): 状态即改 + 防抖落盘; 选型页无依赖这些字段的实时计算列, 无需局部刷新 */
+  slotField(key,f,v,live){ const s=state.slots.find(x=>x.key===key); if(s){ if(f==='qty') v=Math.max(1,parseInt(v)||1); s[f]=v; if(live) saveSoon(); else save(); } },
   toggleSkip(key){ const s=state.slots.find(x=>x.key===key); if(s){ s.skip=!s.skip; save(); renderStep3(); } },   // 跳过/启用不是选型确认, 不置 picked(否则默认预填会冒充已确认)
-  duty(key,v){ state.power.duty[key]=Math.min(100,Math.max(0,Number(v)||0)); save(); renderStep4(); },
-  actOv(key,v){ state.power.actOv[key]=Math.max(0,num(v)); save(); renderStep4(); },
-  powerField(f,v){ state.power[f]=Math.max(0,num(v)); save(); renderStep4(); },
-  bomQty(ref,v){ v=Math.max(0,parseInt(v)||0);
+  /* 功耗页输入(oninput live): 状态即改 + 防抖落盘 + pwRefresh() 局部刷新(平均列/合计行/续航散热提示/降额核算), 不整页重建 → 输入焦点与中文 IME 不被打断 */
+  duty(key,v,live){ state.power.duty[key]=Math.min(100,Math.max(0,Number(v)||0)); if(live){ saveSoon(); pwRefresh(); return; } save(); renderStep4(); },
+  actOv(key,v,live){ state.power.actOv[key]=Math.max(0,num(v)); if(live){ saveSoon(); pwRefresh(); return; } save(); renderStep4(); },
+  powerField(f,v,live){ state.power[f]=Math.max(0,num(v)); if(live){ saveSoon(); pwRefresh(); return; } save(); renderStep4(); },
+  bomQty(ref,v,live){ v=Math.max(0,parseInt(v)||0);
     if(String(ref).charAt(0)==='c'){ const c=state.bomCustom[Number(String(ref).slice(1))]; if(c) c.qty=v; }
     else { const s=state.slots.find(x=>x.key===ref); if(s) s.qty=Math.max(1,v); }
+    if(live){ saveSoon(); bomRefresh(); return; }   // BOM 页 live 输入: 只刷行小计/分类小计/合计/预算提示
     save(); renderStep5(); },
   addCustom(){ state.bomCustom.push({cat:'自定义', name:'结构件/线材', spec:'', pkg:'', qty:1, price:0, note:''}); save(); renderStep5(); },
   delCustom(i){ state.bomCustom.splice(i,1); save(); renderStep5(); },
-  customField(i,f,v){ const c=state.bomCustom[i]; if(!c) return;
-    if(f==='price'||f==='qty') v=Math.max(0,num(v)); c[f]=v; save(); if(f==='price'||f==='qty') renderStep5(); },
+  /* 自定义物料字段输入(oninput live): 文本字段只落盘; price/qty 另刷 bomRefresh 局部合计, 不整页重建 */
+  customField(i,f,v,live){ const c=state.bomCustom[i]; if(!c) return;
+    if(f==='price'||f==='qty') v=Math.max(0,num(v));
+    c[f]=v;
+    if(live){ saveSoon(); if(f==='price'||f==='qty') bomRefresh(); return; }
+    save(); if(f==='price'||f==='qty') renderStep5(); },
   exportCSV(){
     const rows = bomRows();
     const head = ['序号','类别','型号','关键参数','封装','数量','单价(¥)','小计(¥)','寿命风险','备选料','备注'];
@@ -3344,7 +3477,8 @@ const app = {
   reset(){ if(confirm('确定重置？将清空当前所有选择与修改（器件库改动保留）。')){ localStorage.removeItem('hwsel-v1'); location.reload(); } },
   /* ---- 器件数据库页 ---- */
   pickFromDB(key,id){ const s=state.slots.find(x=>x.key===key); if(s){ s.selected=id; s.picked=true; save(); renderDB(); } },   // 用户在库页点击候选=真实选型确认
-  dbFilter(v){ dbQuery=v; renderDB(); const el=document.querySelector('.dbtools input[type=text]'); if(el){ el.focus(); el.setSelectionRange(el.value.length, el.value.length); } },
+  /* 搜索(oninput): 200ms 防抖后只重绘结果 tbody 与计数, 不整页重建、不回抢焦点(IME 友好; 旧的 focus+setSelectionRange 补救已删除) */
+  dbFilter(v){ dbQuery=v; dbFilterSoon(); },
   dbCat(v){ dbCat=v; renderDB(); },
   dbUrl(v){ localStorage.setItem('hwsel-db-url', v); },
   refreshDB(){
@@ -3394,12 +3528,13 @@ const app = {
     save(); renderManifest(); },
   pExample(){ examplePeriphs().forEach(e=>{ if(!findP(e.id)) state.agent.peripherals.push(e); }); save(); renderManifest(); },
   pDel(id){ id=jsDecode(id); if(confirm('删除该外设？')){ state.agent.peripherals = state.agent.peripherals.filter(p=>p.id!==id); save(); renderManifest(); } },
-  pField(id,f,v){  id=jsDecode(id);const p=findP(id); if(!p) return;
-    if(f==='id'){ v=v.replace(/[^a-zA-Z0-9_]/g,''); if(!v || findP(v)) { alert('id 为空或已存在'); renderManifest(); return; } }
-    p[f]=v; save(); },
-  pList(id,f,text){  id=jsDecode(id);const p=findP(id); if(!p) return;
+  /* 外设名称/id 输入(oninput live): 输入时只应用合法值+防抖落盘, 不打断打字; id 的空值/重名告警留给 onchange 提交时把关 */
+  pField(id,f,v,live){  id=jsDecode(id);const p=findP(id); if(!p) return;
+    if(f==='id'){ v=v.replace(/[^a-zA-Z0-9_]/g,''); if(!v || findP(v)) { if(!live){ alert('id 为空或已存在'); renderManifest(); } return; } }
+    p[f]=v; if(live) saveSoon(); else save(); },
+  pList(id,f,text,live){  id=jsDecode(id);const p=findP(id); if(!p) return;
     p[f]=String(text).split('\n').map(s=>s.trim()).filter(Boolean);
-    // 引用完整性：过程/状态列表被整块替换后，清理悬空规则引用（否则守卫静默失效）
+    // 引用完整性：过程/状态列表被整块替换后，清理悬空规则引用（否则守卫静默失效）; live 输入静默清理, 提交(onchange)时才告警
     if(f==='procedures' || f==='states'){
       const n0=(p.rules||[]).length;
       p.rules = (p.rules||[]).filter(r=>{
@@ -3412,24 +3547,25 @@ const app = {
         }
         return true;
       });
-      if(p.rules.length<n0) alert('⚠ 已同步移除 '+(n0-p.rules.length)+' 条引用已删'+(f==='procedures'?'过程':'状态')+'的规则（避免守卫静默失效或过度拦截）');
+      if(p.rules.length<n0 && !live) alert('⚠ 已同步移除 '+(n0-p.rules.length)+' 条引用已删'+(f==='procedures'?'过程':'状态')+'的规则（避免守卫静默失效或过度拦截）');
     }
-    save(); },
+    if(live) saveSoon(); else save(); },
   pAnswer(id,q,v){  id=jsDecode(id);const p=findP(id); if(!p) return; p.answers[q]=v; p.override=''; save(); renderManifest(); },
   pOverride(id,v){  id=jsDecode(id);const p=findP(id); if(!p) return; p.override=v; save(); renderManifest(); },
   pParamAdd(id){  id=jsDecode(id);const p=findP(id); if(p){ p.params.push({name:'param_'+(p.params.length+1), type:'u32', min:0, max:100, unit:'', proc:''}); save(); renderManifest(); } },
-  pParamField(id,ix,f,v){  id=jsDecode(id);const p=findP(id); if(!p||!p.params[ix]) return;
+  /* 参数表输入(oninput live): name 重名/空值在输入时静默跳过(提交时 onchange 再告警回显); min/max 倒置静默交换不重建; 状态即改+防抖落盘 */
+  pParamField(id,ix,f,v,live){  id=jsDecode(id);const p=findP(id); if(!p||!p.params[ix]) return;
     if(f==='min'||f==='max') v=num(v);
     if(f==='name'){
       v=String(v||'').trim();
-      if(!v){ renderManifest(); return; }
-      if(p.params.some((x,i2)=>i2!==ix && x.name===v)){ alert('参数名「'+v+'」已存在于此外设（重复名会导致生成的 MCP 签名语法错误）'); renderManifest(); return; }
+      if(!v){ if(!live) renderManifest(); return; }
+      if(p.params.some((x,i2)=>i2!==ix && x.name===v)){ if(!live){ alert('参数名「'+v+'」已存在于此外设（重复名会导致生成的 MCP 签名语法错误）'); renderManifest(); } return; }
       const old=p.params[ix].name; if(v!==old) (p.rules||[]).forEach(r=>{ if(r.param===old) r.param=v; });  // 参数改名级联 value_guard
     }
     p.params[ix][f]=v;
     const pm = p.params[ix];
-    if(pm.min>pm.max){ const t=pm.min; pm.min=pm.max; pm.max=t; renderManifest(); }  // 倒置自动交换（否则内核全拒，困惑故障）
-    save(); },
+    if(pm.min>pm.max){ const t=pm.min; pm.min=pm.max; pm.max=t; if(!live) renderManifest(); }  // 倒置自动交换（否则内核全拒，困惑故障）; live 不重建, 下次渲染自然归位
+    if(live) saveSoon(); else save(); },
   pParamDel(id,ix){  id=jsDecode(id);const p=findP(id); if(!p||!p.params[ix]) return;
     const gone = p.params[ix].name;
     const cascade = (p.rules||[]).some(r=>r.type==='value_guard' && r.param===gone);
@@ -3443,7 +3579,8 @@ const app = {
     p.rules = p.rules||[];
     p.rules.push({type:'state_guard', proc:(p.procedures||[])[0]||'', allowed:(p.states||[]).slice(0,1)});
     save(); renderManifest(); },
-  pRuleField(id,ix,f,v){  id=jsDecode(id);const p=findP(id); if(!p||!p.rules||!p.rules[ix]) return;
+  /* 规则数值输入(oninput live): min_ms/limit 输入时状态即改+防抖落盘, 页面无依赖它们的只读显示, 无需重建; 下拉(类型/参数等)仍走 onchange */
+  pRuleField(id,ix,f,v,live){  id=jsDecode(id);const p=findP(id); if(!p||!p.rules||!p.rules[ix]) return;
     if(f==='min_ms') v=Math.max(0,parseInt(v)||0);
     if(f==='limit') v=num(v);
     p.rules[ix][f]=v;
@@ -3453,6 +3590,7 @@ const app = {
       if(v==='mutex'){ rl.blocked_by = rl.blocked_by||[]; rl.reset_state = rl.reset_state||(p.states||[])[0]||''; }
       if(v==='value_guard'){ rl.param = rl.param||((p.params||[])[0]||{name:''}).name; rl.op = rl.op||'>'; if(rl.limit==null) rl.limit=90; rl.requires_state = rl.requires_state||(p.states||[])[0]||''; }
     }
+    if(live){ saveSoon(); return; }
     save(); renderManifest(); },
   pRuleState(id,ix,st){ id=jsDecode(id); st=decodeURIComponent(st); const p=findP(id); if(!p||!p.rules||!p.rules[ix]) return;
     const rl=p.rules[ix]; rl.allowed=rl.allowed||[];
@@ -3468,9 +3606,12 @@ const app = {
   exportManifest(){ download(JSON.stringify(buildManifestDoc(),null,2), manifestFileName(), 'application/json'); },   // 与 zip 包内同名（ASCII），避免两套文件名
   /* ---- 代码生成页 ---- */
   cgTabSet(t){ cgTab=t; renderCodegen(); },
-  cgSet(f,v){ state.agent.codegen=state.agent.codegen||{baud:115200,port:'/dev/ttyUSB0'};
-    if(f==='baud'){ v=parseInt(v)||115200; if(![300,600,1200,2400,4800,9600,14400,19200,28800,38400,57600,115200,230400,460800,921600].includes(v)){ alert('⚠ 波特率 '+v+' 不是标准值（300~921600 的常用档位）。已回退 115200。'); v=115200; } }
-    state.agent.codegen[f]=v; save(); renderCodegen(); },
+  /* 串口配置输入: port 走 oninput live(防抖落盘+防抖刷新产物文本); baud 输入时静默跳过非标准中间值, 提交(onchange)时才告警回退 */
+  cgSet(f,v,live){ state.agent.codegen=state.agent.codegen||{baud:115200,port:'/dev/ttyUSB0'};
+    if(f==='baud'){ v=parseInt(v)||115200; if(![300,600,1200,2400,4800,9600,14400,19200,28800,38400,57600,115200,230400,460800,921600].includes(v)){ if(live) return; alert('⚠ 波特率 '+v+' 不是标准值（300~921600 的常用档位）。已回退 115200。'); v=115200; } }
+    state.agent.codegen[f]=v;
+    if(live){ saveSoon(); cgRefreshSoon(); return; }   // 端口/波特率进了产物文本: 防抖后只更新视图 textarea 与提示行, 不整页重建
+    save(); renderCodegen(); },
   cgCopy(){ const ta=document.getElementById('cgView'); const a=cgArtifacts[cgTab];
     const text = ta && typeof ta.value==='string' && ta.value ? ta.value : (a ? a.text : '');
     if(!text){ showToast('复制失败：当前页签没有可复制内容', 'err'); return Promise.resolve(false); }
@@ -3545,7 +3686,10 @@ const app = {
   delItem(id){ id = decodeURIComponent(id); const d=DBMAP[id]; if(!d) return;
     if(!confirm('删除器件「'+d.name+'」？已选它的槽位将回退到首选。')) return;
     DB = DB.filter(x=>x.id!==id); afterDBChange(); renderDB(); },
-  closeModal(){ document.getElementById('modal').style.display='none'; modalMode=null; },
+  closeModal(){ document.getElementById('modal').style.display='none'; modalMode=null;
+    /* 焦点归还: 关闭弹窗后回到打开前的触发元素(键盘/读屏用户不被甩到 body; 测试桩/极端 DOM 静默跳过) */
+    try{ if(modalReturnFocus && modalReturnFocus!==document.body && typeof modalReturnFocus.focus==='function') modalReturnFocus.focus(); }catch(e){}
+    modalReturnFocus = null; },
   saveModal(){
     const txt = document.getElementById('modalText').value;
     let o; try{ o = JSON.parse(txt); }catch(e){ alert('JSON 语法错误：'+e.message); return; }
@@ -3703,6 +3847,20 @@ document.getElementById('pname').value = state.name || '';
       if(e.altKey || e.ctrlKey || e.metaKey) return;
       /* Esc 关闭弹窗 */
       if(e.key==='Escape' || e.key==='Esc'){ if(modalMode) app.closeModal(); return; }
+      /* Tab 焦点圈闭: 弹窗打开时 Tab/Shift+Tab 循环限制在弹窗内(首个/最后元素环绕), 关闭时由 closeModal 归还焦点 */
+      if(e.key==='Tab' && modalMode){
+        const box = document.getElementById('modal');
+        const nodes = box && typeof box.querySelectorAll==='function' ? box.querySelectorAll('button, textarea, input, select, [tabindex]') : null;
+        const list = nodes ? Array.prototype.filter.call(nodes, function(el){ return el && !el.disabled && typeof el.focus==='function'; }) : null;
+        if(list && list.length){
+          const first = list[0], last = list[list.length-1];
+          const act = document.activeElement;
+          const inside = !!(act && list.indexOf(act) >= 0);
+          if(e.shiftKey){ if(!inside || act===first){ if(typeof e.preventDefault==='function') e.preventDefault(); last.focus(); } }
+          else { if(!inside || act===last){ if(typeof e.preventDefault==='function') e.preventDefault(); first.focus(); } }
+        }
+        return;
+      }
       /* role=button 元素 Enter/Space 触发（原生 button/a/表单控件走自身默认行为） */
       if(e.key!=='Enter' && e.key!==' ' && e.key!=='Spacebar') return;
       const t = e.target;
