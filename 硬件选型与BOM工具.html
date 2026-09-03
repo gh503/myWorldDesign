@@ -35,6 +35,9 @@
     --r-lg:  14px;
     --r-xl:  18px;
 
+    /* layout */
+    --header-h: 54px;   /* 顶栏基准高度: sticky nav / sticky 表头统一引用 */
+
     /* shadow */
     --sh-xs: 0 1px 2px rgba(0,0,0,.05);
     --sh-sm: 0 1px 4px rgba(0,0,0,.07), 0 0 0 1px rgba(0,0,0,.03);
@@ -65,8 +68,8 @@
     backdrop-filter:blur(12px); -webkit-backdrop-filter:blur(12px);
     border-bottom:1px solid var(--line);
     padding:0 24px;
-    height:54px;
-    display:flex; align-items:center; gap:14px;
+    min-height:var(--header-h);
+    display:flex; align-items:center; gap:14px; flex-wrap:wrap;
   }
   header h1{
     font-size:15px; font-weight:700; color:var(--text);
@@ -137,8 +140,8 @@
   ═══════════════════════════════════════════ */
   nav{
     width:210px; flex-shrink:0;
-    position:sticky; top:66px; align-self:flex-start;
-    max-height:calc(100vh - 80px); overflow-y:auto;
+    position:sticky; top:calc(var(--header-h) + 12px); align-self:flex-start;
+    max-height:calc(100vh - var(--header-h) - 26px); overflow-y:auto;
     scrollbar-width:thin; scrollbar-color:var(--line) transparent;
     padding-right:4px;
   }
@@ -263,6 +266,15 @@
   }
 
   /* ═══════════════════════════════════════════
+     KEYBOARD FOCUS
+  ═══════════════════════════════════════════ */
+  /* 统一键盘焦点环: focus-visible 只在键盘导航时出现, 鼠标点击不显示 */
+  .btn:focus-visible, .chk:focus-visible, nav .step:focus-visible,
+  .lk:focus-visible, summary:focus-visible, [role="button"]:focus-visible{
+    outline:2px solid var(--accent); outline-offset:2px;
+  }
+
+  /* ═══════════════════════════════════════════
      HINTS & HELPERS
   ═══════════════════════════════════════════ */
   .hint{
@@ -278,7 +290,11 @@
      TABLES
   ═══════════════════════════════════════════ */
   table{width:100%; border-collapse:collapse; font-size:13px;}
-  thead{position:sticky; top:0; z-index:1;}
+  /* 横向滚动容器: 窄屏放不下多列表格时出横向滚动条(纵向 sticky 由下方 thead 规则接管) */
+  .tbl-wrap{overflow-x:auto; -webkit-overflow-scrolling:touch;}
+  /* sticky 表头: 直接放在卡片里的表避开 54px 顶栏; 包在 .tbl-wrap 里的表以容器顶为基准 */
+  thead{position:sticky; top:var(--header-h); z-index:1;}
+  .tbl-wrap thead{top:0;}
   th, td{
     border-bottom:1px solid var(--line);
     padding:9px 10px; text-align:left; vertical-align:middle;
@@ -289,7 +305,7 @@
     letter-spacing:.3px; white-space:nowrap;
     border-bottom:2px solid var(--line);
   }
-  tbody tr:hover td{background:var(--accent-bg);}
+  tbody tr:not(.total-row):hover td{background:var(--accent-bg);}
   .total-row td{font-weight:700; background:var(--surface);}
   .right{text-align:right;}
   td input{
@@ -352,15 +368,14 @@
   }
   .slot:hover{border-color:#c4cdd8; box-shadow:var(--sh-sm);}
   .slot.off{opacity:.5;}
-  .slot.open{border-color:var(--accent-mid); box-shadow:0 0 0 3px var(--accent-bg);}
+  /* 槽位内容常开、头部不可折叠: 不做 pointer 手型/高亮等"可点击"假可供性 */
   .slot-head{
     display:flex; align-items:center; gap:10px;
-    flex-wrap:wrap; cursor:pointer;
+    flex-wrap:wrap;
   }
   .slot-head .t{font-weight:700; font-size:13.5px; color:var(--text);}
   .slot-body{margin-top:12px; padding-top:12px;
-    border-top:1px solid var(--line); display:none;}
-  .slot.open .slot-body{display:block;}
+    border-top:1px solid var(--line); display:block;}
   .kv{
     display:grid; grid-template-columns:120px 1fr;
     gap:5px 12px; font-size:13px; margin-top:8px;
@@ -521,9 +536,11 @@
   }
   @media (max-width:640px){
     .grid2,.quiz{grid-template-columns:1fr;}
-    header{padding:0 14px; gap:8px;}
+    /* header 允许换行、高度自适应: 窄屏不再横向溢出 */
+    header{padding:6px 14px; gap:6px 8px;}
     header h1{font-size:13px;}
-    .hbtn-group{gap:4px;}
+    header input.pname{flex:1 1 130px; min-width:0; max-width:none;}
+    .hbtn-group{gap:4px; flex-wrap:wrap;}
     .btn{padding:4px 10px; font-size:12px;}
     .card{padding:14px 15px;}
     .layout{padding:10px 12px;}
@@ -533,13 +550,13 @@
 <body>
 <header>
   <h1>硬件选型与 BOM 工具</h1>
-  <input class="pname" id="pname" placeholder="输入产品名称…" onchange="app.setName(this.value)">
+  <input class="pname" id="pname" type="text" aria-label="产品名称" placeholder="输入产品名称…" onchange="app.setName(this.value)">
   <div class="spacer"></div>
   <div class="hbtn-group">
-    <button class="btn" onclick="app.exportJSON()">📤 导出</button>
-    <button class="btn" onclick="document.getElementById('impFile').click()">📥 导入</button>
+    <button class="btn" aria-label="导出项目 JSON" onclick="app.exportJSON()">📤 导出</button>
+    <button class="btn" aria-label="导入项目 JSON" onclick="document.getElementById('impFile').click()">📥 导入</button>
     <input type="file" id="impFile" accept=".json" style="display:none" onchange="app.importJSON(this)">
-    <button class="btn primary" onclick="app.exportCSV()">⬇ BOM CSV</button>
+    <button class="btn primary" aria-label="导出 BOM CSV" onclick="app.exportCSV()">⬇ BOM CSV</button>
     <button class="btn danger" onclick="app.reset()">重置</button>
   </div>
 </header>
@@ -549,10 +566,10 @@
 </div>
 
 <div id="modal">
-  <div class="box">
+  <div class="box" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
     <div id="modalTitle" style="font-weight:700; margin-bottom:8px;"></div>
-    <div class="hint" style="margin-bottom:6px">直接编辑 JSON。字段：id(唯一)/cat/name/spec/pkg/price/act(工作mA)/slp(休眠mA)/v(电压域)/risk/alt/note/links{off官网,ds手册,ref参考设计,buy购买}</div>
-    <textarea id="modalText" spellcheck="false"></textarea>
+    <div class="hint" style="margin-bottom:6px">直接编辑 JSON。字段：id(唯一)/cat/name/spec/pkg/price/act(工作mA)/slp(休眠mA)/v(电压域)/risk/alt/note/links{off官网,ds手册,ref参考设计,buy购买}（Esc 或点击遮罩可关闭）</div>
+    <textarea id="modalText" spellcheck="false" aria-label="器件 JSON 编辑"></textarea>
     <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:10px">
       <button class="btn" onclick="app.closeModal()">取消</button>
       <button class="btn primary" onclick="app.saveModal()">保存</button>
@@ -994,7 +1011,8 @@ function renderNav(){
     STEPS.slice(g.from, g.to+1).map((s,j)=>{
       const i = g.from+j;
       const cls = 'step'+(i===curStep?' active':'');   // 仅高亮当前页 — 不按页序伪造"已完成"(去过≠做完)
-      return '<div class="'+cls+'" onclick="app.goto('+i+')"><span class="num">'+(i+1)+'</span>'+s+'</div>';
+      // 键盘可达: role=button + tabindex, Enter/Space 由 document 级 keydown 委托触发; 当前页 aria-current
+      return '<div class="'+cls+'" role="button" tabindex="0"'+(i===curStep?' aria-current="page"':'')+' onclick="app.goto('+i+')"><span class="num">'+(i+1)+'</span>'+s+'</div>';
     }).join('')
   ).join('');
 }
@@ -1101,7 +1119,7 @@ function renderStep1(){
     +PRODUCT_QUIZ[k].items.map(o=>'<option value="'+o[0]+'"'+(p[k]===o[0]?' selected':'')+'>'+esc(o[1])+'</option>').join('')+'</select></div>';
   const pqChk = (k)=>'<h3 style="margin-top:14px">'+esc(PRODUCT_QUIZ[k].label)+'</h3><div class="checks">'+PRODUCT_QUIZ[k].items.map(it=>{
       const on = (Array.isArray(p[k])?p[k]:[]).includes(it[0]);
-      return '<div class="chk'+(on?' on':'')+'" onclick="app.productToggle(\''+k+'\',\''+it[0]+'\')">'+esc(it[1])+'</div>';
+      return '<div class="chk'+(on?' on':'')+'" role="button" tabindex="0" aria-pressed="'+on+'" onclick="app.productToggle(\''+k+'\',\''+it[0]+'\')">'+esc(it[1])+'</div>';
     }).join('')+'</div>';
   const derived = deriveProduct(p, r);
   const drvHtml = derived.length
@@ -1130,7 +1148,7 @@ function renderStep1(){
     const arr = r[group];
     return '<div class="checks">'+items.map(it=>{
       const on = arr.includes(it[0]);
-      return '<div class="chk'+(on?' on':'')+'" onclick="app.toggle(\''+group+'\',\''+it[0]+'\')">'+it[1]+'</div>';
+      return '<div class="chk'+(on?' on':'')+'" role="button" tabindex="0" aria-pressed="'+on+'" onclick="app.toggle(\''+group+'\',\''+it[0]+'\')">'+it[1]+'</div>';
     }).join('')+'</div>';
   };
   // 工程区(①②③)默认折叠——向导是唯一显性问卷, 推导应用后自动展开供微调
@@ -1167,9 +1185,9 @@ function renderStep1(){
       ['none','不需要'],['flash','NOR Flash 16MB'],['eeprom','EEPROM 32KB'],['fram','FRAM 铁电(10^14次)'],['tf','TF 卡']]}) +
   '</div>'+
   '<div class="checks" style="margin-top:12px">'+
-    '<div class="chk'+(r.rtc?' on':'')+'" onclick="app.reqBool(\'rtc\')">需要 RTC 掉电走时</div>'+
-    '<div class="chk'+(r.camera?' on':'')+'" onclick="app.reqBool(\'camera\')">需要摄像头/视觉</div>'+
-    '<div class="chk'+(r.lowpower?' on':'')+'" onclick="app.reqBool(\'lowpower\')">低功耗优先（电池长续航）</div>'+
+    '<div class="chk'+(r.rtc?' on':'')+'" role="button" tabindex="0" aria-pressed="'+r.rtc+'" onclick="app.reqBool(\'rtc\')">需要 RTC 掉电走时</div>'+
+    '<div class="chk'+(r.camera?' on':'')+'" role="button" tabindex="0" aria-pressed="'+r.camera+'" onclick="app.reqBool(\'camera\')">需要摄像头/视觉</div>'+
+    '<div class="chk'+(r.lowpower?' on':'')+'" role="button" tabindex="0" aria-pressed="'+r.lowpower+'" onclick="app.reqBool(\'lowpower\')">低功耗优先（电池长续航）</div>'+
   '</div></div>'
   :'')+
   footNav(1);
@@ -1256,7 +1274,7 @@ function slotCard(s){
       '</div>'+
     '</div>'+ risk +
     '<div class="msg info" style="margin-top:8px">💡 '+esc(d.note)+'</div>';
-  return '<div class="slot open'+(s.skip?' off':'')+'" id="slot-'+esc(s.key)+'">'+
+  return '<div class="slot'+(s.skip?' off':'')+'" id="slot-'+esc(s.key)+'">'+
     '<div class="slot-head"><span class="t">'+esc(s.title)+'</span>'+
     (s.optional?'<span class="tag">可选</span>':'<span class="tag blue">必需</span>')+
     '<span class="tag green">'+esc(d.cat)+'</span>'+
@@ -1334,16 +1352,16 @@ function renderStep4(){
     '<tr><td>ESD/TVS</td><td>所有对外接口加 ESD；DC 入口加 TVS + 保险丝</td><td><span class="tag green">已在BOM</span></td></tr>';
   document.getElementById('main').innerHTML =
   '<div class="card"><h2>功耗预算（可修改电流与占空比）</h2>'+
-  '<table><tr><th>器件</th><th>电压域</th><th>工作电流(mA)</th><th>占空比(%)</th><th class="right">平均(mA)</th></tr>'+
+  '<div class="tbl-wrap"><table><thead><tr><th>器件</th><th>电压域</th><th>工作电流(mA)</th><th>占空比(%)</th><th class="right">平均(mA)</th></tr></thead><tbody>'+
   rows.map(r=>'<tr><td>'+esc(r.d.name)+(r.s.qty>1?' ×'+r.s.qty:'')+(LOAD_TYPICAL[r.s.key]!=null?' <span class="hint">（含典型负载）</span>':'')+'</td><td>'+r.d.v+'V</td>'+
     '<td><input type="number" class="w80" value="'+r.act+'" onchange="app.actOv(\''+r.s.key+'\',this.value)"></td>'+
     '<td><input type="number" class="w60" value="'+r.duty+'" min="0" max="100" onchange="app.duty(\''+r.s.key+'\',this.value)"></td>'+
     '<td class="right">'+r.avg.toFixed(2)+'</td></tr>').join('')+
-  '<tr class="total-row"><td>合计（执行器含典型负载估算）</td><td></td><td></td><td></td><td class="right">'+totAvg.toFixed(1)+' mA ≈ '+totW.toFixed(2)+' W</td></tr></table>'+
+  '<tr class="total-row"><td>合计（执行器含典型负载估算）</td><td></td><td></td><td></td><td class="right">'+totAvg.toFixed(1)+' mA ≈ '+totW.toFixed(2)+' W</td></tr></tbody></table></div>'+
   '<div class="hint">直流电机/步进/MOSFET 槽位已按<b>典型负载电流</b>（800 / 1200 / 1000mA）计入，请按实际电机额定值直接在表中修改；加热丝等大电流负载请按独立回路估算。占空比 = 工作时间占比（如传感器每5秒采一次 ≈ 5%）。</div>'+
   (isBatt?'<div class="field" style="max-width:260px;margin-top:10px"><label>电池容量 (mAh)</label><input type="number" value="'+p.batteryMah+'" onchange="app.powerField(\'batteryMah\',this.value)"></div>':'')+
   '<div style="margin-top:10px">'+lifeHtml+thermo+'</div></div>'+
-  '<div class="card"><h2>降额与设计规则核算</h2><table><tr><th>规则</th><th>计算</th><th>结论</th></tr>'+checksHtml+'</table>'+
+  '<div class="card"><h2>降额与设计规则核算</h2><div class="tbl-wrap"><table><thead><tr><th>规则</th><th>计算</th><th>结论</th></tr></thead><tbody>'+checksHtml+'</tbody></table></div>'+
   '<div class="hint" style="margin-top:8px">降额原则：器件在满额边界工作，寿命指数级下降。电容耐压×2、电流×0.7、结温留20°C，是最便宜的三份"保险"。</div></div>'+
   footNav(4);
 }
@@ -1394,8 +1412,8 @@ function renderStep5(){
     const list = byCat[cat]; if(!list) return;
     const sub = list.reduce((a,r)=>a+(r.sub||0),0);
     html += '<div class="card"><h2>'+cat+'<span style="float:right;color:var(--sub);font-size:13px">小计 ¥'+sub.toFixed(2)+'</span></h2>'+
-      '<table><tr><th>#</th><th>型号</th><th>关键参数</th><th>封装</th><th>数量</th><th>单价¥</th><th class="right">小计</th><th>寿命提醒</th><th>备选料</th><th>备注</th><th></th></tr>'+
-      list.map(rowHtml).join('')+'</table></div>';
+      '<div class="tbl-wrap"><table><thead><tr><th>#</th><th>型号</th><th>关键参数</th><th>封装</th><th>数量</th><th>单价¥</th><th class="right">小计</th><th>寿命提醒</th><th>备选料</th><th>备注</th><th></th></tr></thead><tbody>'+
+      list.map(rowHtml).join('')+'</tbody></table></div></div>';
   });
   document.getElementById('main').innerHTML =
   '<div class="card"><h2>BOM 汇总</h2>'+
@@ -1429,10 +1447,10 @@ function buildSnapshotCard(){
       }).join('')+'</tr>';
     }).join('');
     diff = drows
-      ? '<h3 style="margin-top:10px">器件差异（高亮 = 与 '+esc(snaps[0].name)+' 不同）</h3><table><tr><th>槽位</th>'+snaps.map(s=>'<th>'+esc(s.name)+'</th>').join('')+'</tr>'+drows+'</table>'
+      ? '<h3 style="margin-top:10px">器件差异（高亮 = 与 '+esc(snaps[0].name)+' 不同）</h3><div class="tbl-wrap"><table><thead><tr><th>槽位</th>'+snaps.map(s=>'<th>'+esc(s.name)+'</th>').join('')+'</tr></thead><tbody>'+drows+'</tbody></table></div>'
       : '<div class="msg ok" style="margin-top:8px">所有快照的槽位选择完全一致（仅指标/价格时点不同）。</div>';
   }
-  return head+'<table><tr><th>方案</th><th>BOM 成本</th><th>平均电流</th><th>功耗</th><th>续航</th><th>主控</th><th>操作</th></tr>'+rows+'</table>'+diff+'</div>';
+  return head+'<div class="tbl-wrap"><table><thead><tr><th>方案</th><th>BOM 成本</th><th>平均电流</th><th>功耗</th><th>续航</th><th>主控</th><th>操作</th></tr></thead><tbody>'+rows+'</tbody></table></div>'+diff+'</div>';
 }
 
 function footNav(step){   // step = 当前页在 STEPS 里的真实索引（需求=1..BOM=5）；next 上限 9=器件库
@@ -1457,7 +1475,7 @@ function renderDB(){
     const chips = (s.candidates||[]).map((id,ix)=>{
       const c = DBMAP[id]; if(!c) return '';
       const cls = 'lk'+(ix===0?' rec':'')+(id===s.selected?' sel':'');
-      return '<a class="'+cls+'" title="¥'+c.price+' ｜ '+esc(c.spec)+'" onclick="app.pickFromDB(\''+s.key+'\',\''+id+'\')">'+esc(c.name)+(ix===0?' ★':'')+'</a>';
+      return '<a class="'+cls+'" role="button" tabindex="0" title="¥'+c.price+' ｜ '+esc(c.spec)+'" onclick="app.pickFromDB(\''+s.key+'\',\''+id+'\')">'+esc(c.name)+(ix===0?' ★':'')+'</a>';
     }).join('');
     return '<div class="recline"><span class="recslot">'+esc(s.title)+(s.skip?'（已跳过）':'')+'</span>'+(chips||'<span class="hint">无候选</span>')+'</div>';
   }).join('');
@@ -1496,8 +1514,8 @@ function renderDB(){
     '</div></div>'+
   '<details class="card" open><summary><b>📌 推荐依据（当前需求）</b>——每个槽位的完整候选排序，★ 为首选，点击任意候选可直接更换</summary>'+
     '<div style="margin-top:10px">'+recHtml+'</div></details>'+
-  '<div class="card"><table><tr><th>#</th><th>类别</th><th>型号</th><th>关键参数</th><th>封装</th><th class="right">参考价</th><th>工作/休眠</th><th>寿命风险</th><th>资料</th><th>操作</th></tr>'+
-    (rows || '<tr><td colspan="10" style="text-align:center;color:var(--sub)">无匹配器件</td></tr>')+'</table>'+
+  '<div class="card"><div class="tbl-wrap"><table><thead><tr><th>#</th><th>类别</th><th>型号</th><th>关键参数</th><th>封装</th><th class="right">参考价</th><th>工作/休眠</th><th>寿命风险</th><th>资料</th><th>操作</th></tr></thead><tbody>'+
+    (rows || '<tr><td colspan="10" style="text-align:center;color:var(--sub)">无匹配器件</td></tr>')+'</tbody></table></div>'+
   '<div class="hint" style="margin-top:8px">价格为参考价（采购前以立创/供应商实时报价为准）；链接指向官网产品页、数据手册 PDF、官方参考设计/硬件设计指南。部分链接可能因官网改版失效，可用"购买/立创"搜索页兜底（含数据手册与替代料）。</div></div>';
 }
 /* ================= Step7 控制架构 ================= */
@@ -1531,17 +1549,19 @@ let archSel = 'L2';
 function renderArch(){
   const layers = LAYERS.map(L=>{
     const open = archSel===L.id;
-    const detail = open ? '<div style="margin-top:8px">'
+    const detail = open ? '<div id="layerd-'+L.id+'" style="margin-top:8px">'
       +'<div class="kv"><div class="k">职责</div><div>'+esc(L.duty)+'</div>'
       +'<div class="k">AI 权限</div><div>'+esc(L.perm)+'</div>'
       +'<div class="k">约束刚性</div><div>'+esc(L.rigid)+'</div>'
       +'<div class="k">实现要点</div><div>'+esc(L.impl)+'</div></div></div>' : '';
-    return '<div class="layer'+(open?' sel':'')+(L.ai?'':' noai')+'" onclick="app.archLayer(\''+L.id+'\')">'
+    /* 键盘可达: role=button + tabindex, Enter/Space 由 document 级委托触发(与 .chk 同路径);
+       aria-expanded 即"等价状态"(本层是手风琴展开/收起), aria-controls 指向详情容器 */
+    return '<div class="layer'+(open?' sel':'')+(L.ai?'':' noai')+'" role="button" tabindex="0" aria-expanded="'+open+'" aria-controls="layerd-'+L.id+'" onclick="app.archLayer(\''+L.id+'\')">'
       +'<span class="lt">'+L.id+'</span><b>'+esc(L.name)+'</b>'+(L.ai?'':' <span class="tag red" style="margin-left:6px">AI 禁区</span>')+detail+'</div>';
   }).join('');
   const road = ROADMAP.map((t,i)=>{
     const on = !!(state.agent.roadmap||{})[i];
-    return '<div class="chk'+(on?' on':'')+'" style="display:block;margin-bottom:6px" onclick="app.toggleRoad('+i+')">'+(i+1)+'. '+esc(t)+'</div>';
+    return '<div class="chk'+(on?' on':'')+'" role="button" tabindex="0" aria-pressed="'+on+'" style="display:block;margin-bottom:6px" onclick="app.toggleRoad('+i+')">'+(i+1)+'. '+esc(t)+'</div>';
   }).join('');
   document.getElementById('main').innerHTML =
   '<div class="card"><div class="msg info" style="font-size:14px"><b>核心公式：能力全部暴露给 AI，约束全部下沉到 AI 够不着的地方，观察全部打开。</b><br>"完全控制" = 能力无遗漏（L3 Manifest 完整描述）；"安全" = 边界刚性（L2 确定性执行、L0 物理兜底）。AI 权限逐层递减，约束刚性逐层递增。</div></div>'
@@ -1752,7 +1772,7 @@ function periphCard(p){
       extra = '<input type="number" style="width:90px" value="'+(rl.min_ms==null?50:rl.min_ms)+'" onchange="app.pRuleField('+fid('min_ms')+',this.value)"> ms 最小间隔';
     } else if(rl.type==='mutex'){
       const others = (p.procedures||[]).filter(x=>x!==rl.proc);
-      extra = '冲突过程: '+(others.length? others.map(x=>'<span class="chk'+((rl.blocked_by||[]).includes(x)?' on':'')+'" style="padding:2px 8px;font-size:12px" onclick="app.pRuleBlocked(\''+jsArg(p.id)+'\','+ix+',\''+jsArg(x)+'\')">'+esc(x)+'</span>').join(' ') : '<span class="hint">（无其他过程）</span>')
+      extra = '冲突过程: '+(others.length? others.map(x=>'<span class="chk'+((rl.blocked_by||[]).includes(x)?' on':'')+'" role="button" tabindex="0" aria-pressed="'+(rl.blocked_by||[]).includes(x)+'" style="padding:2px 8px;font-size:12px" onclick="app.pRuleBlocked(\''+jsArg(p.id)+'\','+ix+',\''+jsArg(x)+'\')">'+esc(x)+'</span>').join(' ') : '<span class="hint">（无其他过程）</span>')
         +' ｜ 复位状态: <select onchange="app.pRuleField('+fid('reset_state')+',this.value)">'
         +(p.states||[]).map(st=>'<option'+(rl.reset_state===st?' selected':'')+'>'+esc(st)+'</option>').join('')+'</select>';
     } else if(rl.type==='value_guard'){
@@ -1765,7 +1785,7 @@ function periphCard(p){
         +(p.states||[]).map(st=>'<option'+(rl.requires_state===st?' selected':'')+'>'+esc(st)+'</option>').join('')+'</select>';
     } else {
       extra = (p.states||[]).length
-        ? (p.states||[]).map(st=>'<span class="chk'+((rl.allowed||[]).includes(st)?' on':'')+'" style="padding:2px 8px;font-size:12px" onclick="app.pRuleState(\''+jsArg(p.id)+'\','+ix+',\''+encodeURIComponent(st)+'\')">'+esc(st)+'</span>').join(' ')
+        ? (p.states||[]).map(st=>'<span class="chk'+((rl.allowed||[]).includes(st)?' on':'')+'" role="button" tabindex="0" aria-pressed="'+(rl.allowed||[]).includes(st)+'" style="padding:2px 8px;font-size:12px" onclick="app.pRuleState(\''+jsArg(p.id)+'\','+ix+',\''+encodeURIComponent(st)+'\')">'+esc(st)+'</span>').join(' ')
         : '<span class="hint">请先在上方定义 states</span>';
     }
     return '<tr><td><select onchange="app.pRuleField('+fid('type')+',this.value)">'+typeOpts+'</select></td>'
@@ -1790,11 +1810,11 @@ function periphCard(p){
     +'<div class="field"><label>硬件互锁 interlocks（每行一条，L0 层）</label>'+ta('interlocks','过流比较器 → 硬件关断')+'</div>'
     +'<div class="field"><label>遥测 telemetry（每行一个回读量）</label>'+ta('telemetry','current_ma\ntemp_c')+'</div>'
     +'<div class="field"><label>硬件映射 hw（每行一条：信号 = 引脚/外设，供 L1 固件生成用）</label>'+ta('hw','pwm = GPIO8 / LEDC_CHANNEL_0')+'</div>'
-    +'<div class="field"><label>参数 params</label><table><tr><th>名称</th><th>类型</th><th>min</th><th>max</th><th>单位</th><th>所属过程</th><th></th></tr>'
-    +paramsRows+'</table><button class="btn" style="margin-top:6px" onclick="app.pParamAdd(\''+jsArg(p.id)+'\')">+ 加参数</button></div>'
+    +'<div class="field"><label>参数 params</label><div class="tbl-wrap"><table><thead><tr><th>名称</th><th>类型</th><th>min</th><th>max</th><th>单位</th><th>所属过程</th><th></th></tr></thead><tbody>'
+    +paramsRows+'</tbody></table></div><button class="btn" style="margin-top:6px" onclick="app.pParamAdd(\''+jsArg(p.id)+'\')">+ 加参数</button></div>'
     +'<div class="field" style="grid-column:1/-1"><label>结构化规则 rules（可选 —— 这部分<b>自动生成 guard 代码</b>；表达不了的复杂规则留在上方自然语言 constraints）</label>'
-    +'<table><tr><th style="min-width:230px">规则类型</th><th>过程</th><th>条件</th><th></th></tr>'
-    +rulesRows+'</table><button class="btn" style="margin-top:6px" onclick="app.pRuleAdd(\''+jsArg(p.id)+'\')">+ 加规则</button></div>'
+    +'<div class="tbl-wrap"><table><thead><tr><th style="min-width:230px">规则类型</th><th>过程</th><th>条件</th><th></th></tr></thead><tbody>'
+    +rulesRows+'</tbody></table></div><button class="btn" style="margin-top:6px" onclick="app.pRuleAdd(\''+jsArg(p.id)+'\')">+ 加规则</button></div>'
     +'</div></div>';
 }
 /* ---- MCU 外设模板（按第 4 步选的主控一键预填；引脚请按开发板实际核对） ---- */
@@ -2068,7 +2088,7 @@ function renderManifest(){
   +'<button class="btn" onclick="app.exportManifest()">📥 导出 Manifest JSON</button>'
   +'<span class="hint">导出的 JSON 可直接作为固件 Safety Kernel 与 MCP Server 的配置输入</span></div></div>'
   + cards
-  +(list.length?'<div class="card"><h2>能力矩阵（全外设总览）</h2><table><tr><th>外设</th><th>类别</th><th>AI 权限</th><th>约束机制</th><th>暴露原语</th></tr>'+matrix+'</table></div>':'')
+  +(list.length?'<div class="card"><h2>能力矩阵（全外设总览）</h2><div class="tbl-wrap"><table><thead><tr><th>外设</th><th>类别</th><th>AI 权限</th><th>约束机制</th><th>暴露原语</th></tr></thead><tbody>'+matrix+'</tbody></table></div></div>':'')
   + footNav(7);
 }
 
@@ -2909,7 +2929,7 @@ function renderCodegen(){
   const counts = {A:0,B:0,C:0};
   let unknown = 0;
   doc.peripherals.forEach(p=>{ if(counts[p.class]!=null) counts[p.class]++; else unknown++; });
-  const tabs = Object.keys(arts).map(k=>'<div class="chk'+(cgTab===k?' on':'')+'" onclick="app.cgTabSet(\''+k+'\')">'+arts[k].label+'</div>').join('');
+  const tabs = Object.keys(arts).map(k=>'<div class="chk'+(cgTab===k?' on':'')+'" role="button" tabindex="0" aria-pressed="'+(cgTab===k)+'" onclick="app.cgTabSet(\''+k+'\')">'+arts[k].label+'</div>').join('');
   const cur = arts[cgTab] || arts.kernel;
   const warnUnknown = unknown ? '<div class="msg warn">⚠ '+unknown+' 个外设未完成三问评估，已按 B 类保守处理（回第 8 步完成评估更准确）。</div>' : '';
   document.getElementById('main').innerHTML =
@@ -2944,8 +2964,11 @@ let modalMode = null;
 function openModal(title, text, mode){
   modalMode = mode;
   document.getElementById('modalTitle').textContent = title;
-  document.getElementById('modalText').value = text;
+  const mt = document.getElementById('modalText');
+  mt.value = text;
   document.getElementById('modal').style.display = 'flex';
+  /* 焦点移入弹窗: 键盘/读屏用户打开后立即可输入, 不必 Tab 寻找(安全守卫, 测试桩无 focus 自动跳过) */
+  if(mt && typeof mt.focus==='function') mt.focus();
 }
 function validItem(o){ return o && typeof o.id==='string' && o.id && typeof o.name==='string' && o.name && typeof o.cat==='string' && o.cat && isFinite(Number(o.price)); }
 function afterDBChange(){ saveDB(); rebuildMap(); sanitizeSlots(); save(); }
@@ -3373,6 +3396,34 @@ if(!Array.isArray(window.HWDB_CORE) || !window.HWDB_CORE.length){
 }
 sanitizeSlots();
 document.getElementById('pname').value = state.name || '';
+
+/* ================= 可访问性事件（真实浏览器环境挂载；测试桩无 addEventListener 自动跳过） ================= */
+(function(){
+  const modal = document.getElementById('modal');
+  if(modal && typeof modal.addEventListener==='function'){
+    /* 点击遮罩空白处关闭弹窗（点击 .box 内部不关闭） */
+    modal.addEventListener('mousedown', function(e){ if(e.target===modal) app.closeModal(); });
+  }
+  if(typeof document.addEventListener==='function'){
+    document.addEventListener('keydown', function(e){
+      if(e.altKey || e.ctrlKey || e.metaKey) return;
+      /* Esc 关闭弹窗 */
+      if(e.key==='Escape' || e.key==='Esc'){ if(modalMode) app.closeModal(); return; }
+      /* role=button 元素 Enter/Space 触发（原生 button/a/表单控件走自身默认行为） */
+      if(e.key!=='Enter' && e.key!==' ' && e.key!=='Spacebar') return;
+      const t = e.target;
+      if(!t || typeof t.closest!=='function') return;
+      const btn = t.closest('[role="button"]');
+      // 原生控件与带 href 的链接走默认激活; 无 href 的 <a role=button>(候选 chip)需要手动触发
+      const isNative = btn && (btn.tagName==='BUTTON' || btn.tagName==='INPUT' || btn.tagName==='SELECT' || btn.tagName==='TEXTAREA'
+        || (btn.tagName==='A' && typeof btn.getAttribute==='function' && btn.getAttribute('href')));
+      if(!btn || isNative) return;
+      e.preventDefault();
+      if(typeof btn.click==='function') btn.click();
+    });
+  }
+})();
+
 renderNav(); renderHome();
 </script>
 </body>
