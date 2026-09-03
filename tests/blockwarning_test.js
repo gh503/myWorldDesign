@@ -27,7 +27,7 @@ function reset(req){
   T.state.req = Object.assign({}, DEFAULT_REQ, req||{});
   ALERTS.length=0; TOASTS.length=0;
 }
-const warned = () => ALERTS.find(m=>m.includes('预填未应用'));
+const warned = () => toastText() && toastText().includes('预填未应用') ? toastText() : '';
 const toastText = () => TOASTS.map(t=>String(t.textContent||'')).join(' || ');
 
 // ① 正常 blocksAuto: 成功反馈走非阻塞 toast("已按需求应用…"), 不再使用 alert; 无"预填未应用"警告
@@ -54,7 +54,7 @@ try {
   T.app.blockApply('b_core_s3');
   const w = warned();
   ok(!!w, '③ 候选不含意图值 → 触发"预填未应用"警告');
-  ok(w && w.includes('mcu=no_such_mcu_xyz'), '③ 警告列出未应用槽位 mcu=no_such_mcu_xyz');
+  ok(w && w.includes('no_such_mcu_xyz') && w.includes('主控 MCU/MPU'), '③ 警告列出未应用槽位(中文title=mcu=no_such_mcu_xyz)');
   ok(w && w.includes('第 4 步'), '③ 警告提示去第 4 步器件选型确认');
   const dbg = (T.state.slots||[]).find(x=>x.key==='dbg');
   ok(dbg && dbg.selected==='ch340c', '③ 其余有效预填 dbg=ch340c 仍正常应用 (实际: '+(dbg&&dbg.selected)+')');

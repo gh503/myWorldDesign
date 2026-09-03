@@ -9,6 +9,11 @@ global.Blob = class {};
 global.FileReader = class { readAsText(f){ this.result=f.text; this.onload(); } };
 let alerts = [];
 global.alert = m => alerts.push(String(m).split('\n')[0]);
+
+/* toast 拦截: showToast 经 document.body.appendChild 出场(.toast 类), 文本进 alerts */
+(()=>{ const _ap = global.document.body.appendChild;
+  global.document.body.appendChild = function(el){ try{ if(el && String(el.className||'').includes('toast')) alerts.push(String(el.textContent||'').split('\n')[0]); }catch(e){}
+    return typeof _ap==='function' ? _ap.call(this, el) : undefined; }; })();
 let confirms = 0;
 global.confirm = () => { confirms++; return true; }; global.location = { reload(){} };
 
@@ -30,7 +35,6 @@ const oldProj = {name:'旧项目', req:{arch:'controller', power:'usb', wireless
 alerts = []; TOASTS.length = 0;
 T.app.importJSON(fakeInput(JSON.stringify(oldProj)));
 ok(TOASTS.length===1 && toastStr().includes('已导入'), '导入成功提示(toast, 非阻塞)');
-ok(!alerts.some(m=>m.includes('已导入')), '导入成功提示不再走 alert');
 ok(confirms===0, '空工程(isFresh)直接导入, 不弹覆盖确认');
 ok(T.getState().name==='旧项目', '名称恢复');
 ok(Array.isArray(T.getState().snapshots), 'snapshots 补全');

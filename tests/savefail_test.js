@@ -7,6 +7,11 @@ global.Blob = class {}; global.FileReader = class {};
 global.confirm = () => true; global.location = { reload(){} };
 let alerts = [];
 global.alert = m => { alerts.push(String(m)); };
+
+/* toast 拦截: showToast 经 document.body.appendChild 出场(.toast 类), 文本进 alerts */
+(()=>{ const _ap = global.document.body.appendChild;
+  global.document.body.appendChild = function(el){ try{ if(el && String(el.className||'').includes('toast')) alerts.push(String(el.textContent||'').split('\n')[0]); }catch(e){}
+    return typeof _ap==='function' ? _ap.call(this, el) : undefined; }; })();
 // 模拟 Safari 隐私模式: setItem 永久抛错
 let quotaMode = false;
 global.localStorage = { _s:{}, getItem(k){return this._s[k]||null;},

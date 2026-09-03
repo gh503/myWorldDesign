@@ -31,11 +31,14 @@ if command -v node >/dev/null 2>&1; then
 else echo "   ⊘ 跳过（未安装 node）"; fi
 
 echo "── ④ 真实 MCP 协议全链路（PTY 模拟串口）"
-if python3 -c "import mcp, serial" >/dev/null 2>&1; then
-  if python3 "$TOOLS/mcp_chain_verify.py" "$DIR" >/tmp/_vfy_mcp.log 2>&1; then
+# 解释器解析: /tmp/mcp_venv(含真实 mcp+pyserial) 优先, 否则系统 python3
+MCP_PY=python3
+[ -x /tmp/mcp_venv/bin/python ] && MCP_PY=/tmp/mcp_venv/bin/python
+if "$MCP_PY" -c "import mcp, serial" >/dev/null 2>&1; then
+  if "$MCP_PY" "$TOOLS/mcp_chain_verify.py" "$DIR" >/tmp/_vfy_mcp.log 2>&1; then
     echo "   ✓ $(grep '===' /tmp/_vfy_mcp.log | tail -1)"; ran=$((ran+1))
   else echo "   ✗ 失败（见 /tmp/_vfy_mcp.log）"; fail=$((fail+1)); fi
-else echo "   ⊘ 跳过（pip install mcp pyserial）"; fi
+else echo "   ⊘ 跳过（bash tools/setup_verify_deps.sh 一键安装 mcp+pyserial）"; fi
 
 echo "════════════════ 结果: $ran 层执行, $fail 层失败"
 [ $fail -eq 0 ] && echo "✓ 已执行层全部通过——可以刷板" || { echo "✗ 存在失败层——不要刷板"; exit 1; }

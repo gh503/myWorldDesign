@@ -653,7 +653,7 @@ function rebuildMap(){
     DBMAP[d.id]=d;
   });
 }
-function saveDB(){ try{ localStorage.setItem('hwsel-db-v1', JSON.stringify(DB)); }catch(e){ alert('器件库过大，无法保存到浏览器本地'); } }
+function saveDB(){ try{ localStorage.setItem('hwsel-db-v1', JSON.stringify(DB)); }catch(e){ showToast('器件库过大，无法保存到浏览器本地', 'err'); } }
 function sanitizeSlots(){ if(!state.slots) return;
   state.slots.forEach(s=>{ s.candidates=(s.candidates||[]).filter(id=>DBMAP[id]);
     if(!s.candidates.length){ s.skip=true; }
@@ -823,7 +823,7 @@ function loadState(){ try{ const s=localStorage.getItem('hwsel-v1'); return s?JS
 let saveWarned = false;
 function save(){ try{ localStorage.setItem('hwsel-v1', JSON.stringify(state)); saveWarned = false; }
   catch(e){ if(!saveWarned){ saveWarned = true;
-    alert('⚠ 无法写入浏览器本地存储（' + (e && e.name ? e.name : '存储异常') + '）。\n您的修改将不会持久化——请立即用顶栏「导入/导出」导出项目 JSON 备份！'); } } }
+    showToast('⚠ 无法写入浏览器本地存储（'+(e && e.name ? e.name : '存储异常')+'）——修改不会持久化！请立即用顶栏「导出」备份项目 JSON', 'err'); } } }
 
 /* 输入防抖工具(B 批通用): oninput 高频触发, 连续击键停顿 ms 毫秒后才真正执行(落盘/刷局部 DOM)。
    约定: save() 本体保持同步语义(流程性代码/程序化调用直接用); 输入路径一律走 saveSoon() 防抖落盘。 */
@@ -1123,6 +1123,20 @@ function homeChecks(){
     {ok: !cNoLock.length, step:7, label:'C 类外设均有硬件互锁（L0）声明',
       good:'红线达标', bad:'缺互锁: '+cNoLock.map(p=>p.name).join('、')},
   ];
+}
+/* 空白工程 = isFresh 且 req/向导答卷与出厂默认一致(改过任一项即视为有数据, 导入前需确认) */
+function isBlankProject(){
+  if(!isFresh()) return false;
+  const r = state.req||{}, p = state.product||{};
+  const eq = (a,b)=>JSON.stringify(a||[])===JSON.stringify(b||[]);
+  return (!r.funcs||!r.funcs.length) && (!r.motors||!r.motors.length)
+    && r.display==='none' && r.storage==='none' && !r.rtc && !r.camera
+    && r.wireless==='none' && r.power==='usb' && r.arch==='sensor_node'
+    && r.temp==='indoor' && r.volume==='proto' && !r.lowpower
+    && (r.cost===''||r.cost==null)
+    && ['dtype','power','lifespan','useHours','standby','size','env'].every(k=>!p[k])
+    && (p.cost===''||p.cost==null)
+    && eq(p.net,[]) && eq(p.users,[]) && eq(p.senses,[]);
 }
 function isFresh(){ return !state.hideWelcome && state.name==='未命名产品' && !(state.agent.peripherals||[]).length && !(state.snapshots||[]).length; }
 let guideReplay = false;   // 「查看新手指南」重开欢迎/四步指南(内存一次性标志, 不入 state/migration); dismissWelcome 时复位
@@ -3298,7 +3312,7 @@ const app = {
   /* 项目名输入(oninput): 状态即改 + 防抖落盘; 页面上无依赖 name 的实时显示, 无需局部刷新 */
   setName(v){ state.name=v; saveSoon(); },
   req(k,v,live){ if((k==='funcs'||k==='motors') && !Array.isArray(v)){   // 数组字段禁止被字符串覆盖（毁档级）
-      alert('⚠ '+k+' 是多选字段，应走 toggle(); 已忽略本次赋值。'); return; }
+      showToast('⚠ '+k+' 是多选字段，应走 toggle(); 已忽略本次赋值。', 'err'); return; }
     if(k==='cost') v = clampCost(v);   // 目标成本: 空=空, 非负有限数保留, 负数/非法归空
     if(STRUCT_REQ_KEYS[k]) uiNotice(k);
     state.req[k]=v;
@@ -3342,7 +3356,7 @@ const app = {
       else { if(sl.selected!==intent[k]) sl.picked=false;   // 预填换掉了旧选型 → 旧确认标记失效(块预填≠用户确认)
              sl.selected = intent[k]; } });
     (b.peripherals||[]).forEach(pe=>{ if(!findP(pe.id)) state.agent.peripherals.push(JSON.parse(JSON.stringify(pe))); });
-    if(missed.length) alert('⚠ 功能块预填未应用: '+missed.join('、')+'\n请在第 4 步器件选型确认。');
+    if(missed.length) showToast('⚠ 功能块预填未应用: '+missed.map(m=>{const i=m.indexOf('='); const k=m.slice(0,i); return ((SLOT_DEFS[k]&&SLOT_DEFS[k].title)||k)+'='+m.slice(i+1);}).join('、')+' — 请到第 4 步确认', 'warn');
     save(); renderStep2();
   },
   blockRemove(id){
@@ -3352,7 +3366,7 @@ const app = {
     save(); renderStep2();
     // 块只预填不锁死: 移除块不回滚已预填的需求/器件/外设 → 有预填的块移除后提示残留去向
     if(b && (Object.keys(b.slots||{}).length>0 || (b.peripherals||[]).length>0))
-      alert('已移除「'+b.name+'」。\n预填的需求/器件/外设为"块只预填不锁死"，会保留；如需清理请分别到第 2/4/8 步处理。');
+      showToast('已移除「'+b.name+'」。预填的需求/器件/外设会保留，如需清理请到第 2/4/8 步处理', 'warn');
   },
   /* 产品定义向导: 答案存 state.product(只存问卷, 不直接改 req — 推导显式应用)。
      live=oninput 输入路径: 状态即改 + 防抖落盘, 不整页重建; cost 变化只局部刷新推导预览(页面上唯一依赖它的区块)。 */
@@ -3409,20 +3423,20 @@ const app = {
   /* 重新打开四步指南(欢迎卡): 总览快捷操作「查看新手指南」入口 → 复用同一张欢迎卡, 不引入重复卡片 */
   showGuide(){ guideReplay=true; renderHome(); try{ if(typeof window!=='undefined' && window.scrollTo) window.scrollTo(0,0); }catch(e){} },
   mcuTemplate(){ const mt = findMcuTpl();
-    if(!mt){ alert('请先在第 4 步（器件选型）选择主控'); return; }
+    if(!mt){ showToast('请先在第 4 步（器件选型）选择主控', 'warn'); return; }
     const have = {}; state.agent.peripherals.forEach(p=>have[p.id]=1);
     const added = mt.tpl.peripherals.filter(tp=>!have[tp.id]).map(tp=>JSON.parse(JSON.stringify(tp)));
-    if(!added.length){ alert('该主控的模板外设已全部存在，无需重复添加'); return; }
+    if(!added.length){ showToast('该主控的模板外设已全部存在，无需重复添加', 'warn'); return; }
     added.forEach(p=>state.agent.peripherals.push(p));
     save(); renderManifest();
-    alert('已按 '+mt.tpl.chip+' 模板添加 '+added.length+' 个外设：\n'+added.map(p=>'· '+p.name+'（'+jsArg(p.id)+'）').join('\n')+'\n\n⚠ 引脚映射见各卡片「硬件映射 hw」，请按开发板实际核对。'); },
+    showToast('已按 '+mt.tpl.chip+' 模板添加 '+added.length+' 个外设 — 引脚映射见各卡片「硬件映射 hw」，请按开发板实际核对', 'ok'); },
   actTemplate(key){ const item = findActTpls().find(a=>a.key===key);
-    if(!item){ alert('未找到该槽位的模板（槽位或选型已变化）'); return; }
-    if(state.agent.peripherals.some(p=>p.id===item.tp.id)){ alert('外设「'+item.tp.name+'」已存在，无需重复添加'); return; }
+    if(!item){ showToast('未找到该槽位的模板（槽位或选型已变化）', 'warn'); return; }
+    if(state.agent.peripherals.some(p=>p.id===item.tp.id)){ showToast('外设「'+item.tp.name+'」已存在，无需重复添加', 'warn'); return; }
     state.agent.peripherals.push(JSON.parse(JSON.stringify(item.tp)));
     save(); renderManifest();
     const cls = pCls(item.tp);
-    alert('已预填外设「'+item.tp.name+'」（'+cls+' 类）\n\n'+(cls==='C' ? '⚠ 这是红线外设：AI 只读，通断归固化逻辑/L0 硬件互锁。\n' : '')+'引脚与互锁措辞请按原理图核对。'); },
+    showToast('已预填外设「'+item.tp.name+'」（'+cls+' 类）'+(cls==='C' ? ' — ⚠ 红线外设：AI 只读，通断归固化逻辑/L0' : '')+'，引脚与互锁措辞请按原理图核对', cls==='C'?'warn':'ok'); },
   pick(key,id){ const s=state.slots.find(x=>x.key===key); if(s){ s.selected=id; s.picked=true; save(); renderStep3(); } },   // picked=用户真实选型(区别于 genSlots 默认预填)
   /* 槽位 alt/qty/note 输入(oninput live): 状态即改 + 防抖落盘; 选型页无依赖这些字段的实时计算列, 无需局部刷新 */
   slotField(key,f,v,live){ const s=state.slots.find(x=>x.key===key); if(s){ if(f==='qty') v=Math.max(1,parseInt(v)||1); s[f]=v; if(live) saveSoon(); else save(); } },
@@ -3462,7 +3476,7 @@ const app = {
   importJSON(input){
     const f = input.files[0]; if(!f) return;
     // 覆盖守卫: 非 fresh/空工程先确认; 取消则原样退出(state 一字不动), 空工程仍直接导入
-    if(!isFresh() && !confirm('导入将覆盖当前项目「'+(state.name||'未命名产品')+'」的全部内容（需求/选型/功能块/外设/快照）。\n确定继续？可先点顶栏「📤 导出」备份当前项目。')){ input.value=''; return; }
+    if(!isBlankProject() && !confirm('导入将覆盖当前项目「'+(state.name||'未命名产品')+'」的全部内容（需求/选型/功能块/外设/快照）。\n确定继续？可先点顶栏「📤 导出」备份当前项目。')){ input.value=''; return; }
     const rd = new FileReader();
     rd.onload = ()=>{ try{ const s=JSON.parse(rd.result);
         if(s && s.req){
@@ -3471,7 +3485,7 @@ const app = {
           document.getElementById('pname').value=state.name||'';
           app.goto(0);
           showToast('✅ 项目「'+(state.name||'未命名产品')+'」已导入（旧版项目文件已自动补全新增字段）。', 'ok'); }
-        else alert('文件格式不正确：缺少 req 字段'); }catch(e){ alert('解析失败：'+e.message); } };
+        else showToast('文件格式不正确：缺少 req 字段', 'err'); }catch(e){ showToast('解析失败：'+e.message, 'err'); } };
     rd.readAsText(f); input.value='';
   },
   reset(){ if(confirm('确定重置？将清空当前所有选择与修改（器件库改动保留）。')){ localStorage.removeItem('hwsel-v1'); location.reload(); } },
@@ -3483,7 +3497,7 @@ const app = {
   dbUrl(v){ localStorage.setItem('hwsel-db-url', v); },
   refreshDB(){
     const url = (localStorage.getItem('hwsel-db-url')||'').trim();
-    if(!url){ alert('请先填写器件库 JSON 远程地址。\n\n托管建议：把库 JSON 放到 GitHub 仓库，用 raw 链接（raw.githubusercontent.com）或 jsDelivr 链接，二者均允许跨域。'); return; }
+    if(!url){ showToast('请先填写器件库 JSON 远程地址（建议 GitHub raw 或 jsDelivr 链接，均允许跨域）', 'warn'); return; }
     const oldDB = DB;
     fetch(url, {cache:'no-store'}).then(r=>{ if(!r.ok) throw new Error('HTTP '+r.status); return r.json(); })
     .then(a=>{
@@ -3492,9 +3506,9 @@ const app = {
       if(!good.length) throw new Error('没有符合格式的器件（每颗需含 id/name/cat/数值 price）');
       const dropped = a.length - good.length;
       DB = good; afterDBChange(); renderDB();
-      alert('✅ 刷新成功：'+good.length+' 颗器件已载入，选型已按 id 自动匹配。'+(dropped?'\n⚠ '+dropped+' 颗格式不符已跳过':''));
+      showToast('✅ 刷新成功：'+good.length+' 颗器件已载入，选型已按 id 自动匹配'+(dropped?'（'+dropped+' 颗格式不符已跳过）':''), 'ok');
     })
-    .catch(e=>{ DB = oldDB; alert('刷新失败：'+e.message+'\n\n请检查：1) 地址可公开访问 2) 允许跨域（GitHub raw / jsDelivr 均可）3) JSON 格式正确'); });
+    .catch(e=>{ DB = oldDB; showToast('刷新失败：'+e.message+' — 请检查地址可公开访问、允许跨域、JSON 格式正确', 'err'); });
   },
   /* ---- 方案快照 ---- */
   snapSave(){ ensureSlots();
@@ -3530,7 +3544,7 @@ const app = {
   pDel(id){ id=jsDecode(id); if(confirm('删除该外设？')){ state.agent.peripherals = state.agent.peripherals.filter(p=>p.id!==id); save(); renderManifest(); } },
   /* 外设名称/id 输入(oninput live): 输入时只应用合法值+防抖落盘, 不打断打字; id 的空值/重名告警留给 onchange 提交时把关 */
   pField(id,f,v,live){  id=jsDecode(id);const p=findP(id); if(!p) return;
-    if(f==='id'){ v=v.replace(/[^a-zA-Z0-9_]/g,''); if(!v || findP(v)) { if(!live){ alert('id 为空或已存在'); renderManifest(); } return; } }
+    if(f==='id'){ v=v.replace(/[^a-zA-Z0-9_]/g,''); if(!v || findP(v)) { if(!live){ showToast('id 为空或已存在', 'err'); renderManifest(); } return; } }
     p[f]=v; if(live) saveSoon(); else save(); },
   pList(id,f,text,live){  id=jsDecode(id);const p=findP(id); if(!p) return;
     p[f]=String(text).split('\n').map(s=>s.trim()).filter(Boolean);
@@ -3547,7 +3561,7 @@ const app = {
         }
         return true;
       });
-      if(p.rules.length<n0 && !live) alert('⚠ 已同步移除 '+(n0-p.rules.length)+' 条引用已删'+(f==='procedures'?'过程':'状态')+'的规则（避免守卫静默失效或过度拦截）');
+      if(p.rules.length<n0 && !live) showToast('⚠ 已同步移除 '+(n0-p.rules.length)+' 条引用已删'+(f==='procedures'?'过程':'状态')+'的规则（避免守卫静默失效）', 'warn');
     }
     if(live) saveSoon(); else save(); },
   pAnswer(id,q,v){  id=jsDecode(id);const p=findP(id); if(!p) return; p.answers[q]=v; p.override=''; save(); renderManifest(); },
@@ -3559,7 +3573,7 @@ const app = {
     if(f==='name'){
       v=String(v||'').trim();
       if(!v){ if(!live) renderManifest(); return; }
-      if(p.params.some((x,i2)=>i2!==ix && x.name===v)){ if(!live){ alert('参数名「'+v+'」已存在于此外设（重复名会导致生成的 MCP 签名语法错误）'); renderManifest(); } return; }
+      if(p.params.some((x,i2)=>i2!==ix && x.name===v)){ if(!live){ showToast('参数名「'+v+'」已存在于此外设（重复名会导致 MCP 签名语法错误）', 'err'); renderManifest(); } return; }
       const old=p.params[ix].name; if(v!==old) (p.rules||[]).forEach(r=>{ if(r.param===old) r.param=v; });  // 参数改名级联 value_guard
     }
     p.params[ix][f]=v;
@@ -3573,7 +3587,7 @@ const app = {
     p.params.splice(ix,1);
     if(gone){ const n0=(p.rules||[]).length;
       p.rules = p.rules.filter(r=>!(r.type==='value_guard' && r.param===gone));
-      if(p.rules.length<n0) alert('⚠ 已同步移除 '+(n0-p.rules.length)+' 条引用参数「'+gone+'」的 value_guard 规则（避免守卫静默失效）'); }
+      if(p.rules.length<n0) showToast('⚠ 已同步移除 '+(n0-p.rules.length)+' 条引用参数「'+gone+'」的 value_guard 规则', 'warn'); }
     save(); renderManifest(); },
   pRuleAdd(id){  id=jsDecode(id);const p=findP(id); if(!p) return;
     p.rules = p.rules||[];
@@ -3608,7 +3622,7 @@ const app = {
   cgTabSet(t){ cgTab=t; renderCodegen(); },
   /* 串口配置输入: port 走 oninput live(防抖落盘+防抖刷新产物文本); baud 输入时静默跳过非标准中间值, 提交(onchange)时才告警回退 */
   cgSet(f,v,live){ state.agent.codegen=state.agent.codegen||{baud:115200,port:'/dev/ttyUSB0'};
-    if(f==='baud'){ v=parseInt(v)||115200; if(![300,600,1200,2400,4800,9600,14400,19200,28800,38400,57600,115200,230400,460800,921600].includes(v)){ if(live) return; alert('⚠ 波特率 '+v+' 不是标准值（300~921600 的常用档位）。已回退 115200。'); v=115200; } }
+    if(f==='baud'){ v=parseInt(v)||115200; if(![300,600,1200,2400,4800,9600,14400,19200,28800,38400,57600,115200,230400,460800,921600].includes(v)){ if(live) return; showToast('⚠ 波特率 '+v+' 不是标准值，已回退 115200', 'warn'); v=115200; } }
     state.agent.codegen[f]=v;
     if(live){ saveSoon(); cgRefreshSoon(); return; }   // 端口/波特率进了产物文本: 防抖后只更新视图 textarea 与提示行, 不整页重建
     save(); renderCodegen(); },
@@ -3674,8 +3688,8 @@ const app = {
           if(!good.length) throw new Error('没有符合格式的器件（每颗需含 id/name/cat/数值 price）');
           const dropped = a.length - good.length;
           DB = good; afterDBChange(); renderDB();
-          alert('已导入 '+good.length+' 颗器件（当前为页面内副本，可「导出库为文件」长期保存到 data/）'+(dropped?'\n⚠ '+dropped+' 颗格式不符已跳过':''));
-        }catch(e){ alert('导入失败：'+e.message); } };
+          showToast('已导入 '+good.length+' 颗器件（页面内副本，可「导出库为文件」长期保存到 data/）'+(dropped?'，'+dropped+' 颗格式不符已跳过':''), 'ok');
+        }catch(e){ showToast('导入失败：'+e.message, 'err'); } };
       rd.readAsText(f); };
     inp.click();
   },
@@ -3692,19 +3706,19 @@ const app = {
     modalReturnFocus = null; },
   saveModal(){
     const txt = document.getElementById('modalText').value;
-    let o; try{ o = JSON.parse(txt); }catch(e){ alert('JSON 语法错误：'+e.message); return; }
+    let o; try{ o = JSON.parse(txt); }catch(e){ showToast('JSON 语法错误：'+e.message, 'err'); return; }
     if(!modalMode){ app.closeModal(); return; }
     if(modalMode.type==='full'){
-      if(!Array.isArray(o) || !o.length || !o.every(validItem)){ alert('整库需为数组，且每颗器件都含 id/name/cat/price'); return; }
+      if(!Array.isArray(o) || !o.length || !o.every(validItem)){ showToast('整库需为数组，且每颗器件都含 id/name/cat/price', 'err'); return; }
       DB = o;
     } else if(modalMode.type==='item'){
-      if(!validItem(o)){ alert('器件需含 id/name/cat/price 字段'); return; }
+      if(!validItem(o)){ showToast('器件需含 id/name/cat/price 字段', 'err'); return; }
       const ix = DB.findIndex(x=>x.id===modalMode.id);
-      if(ix<0){ alert('原器件已不存在'); return; }
+      if(ix<0){ showToast('原器件已不存在', 'err'); return; }
       DB[ix] = o;
     } else if(modalMode.type==='add'){
-      if(!validItem(o)){ alert('器件需含 id/name/cat/price 字段'); return; }
-      if(DBMAP[o.id]){ alert('id「'+o.id+'」已存在，请更换'); return; }
+      if(!validItem(o)){ showToast('器件需含 id/name/cat/price 字段', 'err'); return; }
+      if(DBMAP[o.id]){ showToast('id「'+o.id+'」已存在，请更换', 'err'); return; }
       DB.push(o);
     }
     afterDBChange(); app.closeModal();
@@ -3739,8 +3753,13 @@ function fileSafe(s){
    中文显示标题与文件内容不受影响，只有归档条目名用它：保留字母数字._-，其余（含全部中文）压成 _，限长 40，空则 device。
    首尾的 _ . - 修剪掉，天然杜绝 '..' / '.gitstyle' 与路径穿越。 */
 function asciiSlug(s){
-  s = String(s==null?'':s).replace(/[^A-Za-z0-9._-]+/g,'_').replace(/_{2,}/g,'_').replace(/^[-._]+|[-._]+$/g,'').slice(0,40);
-  return s || 'device';
+  const raw = String(s==null?'':s);
+  s = raw.replace(/[^A-Za-z0-9._-]+/g,'_').replace(/_{2,}/g,'_').replace(/^[-._]+|[-._]+$/g,'').slice(0,40);
+  if(s) return s;
+  // 纯中文/全特殊字符 → device-<djb2 短哈希(base36)>: 同名稳定、异名不撞(多项目解压同目录防重名)
+  let h = 5381;
+  for(let i=0;i<raw.length;i++) h = ((h<<5)+h+raw.charCodeAt(i))>>>0;
+  return 'device-' + h.toString(36);
 }
 /* 产物文件名唯一出处（zip 条目/README/报告/提示词/下载全部引用同一函数，保证一致） */
 function manifestFileName(){ return asciiSlug(state&&state.name)+'_manifest.json'; }

@@ -92,7 +92,7 @@ confirmMsgs = []; TOASTS.length = 0; alerts = [];
 const before4 = JSON.stringify(U2.state);
 U2.app.importJSON({files:[{text:'{"foo":1}'}], value:'z'});
 ok(confirmMsgs.length===1, 'A4 坏文件同样先过覆盖确认');
-ok(alerts.some(m=>m.includes('文件格式不正确')), 'A4 格式错误 alert 保留(失败提示)');
+ok(TOASTS.length===1 && toastStr().includes('文件格式不正确'), 'A4 格式错误走 toast err(失败提示)');
 ok(JSON.stringify(U2.state)===before4, 'A4 坏文件不污染当前项目');
 
 /* ── B: 成功反馈 toast 化 ── */
@@ -169,7 +169,7 @@ ok(htmlSrc.includes('.toast-wrap{'), 'E1 toast 容器 CSS 存在(挂 body 固定
 ok(htmlSrc.includes('@keyframes toast-in') && htmlSrc.includes('.toast.out{'), 'E1 toast 出入场动画 CSS 存在');
 ok(htmlSrc.includes('.toast.ok{') && htmlSrc.includes('.toast.warn{') && htmlSrc.includes('.toast.err{'), 'E1 ok/warn/err 三种样式');
 ok(/function showToast\(text, kind\)/.test(htmlSrc), 'E2 统一入口 showToast(text, kind)');
-ok(htmlSrc.includes('顶栏「导入/导出」'), 'E3 备份文案改为「顶栏「导入/导出」」');
+ok(htmlSrc.includes('顶栏「导出」备份'), 'E3 备份文案为「顶栏「导出」」(单一入口更准确)');
 ok(!htmlSrc.includes('「导入/导出」页'), 'E3 旧文案「导入/导出」页 已清除');
 
 console.log('\n=== 通过 ' + pass + ', 失败 ' + fail + ' ===');

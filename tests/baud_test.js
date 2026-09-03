@@ -7,6 +7,11 @@ global.setTimeout = fn=>0;
 global.Blob = class {}; global.FileReader = class {};
 let alerts = [];
 global.alert = m => { alerts.push(String(m)); };
+
+/* toast 拦截: showToast 经 document.body.appendChild 出场(.toast 类), 文本进 alerts */
+(()=>{ const _ap = global.document.body.appendChild;
+  global.document.body.appendChild = function(el){ try{ if(el && String(el.className||'').includes('toast')) alerts.push(String(el.textContent||'').split('\n')[0]); }catch(e){}
+    return typeof _ap==='function' ? _ap.call(this, el) : undefined; }; })();
 global.confirm = () => true; global.location = { reload(){} };
 global.localStorage = { _s:{}, getItem(){return null;}, setItem(){}, removeItem(){} };
 const fs = require('fs');
