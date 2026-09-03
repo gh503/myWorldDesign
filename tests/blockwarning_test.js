@@ -2,7 +2,8 @@
 // 用可控方式临时修改 window.BLOCKS 中测试块的 slots, 用完恢复 — 不改生产 data 文件
 const elems = {};
 function fakeEl(){ return { innerHTML:'', value:'', textContent:'', style:{}, files:[], click(){}, focus:{}, setSelectionRange(){}, select:{}, onchange:null }; }
-global.document = { getElementById: id => (elems[id]=elems[id]||fakeEl()), createElement:()=>fakeEl(), querySelector:()=>null, body:{appendChild(){}}, execCommand:()=>true };
+const TOASTS = [];   // toast 捕获: showToast 产出的 .toast 节点经 document.body.appendChild 出场(download 的 <a> 无 className)
+global.document = { getElementById: id => (elems[id]=elems[id]||fakeEl()), createElement:()=>fakeEl(), querySelector:()=>null, body:{appendChild(el){ TOASTS.push(el); }}, execCommand:()=>true };
 global.window = { scrollTo(){} };
 global.URL = { createObjectURL:()=>'blob:x', revokeObjectURL(){} };
 global.setTimeout = fn=>0;
@@ -24,15 +25,18 @@ const DEFAULT_REQ = {arch:'sensor_node', power:'usb', wireless:'none', lowpower:
 function reset(req){
   T.state.blocks=[]; T.state.slots=null; T.state.agent.peripherals=[];
   T.state.req = Object.assign({}, DEFAULT_REQ, req||{});
-  ALERTS.length=0;
+  ALERTS.length=0; TOASTS.length=0;
 }
 const warned = () => ALERTS.find(m=>m.includes('预填未应用'));
+const toastText = () => TOASTS.map(t=>String(t.textContent||'')).join(' || ');
 
-// ① 正常 blocksAuto: 只有业务 alert("已按需求应用…"), 无"预填未应用"警告
+// ① 正常 blocksAuto: 成功反馈走非阻塞 toast("已按需求应用…"), 不再使用 alert; 无"预填未应用"警告
 reset();
 T.app.blocksAuto();
-ok(ALERTS.some(m=>m.includes('已按需求应用')), '① blocksAuto 业务 alert 正常发出 ('+ALERTS.length+' 条)');
+ok(TOASTS.length===1 && toastText().includes('已按需求应用'), '① blocksAuto 业务 toast 恰一条 ('+TOASTS.length+' 条)');
+ok(!ALERTS.some(m=>m.includes('已按需求应用')), '① 成功反馈不再走 alert (alert '+ALERTS.length+' 条)');
 ok(!warned(), '① 正常 blocksAuto 不触发"预填未应用"警告');
+ok(String((TOASTS[0]||{}).className||'').includes('toast ok'), '① toast 节点带 .toast.ok 类');
 const mcuSlot = (T.state.slots||[]).find(x=>x.key==='mcu');
 ok(mcuSlot && mcuSlot.selected==='esp32s3', '① mcu 槽位正常预填 esp32s3 (实际: '+(mcuSlot&&mcuSlot.selected)+')');
 

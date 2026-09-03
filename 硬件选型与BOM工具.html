@@ -359,6 +359,29 @@
   .msg.info::before{background:var(--info);}
 
   /* ═══════════════════════════════════════════
+     TOAST  非阻塞页内提示(成功/轻提示): 右上角浮层, 自动消失, 不打断操作流
+     — 挂在 body 下(#toastWrap), 不随 #main 整页重渲染而丢失
+  ═══════════════════════════════════════════ */
+  .toast-wrap{
+    position:fixed; top:calc(var(--header-h) + 12px); right:16px; z-index:1300;
+    display:flex; flex-direction:column; gap:8px;
+    max-width:min(420px, calc(100vw - 32px)); pointer-events:none;
+  }
+  .toast{
+    background:var(--surface); border:1px solid var(--line);
+    border-left:4px solid var(--ok);
+    border-radius:var(--r-md); box-shadow:var(--sh-lg);
+    padding:10px 14px; font-size:13px; line-height:1.65; color:var(--text);
+    white-space:pre-line; word-break:break-word;
+    animation:toast-in var(--t-mid) ease both;
+  }
+  .toast.ok{border-left-color:var(--ok); background:var(--ok-bg); color:#065f46;}
+  .toast.warn{border-left-color:var(--warn); background:var(--warn-bg); color:#92600a;}
+  .toast.err{border-left-color:var(--danger); background:var(--danger-bg); color:#991b1b;}
+  .toast.out{opacity:0; transform:translateY(-6px); transition:opacity .3s ease, transform .3s ease;}
+  @keyframes toast-in{from{opacity:0; transform:translateY(-8px);} to{opacity:1; transform:translateY(0);}}
+
+  /* ═══════════════════════════════════════════
      SLOT COMPONENT (器件选型)
   ═══════════════════════════════════════════ */
   .slot{
@@ -797,7 +820,7 @@ function loadState(){ try{ const s=localStorage.getItem('hwsel-v1'); return s?JS
 let saveWarned = false;
 function save(){ try{ localStorage.setItem('hwsel-v1', JSON.stringify(state)); saveWarned = false; }
   catch(e){ if(!saveWarned){ saveWarned = true;
-    alert('⚠ 无法写入浏览器本地存储（' + (e && e.name ? e.name : '存储异常') + '）。\n您的修改将不会持久化——请立即用「导入/导出」页导出项目 JSON 备份！'); } } }
+    alert('⚠ 无法写入浏览器本地存储（' + (e && e.name ? e.name : '存储异常') + '）。\n您的修改将不会持久化——请立即用顶栏「导入/导出」导出项目 JSON 备份！'); } } }
 
 /* ================= 槽位生成（规则引擎） ================= */
 const SLOT_DEFS = {
@@ -1087,6 +1110,7 @@ function homeChecks(){
   ];
 }
 function isFresh(){ return !state.hideWelcome && state.name==='未命名产品' && !(state.agent.peripherals||[]).length && !(state.snapshots||[]).length; }
+let guideReplay = false;   // 「查看新手指南」重开欢迎/四步指南(内存一次性标志, 不入 state/migration); dismissWelcome 时复位
 function renderHome(){
   ensureSlots();
   const checks = homeChecks();
@@ -1110,7 +1134,7 @@ function renderHome(){
     +'<span>'+(c.ok?'✅':'⬜')+'</span><span style="flex:1"><b>'+esc(c.label)+'</b><br><span class="hint">'+esc(c.ok?c.good:c.bad)+'</span></span>'
     +(c.ok?'':'<button class="btn" onclick="app.goto('+c.step+')">去第 '+(c.step+1)+' 步 →</button>')+'</div>').join('');
   document.getElementById('main').innerHTML =
-  (isFresh()
+  ((isFresh()||guideReplay)   // guideReplay: dismissWelcome 后可从快捷操作「查看新手指南」重开同一张欢迎卡(始终只渲染这一张)
     ? '<div class="card" style="border-left:4px solid var(--accent)"><h2>👋 四步做出「AI 能安全控制」的智能硬件</h2>'
       +'<div class="hint" style="line-height:2">① <b>第 2 步</b>填需求（供电/功能/执行器）→ 槽位自动生成<br>'
       +'② <b>第 4 步</b>器件选型 → BOM 成本/功耗自动核算，可存快照横向对比<br>'
@@ -1140,6 +1164,7 @@ function renderHome(){
   +'<button class="btn" onclick="app.goto(6)">📖 控制架构思想</button>'
   +(per.length===0?'<button class="btn" onclick="app.blocksAuto()">🧩 按需求自动选功能块</button>':'')
   +(per.length===0?'<button class="btn primary" onclick="app.homeDemo()">🚀 一键加载演示外设（A/B/C 示例）</button>':'')
+  +((state.hideWelcome && !guideReplay)?'<button class="btn" onclick="app.showGuide()">📖 查看新手指南</button>':'')   // 关闭过欢迎卡后可随时重开(guideReplay 打开期间入口隐藏, 卡片本身就在页上)
   +'</div><div class="hint" style="margin-top:8px">快速设计路径：① 填需求（第 2 步）→ ② 「🧩 自动选功能块」或第 3 步手动选块（器件+外设+安全规则一次预填）→ ③ 第 9 步下载产物。新用户想先看效果：点「🚀 加载演示外设」再下载，电脑上跑 test_injection.py 看 100% 拦截。</div></div>';
 }
 
@@ -1461,7 +1486,8 @@ function renderStep5(){
     '<div class="hint">带 <span class="tag orange">寿命短板</span> 标记的器件是整机寿命最短板的候选：电解电容、电池、继电器、风扇、连接器——量产前逐项确认规格书中的寿命指标。价格为参考价，实际按立创/供应商实时报价。</div></div>'+
   html+buildSnapshotCard()+
   '<div class="card"><button class="btn" onclick="app.addCustom()">+ 添加自定义物料（结构件/包装/线材等）</button>'+
-  '<div class="row-actions"><button class="btn" onclick="app.goto(4)">← 上一步</button><button class="btn primary" onclick="app.exportCSV()">导出 BOM (CSV) ⬇</button><button class="btn" onclick="app.goto(6)">下一步：控制架构 →</button></div></div>';
+  '<div class="row-actions" style="margin-top:8px"><button class="btn primary" onclick="app.exportCSV()">导出 BOM (CSV) ⬇</button><span class="hint">翻页用页尾导航（← 上一步 / 下一步）</span></div></div>'+
+  footNav(5);   // BOM 页与其他页统一: 页尾标准 prev/next, 不再另有重复跳转入口
 }
 /* ---- 方案快照：保存选型组合，横向对比决策 ---- */
 function buildSnapshotCard(){
@@ -3028,6 +3054,25 @@ function uiNotice(key){
   state.ui = (state.ui && typeof state.ui==='object' && !Array.isArray(state.ui)) ? state.ui : {};
   state.ui.notice = '「'+(STRUCT_REQ_KEYS[key]||String(key))+'」需求已变更：器件槽位将按新需求重建（已选器件尽量保留）。请到第 4 步「器件选型」复核。';
 }
+/* 非阻塞页内提示: 成功/轻提示走 toast(右上角, 自动消失, 不打断操作流); 失败/危险确认仍用 alert/confirm。
+   容器挂在 body 下, 不随 #main 整页重渲染而丢失。全链路防御性调用: 测试桩/极端 DOM 下静默降级, 绝不中断主操作。 */
+const TOAST_MS = 4000;   // 存留时长(ms), 含末尾 0.4s 退场过渡
+function showToast(text, kind){
+  try{
+    let wrap = document.getElementById('toastWrap');
+    if(!wrap){ wrap = document.createElement('div'); wrap.id = 'toastWrap'; wrap.className = 'toast-wrap'; document.body.appendChild(wrap); }
+    const t = document.createElement('div');
+    t.className = 'toast '+(kind||'ok');
+    t.textContent = String(text==null?'':text);   // textContent 注入: 提示里含项目名/器件名等用户数据
+    if(typeof wrap.appendChild==='function') wrap.appendChild(t); else document.body.appendChild(t);
+    try{   // 同屏最多 4 条: 超出移除最旧的
+      const kids = wrap.children || [];
+      while(kids.length>4 && typeof wrap.removeChild==='function' && wrap.firstChild) wrap.removeChild(wrap.firstChild);
+    }catch(e){}
+    setTimeout(()=>{ try{ if(t.classList) t.classList.add('out'); }catch(e){} }, TOAST_MS-400);
+    setTimeout(()=>{ try{ if(t.parentNode && typeof t.parentNode.removeChild==='function') t.parentNode.removeChild(t); }catch(e){} }, TOAST_MS);
+  }catch(e){ /* toast 只是提示, 任何 DOM 异常都不应让业务操作失败 */ }
+}
 const app = {
   setName(v){ state.name=v; save(); },
   req(k,v){ if((k==='funcs'||k==='motors') && !Array.isArray(v)){   // 数组字段禁止被字符串覆盖（毁档级）
@@ -3110,13 +3155,14 @@ const app = {
     state.slots = genSlots(state.req);   // 推导写入需求后带旧槽位重建(保留仍合法选型); 置 null 会把旧 map 一并丢掉
     save();
     state.product.proOpen = true;   // 应用后自动展开工程区供复核
-    if(applied) alert('已按产品定义写入 '+applied+' 项工程需求，并自动选功能块。\n推导依据见上方列表；工程需求已展开，可复核修改。');
-    app.blocksAuto();
+    const nBlocks = app.blocksAuto(true);   // true=反馈由本方法合并发出: 一次点击只出一条成功提示(此前连弹两个 alert)
+    showToast('✅ 已按产品定义写入 '+applied+' 项工程需求，并自动应用 '+nBlocks+' 个功能块。\n推导依据见第 2 步向导列表；工程需求已展开，功能块可在第 3 步微调。', 'ok');
   },
   /* 按需求自动选块: 互斥类(核心/电源)各应用一个, 非互斥类全部应用, 跳到块规划页看结果
      核心选择确定: 有电机需求或控制器架构→优先 RP2040; 否则成本>0 且≤30→优先 C3(空/0/负数不算低成本诉求); 否则→优先 S3;
-     首选块未匹配则从匹配块中取任一核心。电源仍取首个匹配。 */
-  blocksAuto(){
+     首选块未匹配则从匹配块中取任一核心。电源仍取首个匹配。
+     fromApply=productApply 调用: 跳过自身提示并返回应用块数, 由调用方合并成一条反馈。 */
+  blocksAuto(fromApply){
     const r = state.req;
     const matched = BLOCKS.filter(b=>{ try{ return b.match && b.match(r); }catch(e){ return false; } });
     const prefCore = ((r.motors||[]).length>0 || r.arch==='controller') ? 'b_core_rp2040'
@@ -3126,10 +3172,14 @@ const app = {
     const power = matched.find(b=>b.cat==='电源');
     const apply = matched.filter(b=>b.cat!=='核心' && b.cat!=='电源').concat(core?[core]:[], power?[power]:[]);
     apply.forEach(b=>app.blockApply(b.id));
-    alert('已按需求应用 '+apply.length+' 个功能块: '+apply.map(b=>b.name).join('、')+'\n可在第 3 步微调, 第 4 步换任意器件。');
     app.goto(2);
+    if(fromApply) return apply.length;
+    showToast('✅ 已按需求应用 '+apply.length+' 个功能块: '+apply.map(b=>b.name).join('、')+'\n可在第 3 步微调, 第 4 步换任意器件。', 'ok');
+    return apply.length;
   },
-  dismissWelcome(){ state.hideWelcome=true; save(); renderHome(); },
+  dismissWelcome(){ state.hideWelcome=true; guideReplay=false; save(); renderHome(); },
+  /* 重新打开四步指南(欢迎卡): 总览快捷操作「查看新手指南」入口 → 复用同一张欢迎卡, 不引入重复卡片 */
+  showGuide(){ guideReplay=true; renderHome(); try{ if(typeof window!=='undefined' && window.scrollTo) window.scrollTo(0,0); }catch(e){} },
   mcuTemplate(){ const mt = findMcuTpl();
     if(!mt){ alert('请先在第 4 步（器件选型）选择主控'); return; }
     const have = {}; state.agent.peripherals.forEach(p=>have[p.id]=1);
@@ -3176,6 +3226,8 @@ const app = {
   exportJSON(){ download(JSON.stringify(state,null,2), fileSafe(state.name||'项目')+'.json', 'application/json'); },
   importJSON(input){
     const f = input.files[0]; if(!f) return;
+    // 覆盖守卫: 非 fresh/空工程先确认; 取消则原样退出(state 一字不动), 空工程仍直接导入
+    if(!isFresh() && !confirm('导入将覆盖当前项目「'+(state.name||'未命名产品')+'」的全部内容（需求/选型/功能块/外设/快照）。\n确定继续？可先点顶栏「📤 导出」备份当前项目。')){ input.value=''; return; }
     const rd = new FileReader();
     rd.onload = ()=>{ try{ const s=JSON.parse(rd.result);
         if(s && s.req){
@@ -3183,7 +3235,7 @@ const app = {
           state=s; ensureSlots(); sanitizeSlots(); save();
           document.getElementById('pname').value=state.name||'';
           app.goto(0);
-          alert('✅ 项目「'+(state.name||'未命名产品')+'」已导入（旧版项目文件已自动补全新增字段）。'); }
+          showToast('✅ 项目「'+(state.name||'未命名产品')+'」已导入（旧版项目文件已自动补全新增字段）。', 'ok'); }
         else alert('文件格式不正确：缺少 req 字段'); }catch(e){ alert('解析失败：'+e.message); } };
     rd.readAsText(f); input.value='';
   },
@@ -3227,7 +3279,7 @@ const app = {
       if(v==='(跳过)'){ s.skip=true; }   // 载入跳过≠选型确认, picked 不动
       else if(v&&DBMAP[v]){ s.selected=v; s.skip=false; s.picked=true; } });   // 用户点「载入」恢复选型=真实确认
     save(); renderStep5();
-    alert('已载入「'+snap.name+'」的槽位选择（以当前器件库为准重新核算）。'); },
+    showToast('已载入「'+snap.name+'」的槽位选择（以当前器件库为准重新核算）。', 'ok'); },
   snapDel(i){ if(!state.snapshots[i]) return;
     if(!confirm('删除快照「'+state.snapshots[i].name+'」？')) return;
     state.snapshots.splice(i,1); save(); renderStep5(); },

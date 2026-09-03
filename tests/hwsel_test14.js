@@ -1,6 +1,7 @@
 const elems = {};
 function fakeEl(){ return { innerHTML:'', value:'', textContent:'', style:{}, files:[], click(){}, focus(){}, setSelectionRange(){}, select(){}, onchange:null }; }
-global.document = { getElementById: id => (elems[id]=elems[id]||fakeEl()), createElement:()=>fakeEl(), querySelector:()=>null, body:{appendChild(){}}, execCommand:()=>true };
+const TOASTS = [];   // toast 捕获: showToast 产出的 .toast 节点经 document.body.appendChild 出场
+global.document = { getElementById: id => (elems[id]=elems[id]||fakeEl()), createElement:()=>fakeEl(), querySelector:()=>null, body:{appendChild(el){ TOASTS.push(el); }}, execCommand:()=>true };
 global.localStorage = { _s:{}, getItem(k){return this._s[k]||null;}, setItem(k,v){this._s[k]=v;}, removeItem(k){delete this._s[k];} };
 global.window = { scrollTo(){} };
 global.URL = { createObjectURL:()=>'blob:x', revokeObjectURL(){} };
@@ -8,7 +9,8 @@ global.Blob = class {};
 global.FileReader = class { readAsText(f){ this.result=f.text; this.onload(); } };
 let alerts = [];
 global.alert = m => alerts.push(String(m).split('\n')[0]);
-global.confirm = () => true; global.location = { reload(){} };
+let confirms = 0;
+global.confirm = () => { confirms++; return true; }; global.location = { reload(){} };
 
 const fs = require('fs');
 for (const f of ['data/links.js','data/components.core.js','data/components.custom.js','data/blocks.js']) eval(fs.readFileSync(f,'utf-8'));
@@ -19,14 +21,17 @@ const T = global.__t;
 let pass=0, fail=0;
 function ok(c,n){ if(c){pass++;} else {fail++; console.log('✗ FAIL:', n);} }
 const fakeInput = json => ({files:[{text:json}], value:'x'});
+const toastStr = () => TOASTS.map(t=>String(t.textContent||'')).join(' || ');
 
 // 旧版项目文件（无 agent/snapshots/power/bomCustom，外设无 rules）→ 迁移
 const oldProj = {name:'旧项目', req:{arch:'controller', power:'usb', wireless:'none', funcs:[], motors:[], display:'none', storage:'none', rtc:false, camera:false, temp:'indoor', cost:''},
   slots:[{key:'mcu', selected:'esp32s3', skip:false, qty:1}],
   agent:{peripherals:[{id:'led1', name:'灯', answers:{reversible:'yes', timescale:'s', observable:'full'}}]}};
-alerts = [];
+alerts = []; TOASTS.length = 0;
 T.app.importJSON(fakeInput(JSON.stringify(oldProj)));
-ok(alerts[0] && alerts[0].includes('已导入'), '导入成功提示');
+ok(TOASTS.length===1 && toastStr().includes('已导入'), '导入成功提示(toast, 非阻塞)');
+ok(!alerts.some(m=>m.includes('已导入')), '导入成功提示不再走 alert');
+ok(confirms===0, '空工程(isFresh)直接导入, 不弹覆盖确认');
 ok(T.getState().name==='旧项目', '名称恢复');
 ok(Array.isArray(T.getState().snapshots), 'snapshots 补全');
 ok(T.getState().power && T.getState().power.batteryMah===2000, 'power 补全');
