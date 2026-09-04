@@ -3090,7 +3090,52 @@ function buildReportMd(doc){
   L.push('');
   L.push('## 7. 产物清单');
   L.push('');
-  L.push('`safety_kernel.py`（L2 固件）｜ `'+manifestFileName()+'`（权威输入）｜ `mcp_server.py`（L3 桥接）｜ `test_injection.py`（注入测试）｜ `loopback_demo.py`（全栈演练）｜ `firmware_prompt.md`（AI 实现提示词）｜ `'+MCP_CFG_FILE+'`（Agent 接入）｜ `'+reportFileName()+'`（本报告）｜ `README.md`（上手指南）');
+  L.push('`safety_kernel.py`（L2 固件）｜ `'+manifestFileName()+'`（权威输入）｜ `mcp_server.py`（L3 桥接）｜ `test_injection.py`（注入测试）｜ `loopback_demo.py`（全栈演练）｜ `firmware_prompt.md`（AI 实现提示词）｜ `'+MCP_CFG_FILE+'`（Agent 接入）｜ `'+reportFileName()+'（本报告）｜ `README.md`（上手指南）');
+  L.push('');
+  L.push('## 8. 设计交接清单（本报告 → 原理图/PCB/生产）');
+  L.push('');
+  L.push('### 8.1 本报告**不包含**的内容（需在 EDA/供应链阶段补齐）');
+  L.push('');
+  L.push('- ❌ 原理图与网表：引脚分配、电气接口兼容性（I2C 地址冲突 / 电压域 / GPIO 预算）需在立创EDA/KiCad 中完成');
+  L.push('- ❌ PCB 布局与封装映射：BOM 封装为文字描述（模组/SOT-23 等），PCB footprint 需按封装库核对');
+  L.push('- ❌ 供应链核对：LCSC 下单前逐型号核对现货与停产（EOL）状态');
+  L.push('- ❌ 认证计划：SRRC（无线）/ CTA（插 SIM）/ CCC（市电适配器）');
+  L.push('- ❌ 结构/热设计：外壳、IP 等级、散热');
+  L.push('');
+  L.push('### 8.2 引脚/总线分配表（原理图前必须完成）');
+  L.push('');
+  {
+    const per = doc.peripherals||[];
+    const hwRows = [];
+    const busMap = {};
+    per.forEach(p=>{
+      (p.hw||[]).forEach(h=>{
+        hwRows.push('| '+(p.id||'')+' | '+(h.bus||'—')+' | '+(h.pin||h.pins||'—')+' | '+(h.note||'')+' |');
+        if(h.bus && h.bus!=='—'){ (busMap[h.bus] = busMap[h.bus]||[]).push({id:p.id, pin:h.pin||h.pins||''}); }
+      });
+    });
+    if(!hwRows.length){
+      L.push('> ⚠ **当前为空**。请在 Manifest 设计器为每个外设补 `hw` 引脚映射（bus/pin），');
+      L.push('> 或把 BOM + 本报告交给 AI 生成第一版分配表后人工核对 datasheet。原理图前必须完成此表。');
+    } else {
+      L.push('| 外设 | 总线/域 | 引脚 | 备注 |');
+      L.push('|---|---|---|---|');
+      hwRows.forEach(r=>L.push(r));
+      const conflicts = Object.entries(busMap).filter(([b,arr])=>arr.length>1);
+      if(conflicts.length){
+        L.push('');
+        L.push('**⚠ 总线冲突检测：**');
+        conflicts.forEach(([b,arr])=>L.push('- 总线 `'+b+'` 被 '+arr.map(x=>'`'+x.id+'`').join('、')+' 同时占用 — I2C 可共存(地址需不同)，SPI/UART/GPIO 冲突必须改分配'));
+      } else if(Object.keys(busMap).length){
+        L.push('');
+        L.push('✓ 总线占用检查通过（无重复占用）');
+      }
+    }
+  }
+  L.push('');
+  L.push('### 8.3 建议研发顺序');
+  L.push('');
+  L.push('1. 面包板联调（本包 loopback_demo 跑通内核↔MCP）→ 2. 引脚分配表定稿 → 3. 原理图（主控段抄模组参考设计）→ 4. AI 审图（喂 netlist+本报告）→ 5. 打样+SMT → 6. 整机验证（对照 §6 清单）→ 7. 老化后小批量');
   return L.join('\n')+'\n';
 }
 /* ---- Claude Desktop 注册片段 ---- */
