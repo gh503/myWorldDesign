@@ -47,7 +47,35 @@
     /* transitions */
     --t-fast: .14s ease;
     --t-mid:  .22s ease;
-  }
+  
+/* 语义 token(浅色) — 组件规则一律引用变量 */
+:root{
+  --on-accent:#fff; --bg2:#eef1f5; --bg3:#f7f8fa;
+  --line:#e4e8ef; --line2:#c9d0db; --ph:#b0bac7;
+  --accent-line:#bfdbfe; --accent-deep:#1d4ed8;
+  --ok:#059669; --ok-deep:#047857; --ok-deep2:#065f46; --ok-bg:#ecfdf5; --ok-line:#a7f3d0;
+  --warn:#d97706; --warn-deep:#92600a; --warn-bg:#fffbeb; --warn-line:#fde68a;
+  --danger:#dc2626; --danger-deep:#991b1b; --danger-bg:#fef2f2; --danger-line:#fecaca;
+  --info:#0891b2; --info-deep:#155e75; --info-bg:#ecfeff;
+  --focus-ring:rgba(37,99,235,.35); --header-bg:rgba(255,255,255,.88); --overlay:rgba(0,0,0,.5);
+  --hov-a:rgba(0,0,0,.03); --hov-b:rgba(0,0,0,.05); --hov-c:rgba(0,0,0,.07); --hov-d:rgba(0,0,0,.10);
+  color-scheme:light;
+}
+/* 深色工作台主题 — 只覆盖颜色 token, 结构规则零改动 */
+:root[data-theme="dark"]{
+  --bg:#0f1318; --card:#171d26; --text:#e6ebf3; --sub:#a3b0c2; --muted:#6d7d92;
+  --on-accent:#fff; --bg2:#12171e; --bg3:#0c1015;
+  --line:#242e3c; --line2:#334153; --ph:#4c5c72;
+  --accent:#5b9dff; --accent-bg:rgba(91,157,255,.14); --accent-line:rgba(91,157,255,.35); --accent-deep:#8ab8ff;
+  --ok:#34d399; --ok-deep:#6ee7b7; --ok-deep2:#a7f3d0; --ok-bg:rgba(16,185,129,.13); --ok-line:rgba(52,211,153,.4);
+  --warn:#fbbf24; --warn-deep:#fcd34d; --warn-bg:rgba(245,158,11,.12); --warn-line:rgba(251,191,36,.4);
+  --danger:#f87171; --danger-deep:#fca5a5; --danger-bg:rgba(239,68,68,.13); --danger-line:rgba(248,113,113,.4);
+  --info:#22d3ee; --info-deep:#67e8f9; --info-bg:rgba(34,211,238,.10);
+  --focus-ring:rgba(91,157,255,.45); --header-bg:rgba(15,19,24,.88); --overlay:rgba(0,0,0,.65);
+  --hov-a:rgba(255,255,255,.03); --hov-b:rgba(255,255,255,.05); --hov-c:rgba(255,255,255,.08); --hov-d:rgba(255,255,255,.12);
+  color-scheme:dark;
+}
+}
 
   /* ═══════════════════════════════════════════
      RESET & BASE
@@ -64,7 +92,7 @@
   ═══════════════════════════════════════════ */
   header{
     position:sticky; top:0; z-index:80;
-    background:rgba(255,255,255,.88);
+    background:var(--header-bg);
     backdrop-filter:blur(12px); -webkit-backdrop-filter:blur(12px);
     border-bottom:1px solid var(--line);
     padding:0 24px;
@@ -87,10 +115,10 @@
     background:var(--surface); color:var(--text);
     transition:border-color var(--t-fast), background var(--t-fast), box-shadow var(--t-fast);
   }
-  header input.pname:hover{border-color:var(--line); background:#fff;}
+  header input.pname:hover{border-color:var(--line); background:var(--card);}
   header input.pname:focus{
     outline:none; border-color:var(--accent);
-    background:#fff; box-shadow:0 0 0 3px var(--accent-bg);
+    background:var(--card); box-shadow:0 0 0 3px var(--accent-bg);
   }
   .spacer{flex:1;}
 
@@ -102,7 +130,7 @@
   ═══════════════════════════════════════════ */
   .btn{
     display:inline-flex; align-items:center; justify-content:center; gap:5px;
-    border:1.5px solid var(--line); background:#fff;
+    border:1.5px solid var(--line); background:var(--card);
     border-radius:var(--r-md); padding:5px 14px;
     cursor:pointer; font-size:13px; font-weight:500; color:var(--text);
     transition:background var(--t-fast), border-color var(--t-fast),
@@ -110,19 +138,19 @@
     white-space:nowrap; user-select:none;
     box-shadow:var(--sh-xs);
   }
-  .btn:hover{background:var(--surface); border-color:#c9d0db; box-shadow:var(--sh-sm);}
+  .btn:hover{background:var(--surface); border-color:var(--line2); box-shadow:var(--sh-sm);}
   .btn:active{transform:translateY(1px); box-shadow:none;}
 
   .btn.primary{
-    background:var(--accent); color:#fff; border-color:var(--accent);
-    box-shadow:0 1px 3px rgba(37,99,235,.3);
+    background:var(--accent); color:var(--on-accent); border-color:var(--accent);
+    box-shadow:0 1px 3px var(--focus-ring);
   }
   .btn.primary:hover{
-    background:#1d4ed8; border-color:#1d4ed8;
-    box-shadow:0 3px 8px rgba(37,99,235,.35);
+    background:var(--accent-deep); border-color:var(--accent-deep);
+    box-shadow:0 3px 8px var(--focus-ring);
   }
-  .btn.ok{background:var(--ok); color:#fff; border-color:var(--ok);}
-  .btn.ok:hover{background:#047857; border-color:#047857;}
+  .btn.ok{background:var(--ok); color:var(--on-accent); border-color:var(--ok);}
+  .btn.ok:hover{background:var(--ok-deep); border-color:var(--ok-deep);}
   .btn.danger{color:var(--danger); border-color:var(--line);}
   .btn.danger:hover{background:var(--danger-bg); border-color:var(--danger); color:var(--danger);}
   .btn.sm{padding:3px 10px; font-size:12px; border-radius:var(--r-sm);}
@@ -160,7 +188,7 @@
     transition:background var(--t-fast), color var(--t-fast);
     user-select:none; position:relative;
   }
-  nav .step:hover{background:rgba(0,0,0,.04); color:var(--text);}
+  nav .step:hover{background:var(--hov-a); color:var(--text);}
   nav .step .num{
     display:inline-flex; align-items:center; justify-content:center;
     width:22px; height:22px; border-radius:var(--r-sm);
@@ -168,7 +196,7 @@
     font-size:11px; font-weight:700; flex-shrink:0;
     transition:background var(--t-fast), color var(--t-fast), border-radius var(--t-fast);
   }
-  nav .step:hover .num{background:#d1d9e2; border-radius:50%; color:var(--text);}
+  nav .step:hover .num{background:var(--line); border-radius:50%; color:var(--text);}
   nav .step.active{
     background:var(--accent-bg); color:var(--accent); font-weight:600;
   }
@@ -178,7 +206,7 @@
     width:3px; height:60%; border-radius:0 2px 2px 0;
     background:var(--accent);
   }
-  nav .step.active .num{background:var(--accent); color:#fff; border-radius:50%;}
+  nav .step.active .num{background:var(--accent); color:var(--on-accent); border-radius:50%;}
 
   /* ═══════════════════════════════════════════
      MAIN CONTENT
@@ -227,7 +255,7 @@
     color:var(--sub); margin-bottom:6px; letter-spacing:.2px;
   }
   select, input[type=text], input[type=number]{
-    width:100%; background:#fff; color:var(--text);
+    width:100%; background:var(--card); color:var(--text);
     border:1.5px solid var(--line); border-radius:var(--r-md);
     padding:8px 10px; font-size:13.5px;
     transition:border-color var(--t-fast), box-shadow var(--t-fast);
@@ -244,7 +272,7 @@
     box-shadow:0 0 0 3px var(--accent-bg);
   }
   select:hover, input[type=text]:hover, input[type=number]:hover{
-    border-color:#b0bac7;
+    border-color:var(--ph);
   }
 
   /* ═══════════════════════════════════════════
@@ -254,11 +282,11 @@
   .chk{
     border:1.5px solid var(--line); border-radius:20px;
     padding:5px 13px; cursor:pointer; user-select:none;
-    font-size:13px; font-weight:500; background:#fff; color:var(--sub);
+    font-size:13px; font-weight:500; background:var(--card); color:var(--sub);
     transition:background var(--t-fast), border-color var(--t-fast),
                 color var(--t-fast), box-shadow var(--t-fast);
   }
-  .chk:hover{border-color:#b0bac7; color:var(--text); background:var(--surface);}
+  .chk:hover{border-color:var(--ph); color:var(--text); background:var(--surface);}
   .chk.on{
     background:var(--accent-bg); border-color:var(--accent);
     color:var(--accent); font-weight:600;
@@ -315,7 +343,7 @@
     transition:border-color var(--t-fast), background var(--t-fast);
   }
   td input:hover, td input:focus{
-    border-color:var(--accent); background:#fff;
+    border-color:var(--accent); background:var(--card);
     outline:none; box-shadow:0 0 0 2px var(--accent-bg);
   }
   td input.w60{width:64px;} td input.w80{width:88px;}
@@ -331,9 +359,9 @@
     margin:1px 2px; line-height:1.6;
   }
   .tag.blue{background:var(--accent-bg); color:var(--accent); border-color:var(--accent-mid);}
-  .tag.green{background:var(--ok-bg); color:var(--ok); border-color:#a7f3d0;}
-  .tag.orange{background:var(--warn-bg); color:var(--warn); border-color:#fde68a;}
-  .tag.red{background:var(--danger-bg); color:var(--danger); border-color:#fecaca;}
+  .tag.green{background:var(--ok-bg); color:var(--ok); border-color:var(--ok-line);}
+  .tag.orange{background:var(--warn-bg); color:var(--warn); border-color:var(--warn-line);}
+  .tag.red{background:var(--danger-bg); color:var(--danger); border-color:var(--danger-line);}
 
   /* ═══════════════════════════════════════════
      MESSAGES
@@ -348,13 +376,13 @@
     content:''; position:absolute; left:0; top:0; bottom:0;
     width:4px; border-radius:var(--r-md) 0 0 var(--r-md);
   }
-  .msg.warn{background:var(--warn-bg); color:#92600a;}
+  .msg.warn{background:var(--warn-bg); color:var(--warn-deep);}
   .msg.warn::before{background:var(--warn);}
-  .msg.danger{background:var(--danger-bg); color:#991b1b;}
+  .msg.danger{background:var(--danger-bg); color:var(--danger-deep);}
   .msg.danger::before{background:var(--danger);}
-  .msg.ok{background:var(--ok-bg); color:#065f46;}
+  .msg.ok{background:var(--ok-bg); color:var(--ok-deep2);}
   .msg.ok::before{background:var(--ok);}
-  .msg.info{background:var(--info-bg); color:#155e75;}
+  .msg.info{background:var(--info-bg); color:var(--info-deep);}
   .msg.info::before{background:var(--info);}
 
   /* ═══════════════════════════════════════════
@@ -374,9 +402,9 @@
     white-space:pre-line; word-break:break-word;
     animation:toast-in var(--t-mid) ease both;
   }
-  .toast.ok{border-left-color:var(--ok); background:var(--ok-bg); color:#065f46;}
-  .toast.warn{border-left-color:var(--warn); background:var(--warn-bg); color:#92600a;}
-  .toast.err{border-left-color:var(--danger); background:var(--danger-bg); color:#991b1b;}
+  .toast.ok{border-left-color:var(--ok); background:var(--ok-bg); color:var(--ok-deep2);}
+  .toast.warn{border-left-color:var(--warn); background:var(--warn-bg); color:var(--warn-deep);}
+  .toast.err{border-left-color:var(--danger); background:var(--danger-bg); color:var(--danger-deep);}
   .toast.out{opacity:0; transform:translateY(-6px); transition:opacity .3s ease, transform .3s ease;}
   @keyframes toast-in{from{opacity:0; transform:translateY(-8px);} to{opacity:1; transform:translateY(0);}}
 
@@ -386,10 +414,10 @@
   .slot{
     border:1.5px solid var(--line); border-radius:var(--r-lg);
     padding:14px 16px; margin-bottom:10px;
-    background:#fff; box-shadow:var(--sh-xs);
+    background:var(--card); box-shadow:var(--sh-xs);
     transition:border-color var(--t-fast), box-shadow var(--t-fast);
   }
-  .slot:hover{border-color:#c4cdd8; box-shadow:var(--sh-sm);}
+  .slot:hover{border-color:var(--line2); box-shadow:var(--sh-sm);}
   .slot.off{opacity:.5;}
   /* 槽位内容常开、头部不可折叠: 不做 pointer 手型/高亮等"可点击"假可供性 */
   .slot-head{
@@ -428,11 +456,11 @@
     padding:3px 10px; border:1.5px solid var(--line);
     border-radius:var(--r-md); margin:2px 4px 2px 0;
     color:var(--accent); text-decoration:none;
-    background:#fff; cursor:pointer;
+    background:var(--card); cursor:pointer;
     transition:background var(--t-fast), border-color var(--t-fast), box-shadow var(--t-fast);
   }
   .lk:hover{background:var(--accent-bg); border-color:var(--accent-mid); box-shadow:var(--sh-xs);}
-  .lk.rec{background:var(--ok-bg); border-color:#6ee7b7; color:var(--ok); font-weight:600;}
+  .lk.rec{background:var(--ok-bg); border-color:var(--ok); color:var(--ok); font-weight:600;}
   .lk.rec:hover{background:#d1fae5; border-color:var(--ok);}
   .lk.sel{outline:2px solid var(--accent); outline-offset:1px;}
 
@@ -460,12 +488,12 @@
   ═══════════════════════════════════════════ */
   #modal{
     display:none; position:fixed; inset:0;
-    background:rgba(0,0,0,.5); z-index:200;
+    background:var(--overlay); z-index:200;
     align-items:center; justify-content:center;
     backdrop-filter:blur(3px);
   }
   #modal .box{
-    background:#fff; border-radius:var(--r-xl);
+    background:var(--card); border-radius:var(--r-xl);
     width:min(820px,92vw); max-height:90vh;
     display:flex; flex-direction:column; padding:20px;
     box-shadow:var(--sh-lg); gap:10px;
@@ -484,7 +512,7 @@
   .layer{
     border:1.5px solid var(--line); border-radius:var(--r-lg);
     padding:13px 16px; margin-bottom:9px; cursor:pointer;
-    background:#fff; box-shadow:var(--sh-xs);
+    background:var(--card); box-shadow:var(--sh-xs);
     transition:border-color var(--t-fast), box-shadow var(--t-fast), background var(--t-fast);
   }
   .layer:hover{border-color:var(--accent-mid); box-shadow:var(--sh-sm);}
@@ -495,9 +523,9 @@
     display:inline-block; font-size:12px; font-weight:700;
     padding:3px 10px; border-radius:12px; border:1px solid transparent;
   }
-  .clsA{background:var(--ok-bg); color:var(--ok); border-color:#a7f3d0;}
-  .clsB{background:var(--warn-bg); color:var(--warn); border-color:#fde68a;}
-  .clsC{background:var(--danger-bg); color:var(--danger); border-color:#fecaca;}
+  .clsA{background:var(--ok-bg); color:var(--ok); border-color:var(--ok-line);}
+  .clsB{background:var(--warn-bg); color:var(--warn); border-color:var(--warn-line);}
+  .clsC{background:var(--danger-bg); color:var(--danger); border-color:var(--danger-line);}
 
   /* ═══════════════════════════════════════════
      TEXTAREA / PCARD / PTABLE / QUIZ
@@ -514,7 +542,7 @@
   .quiz{display:grid; grid-template-columns:repeat(3,1fr); gap:10px;}
   .pcard{
     border:1.5px solid var(--line); border-radius:var(--r-lg);
-    padding:14px 16px; margin-bottom:14px; background:#fff;
+    padding:14px 16px; margin-bottom:14px; background:var(--card);
     box-shadow:var(--sh-xs);
   }
 
@@ -583,7 +611,7 @@
   <input class="pname" id="pname" type="text" aria-label="产品名称" placeholder="输入产品名称…" oninput="app.setName(this.value)">
   <div class="spacer"></div>
   <div class="hbtn-group">
-    <button class="btn" aria-label="导出项目 JSON" onclick="app.exportJSON()"><span aria-hidden="true">📤</span> 导出</button>
+    <button id="themeBtn" class="hbtn" onclick="app.setTheme()" aria-label="切换主题(自动/深色/浅色)" title="主题: 跟随系统/深色/浅色">🌓</button><button class="btn" aria-label="导出项目 JSON" onclick="app.exportJSON()"><span aria-hidden="true">📤</span> 导出</button>
     <button class="btn" aria-label="导入项目 JSON" onclick="document.getElementById('impFile').click()"><span aria-hidden="true">📥</span> 导入</button>
     <input type="file" id="impFile" accept=".json" style="display:none" onchange="app.importJSON(this)">
     <button class="btn primary" aria-label="导出 BOM CSV" onclick="app.exportCSV()"><span aria-hidden="true">⬇</span> BOM CSV</button>
@@ -689,7 +717,7 @@ let state = loadState() || {
   slots:null, power:{duty:{}, actOv:{}, batteryMah:2000, loadA:1, tempRise:15},
   bomCustom:[],
   product:{dtype:'', lifespan:'', useHours:'', standby:'', size:'', env:'', net:[], users:[], senses:[]},
-  ui:{notice:''}
+  ui:{notice:'', theme:'auto'}
 };
 function migrateState(st){
   st = st || state;
@@ -1205,7 +1233,7 @@ function drvPreviewHtml(p, r){
     ? '<div style="margin-top:10px"><b>→ 将推导出 '+derived.filter(d=>d.field!=='_note').length+' 项工程需求'+(derived.filter(d=>d.field==='_note').length?' + '+derived.filter(d=>d.field==='_note').length+' 条约束提示':'')+'：</b><div class="hint" style="margin-top:6px">分层标注——<b>L0</b>=硬件层限定(物理/结构/安全红线) · <b>L2</b>=安全内核约束 · <b>L3</b>=AI 可调能力 · <b>L1</b>=驱动实现</div>'
       +'<div style="margin-top:6px">'+derived.map(d=>{
         const tag = d.field==='_note' ? '<b>'+esc(String(d.val))+'</b> ' : '<span class="tag">'+d.field+'='+esc(String(d.val))+'</span> ';
-        const lv = '<span class="tag" style="background:'+(d.layer==='L0'?'#c0392b':d.layer==='L2'?'#8e44ad':'#2980b9')+';color:#fff">'+d.layer+'</span> ';
+        const lv = '<span class="tag" style="background:'+(d.layer==='L0'?'var(--danger)':d.layer==='L2'?'var(--accent-deep)':'var(--info)')+';color:var(--on-accent)">'+d.layer+'</span> ';
         return '<div style="margin:3px 0;font-size:13px">'+lv+tag+esc(d.why)+'</div>';
       }).join('')+'</div></div>'
     : '<div class="hint" style="margin-top:8px">回答上面的问题，这里会实时显示将生成的工程需求（含分层依据）。</div>';
@@ -1313,8 +1341,8 @@ function renderStep2(){
   const blockCard = b => {
     const on = applied.includes(b.id);
     const m = matched(b.id);
-    return '<div class="fbox" style="min-width:200px;'+(on?';border-color:#4a9d5f;background:#f4faf5':'')+'">'
-      +'<div class="ft">'+b.icon+' '+esc(b.name)+(m?' <span class="tag" style="background:#4a9d5f;color:#fff">需求匹配</span>':'')+'</div>'
+    return '<div class="fbox" style="min-width:200px;'+(on?';border-color:var(--ok);background:var(--ok-bg)':'')+'">'
+      +'<div class="ft">'+b.icon+' '+esc(b.name)+(m?' <span class="tag" style="background:var(--ok);color:var(--on-accent)">需求匹配</span>':'')+'</div>'
       +'<div class="fi" style="min-height:34px">'+esc(b.desc)+'</div>'
       +'<button class="btn'+(on?'':' primary')+'" style="margin-top:4px;padding:2px 10px" onclick="app.blockApply(\''+jsArg(b.id)+'\')">'+(on?'再次应用/补全':'应用此块')+'</button></div>';
   };
@@ -3337,6 +3365,17 @@ function uiNotice(key){
 /* 非阻塞页内提示: 成功/轻提示走 toast(右上角, 自动消失, 不打断操作流); 失败/危险确认仍用 alert/confirm。
    容器挂在 body 下, 不随 #main 整页重渲染而丢失。全链路防御性调用: 测试桩/极端 DOM 下静默降级, 绝不中断主操作。 */
 const TOAST_MS = 4000;   // 存留时长(ms), 含末尾 0.4s 退场过渡
+/* 主题: auto(跟随系统)/dark/light — 只切 data-theme 属性, 组件 CSS 全变量化 */
+function applyTheme(){
+  try{
+    if(typeof document==='undefined' || !document.documentElement) return;
+    const t = (state.ui&&state.ui.theme)||'auto';
+    const dark = t==='dark' || (t==='auto' && typeof matchMedia==='function' && matchMedia('(prefers-color-scheme: dark)').matches);
+    document.documentElement.setAttribute('data-theme', dark?'dark':'light');
+    const b = document.getElementById('themeBtn');
+    if(b) b.textContent = t==='dark' ? '🌙' : (t==='light' ? '☀️' : '🌓');
+  }catch(e){}
+}
 function showToast(text, kind){
   try{
     let wrap = document.getElementById('toastWrap');
@@ -3356,6 +3395,7 @@ function showToast(text, kind){
 const app = {
   /* 项目名输入(oninput): 状态即改 + 防抖落盘; 页面上无依赖 name 的实时显示, 无需局部刷新 */
   setName(v){ state.name=v; saveSoon(); },
+  setTheme(){ const cur=(state.ui&&state.ui.theme)||'auto'; state.ui.theme = cur==='auto'?'dark':(cur==='dark'?'light':'auto'); save(); applyTheme(); const nm={auto:'跟随系统',dark:'深色',light:'浅色'}[state.ui.theme]; showToast('主题已切换: '+nm, 'ok'); },
   req(k,v,live){ if((k==='funcs'||k==='motors') && !Array.isArray(v)){   // 数组字段禁止被字符串覆盖（毁档级）
       showToast('⚠ '+k+' 是多选字段，应走 toggle(); 已忽略本次赋值。', 'err'); return; }
     if(k==='cost') v = clampCost(v);   // 目标成本: 空=空, 非负有限数保留, 负数/非法归空
@@ -3940,7 +3980,7 @@ document.getElementById('pname').value = state.name || '';
   }
 })();
 
-renderNav(); renderHome();
+renderNav(); renderHome(); applyTheme();
 </script>
 </body>
 </html>
