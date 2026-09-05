@@ -2265,6 +2265,87 @@ function findActTpls(){
   });
   return out;
 }
+/* ---- 引脚分配草案: 主控引脚事实 + 外设接口模板 → hw 表(草案, 必须按 datasheet 核对) ---- */
+const PIN_FACTS = {
+  esp32s3: { name:'ESP32-S3-WROOM-1-N8R2',
+    pool:[4,5,6,7,15,16,17,18,21,38,39,40,41,42,2,1,47,48],
+    adcSet:{1:1,2:1,4:1,5:1,6:1,7:1}, i2c:{sda:8,scl:9},
+    avoid:'GPIO19/20=USB · 26~37=Flash/PSRAM · 0/3/45/46=strapping · 43/44=UART0 控制台 — 均已避开' },
+  esp32c3: { name:'ESP32-C3-MINI-1',
+    pool:[4,5,6,7,10,3,0,1,2],
+    adcSet:{0:1,1:1,2:1,3:1,4:1}, i2c:{sda:8,scl:9},
+    avoid:'GPIO11~17=Flash · 18/19=USB · 20/21=UART0 控制台 — 均已避开；GPIO2/8/9=strapping（8/9 作 I2C 上电后可用）' },
+  rp2040: { name:'RP2040',
+    pool:[2,3,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22],
+    adcSet:{26:1,27:1,28:1,29:1}, adcOnly:[26,27,28,29], i2c:{sda:4,scl:5},
+    avoid:'GPIO0/1=UART0 控制台 — 已避开；ADC 仅 26~29' },
+};
+const PIN_NEEDS = {
+  speaker_out:{kind:'i2s_out', roles:['DOUT']},
+  mic_in:{kind:'i2s_in', roles:['DIN']},
+  display_ui:{kind:'spi', roles:['SCK','MOSI','CS','DC','RST','BLK']},
+  sht40_th:{kind:'i2c', roles:[]},
+  ntc_temp:{kind:'adc', roles:['NTC']},
+  pwm_ch1:{kind:'gpio', roles:['PWM']},
+  relay_k1:{kind:'gpio', roles:['CTRL']},
+  charger_ic:{kind:'power', roles:[]},
+};
+function selMcuId(){ const sl=(state.slots||[]).find(x=>x.key==='mcu'); return (sl&&sl.selected)||null; }
+function genPinAssign(){
+  const ps = state.agent.peripherals||[];
+  if(!ps.length) return {rows:0, msg:'没有外设可分配'};
+  const mcuId = selMcuId();
+  const facts = mcuId ? PIN_FACTS[mcuId] : null;
+  if(mcuId && !facts && /^(rk35|rk3588|rpi_cm4)/.test(mcuId)) return {rows:0, msg:'Linux 板级 GPIO 由设备树管理，模板不适用'};
+  const used = new Set(); let n=0;
+  const take = list => { for(const g of list){ if(!used.has(g)){ used.add(g); return g; } } return null; };
+  const gp = () => facts ? take(facts.pool) : null;
+  const adcPin = () => { if(!facts) return null; const cands = (facts.adcOnly||Object.keys(facts.adcSet).map(Number)).filter(g=>!used.has(g)); return cands.length ? take(cands) : gp(); };
+  const mark = (p, bus, g, role) => { const e = facts ? {bus:bus, pin:'GPIO'+g, note:role+'（草案—按 datasheet 核对）'} : {bus:bus, pin:'待定(datasheet)', note:role+'（骨架—按 datasheet 填）'}; p.hw = (p.hw||[]).filter(h=>!h.auto).concat(Object.assign(e,{auto:1})); n++; };
+  const i2c = facts && facts.i2c;
+  // 分配顺序: I2C → ADC → I2S(共享 BCLK/WS) → SPI → GPIO → 电源域
+  ps.forEach(p=>{
+    const nd = PIN_NEEDS[p.id] || {kind:'gpio', roles:['IO']};
+    p.hw = (p.hw||[]).filter(h=>!h.auto);
+    if(nd.kind==='power'){ p.hw.push({bus:'电源域', pin:'—', note:'充电/保护 — 无数字引脚（L0/B 级硬互锁）', auto:1}); n++; return; }
+    if(nd.kind==='i2c'){
+      const sda = i2c && !used.has(i2c.sda) ? (used.add(i2c.sda), i2c.sda) : (i2c ? i2c.sda : null);
+      const scl = i2c && !used.has(i2c.scl) ? (used.add(i2c.scl), i2c.scl) : (i2c ? i2c.scl : null);
+      if(sda!=null){ p.hw.push({bus:'I2C0', pin:'GPIO'+sda, note:'SDA（总线共享）', auto:1}); n++; p.hw.push({bus:'I2C0', pin:'GPIO'+scl, note:'SCL（总线共享）', auto:1}); n++; }
+      else { p.hw.push({bus:'I2C0', pin:'待定(datasheet)', note:'SDA/SCL（总线共享—骨架）', auto:1}); n++; }
+      return;
+    }
+    if(nd.kind==='adc'){
+      const g = adcPin();
+      if(g!=null) mark(p, 'ADC', g, nd.roles[0]||'ADC');
+      else p.hw.push({bus:'ADC', pin:'待定(datasheet)', note:(nd.roles[0]||'ADC')+'（骨架）', auto:1});
+      return;
+    }
+    if(nd.kind==='i2s_out' || nd.kind==='i2s_in'){
+      const bus = 'I2S0';
+      const isOut = nd.kind==='i2s_out';
+      // 找另一路 I2S 已分配的 BCLK/WS(全双工共享)
+      let bclk=null, ws=null;
+      ps.forEach(q=>{ if(q===p) return; (q.hw||[]).forEach(h=>{
+        if(h.bus===bus && !/骨架/.test(h.note||'')){
+          if(/^BCLK/.test(h.note||'')) bclk=h.pin;
+          if(/^WS/.test(h.note||'')) ws=h.pin;
+        } }); });
+      const g1 = bclk ? null : gp(), g2 = ws ? null : gp(), g3 = gp();
+      p.hw.push({bus:bus, pin:bclk || (g1!=null?'GPIO'+g1:'待定(datasheet)'), note:isOut?'BCLK（草案—按 datasheet 核对）':'BCLK（与扬声器共享）', auto:1});
+      p.hw.push({bus:bus, pin:ws   || (g2!=null?'GPIO'+g2:'待定(datasheet)'), note:isOut?'WS（草案—按 datasheet 核对）':'WS（与扬声器共享）', auto:1});
+      p.hw.push({bus:bus, pin:g3!=null?'GPIO'+g3:'待定(datasheet)', note:isOut?'DOUT（草案—按 datasheet 核对）':'DIN（草案—按 datasheet 核对）', auto:1});
+      n+=3; return;
+    }
+    if(nd.kind==='spi'){
+      nd.roles.forEach(r=>{ const g=gp(); p.hw.push({bus:'SPI2', pin:g!=null?'GPIO'+g:'待定(datasheet)', note:r+'（草案—按 datasheet 核对）', auto:1}); n++; });
+      return;
+    }
+    // gpio 类
+    nd.roles.forEach(r=>{ const g=gp(); p.hw.push({bus:'GPIO', pin:g!=null?'GPIO'+g:'待定(datasheet)', note:r+'（草案—按 datasheet 核对）', auto:1}); n++; });
+  });
+  return {rows:n, msg: facts ? ('已按 '+facts.name+' 引脚事实生成草案（'+facts.avoid+'）— 请按 datasheet 核对') : ('该主控暂无内置引脚事实——已生成总线/角色骨架，引脚请按 datasheet 填')};
+}
 function renderManifest(){
   const list = state.agent.peripherals;
   const cards = list.length ? list.map(periphCard).join('')
@@ -2281,6 +2362,11 @@ function renderManifest(){
     ? '<div class="msg info" style="display:flex;align-items:center;gap:10px"><span style="flex:1">🎯 检测到主控 <b>'+esc(mt.mcuName)+'</b>'+(mt.matched?'（专用模板）':'（通用模板）')+' —— '+esc(mt.tpl.note)+'</span>'
       +'<button class="btn primary" onclick="app.mcuTemplate()">📥 预填典型外设（'+mt.tpl.peripherals.length+' 个，含引脚映射）</button></div>'
     : '';
+  const needPins = list.some(p=>!(p.hw||[]).length);
+  const pinBanner = (mt && list.length && needPins)
+    ? '<div class="msg info" style="display:flex;align-items:center;gap:10px"><span style="flex:1">🗺️ 外设引脚未分配 —— 可一键生成<b>第一版草案</b>（含总线/角色/避开系统引脚），原理图前按 datasheet 核对</span>'
+      +'<button class="btn" onclick="app.genPins()">🗺️ 生成引脚草案</button></div>'
+    : '';
   const have = {}; list.forEach(p=>have[p.id]=1);
   const acts = findActTpls().filter(a=>!have[a.tp.id]);
   const actBanners = acts.map(a=>{
@@ -2292,6 +2378,7 @@ function renderManifest(){
   document.getElementById('main').innerHTML =
   '<div class="card"><div class="msg info"><b>三问法则</b>：①可逆性 ②时间尺度 ③可观察性。任一项踩红线（不可逆 / µs级 / 不可观察）→ <b>C 类</b>（AI 只读）；全部宽松 → <b>A 类</b>（完全自治）；其余 → <b>B 类</b>（控制+人审+回滚）。分类结果直接决定 Manifest 中该暴露哪些原语。</div>'
   +tplBanner
+  +pinBanner
   +actBanners
   +'<div class="dbtools"><button class="btn primary" onclick="app.pAdd()">+ 添加外设</button>'
   +'<button class="btn" onclick="app.pExample()">📋 加载 A/B/C 示例</button>'
@@ -3139,24 +3226,34 @@ function buildReportMd(doc){
     per.forEach(p=>{
       (p.hw||[]).forEach(h=>{
         hwRows.push('| '+(p.id||'')+' | '+(h.bus||'—')+' | '+(h.pin||h.pins||'—')+' | '+(h.note||'')+' |');
-        if(h.bus && h.bus!=='—'){ (busMap[h.bus] = busMap[h.bus]||[]).push({id:p.id, pin:h.pin||h.pins||''}); }
+        if(h.bus && h.bus!=='—'){ const m = (busMap[h.bus] = busMap[h.bus]||[]); if(!m.some(x=>x.id===p.id)) m.push({id:p.id, pin:h.pin||h.pins||''}); }
       });
     });
     if(!hwRows.length){
-      L.push('> ⚠ **当前为空**。请在 Manifest 设计器为每个外设补 `hw` 引脚映射（bus/pin），');
+      L.push('> ⚠ **当前为空**。可在第 8 页点「🗺️ 生成引脚草案」一键生成第一版（S3/C3/RP2040 有内置引脚事实，自动避开 USB/Flash/strapping），');
       L.push('> 或把 BOM + 本报告交给 AI 生成第一版分配表后人工核对 datasheet。原理图前必须完成此表。');
     } else {
       L.push('| 外设 | 总线/域 | 引脚 | 备注 |');
       L.push('|---|---|---|---|');
       hwRows.forEach(r=>L.push(r));
       const conflicts = Object.entries(busMap).filter(([b,arr])=>arr.length>1);
-      if(conflicts.length){
+      const sharedBus = conflicts.filter(([b])=>/^I2[C S]/.test(b));   // I2C 多从机 / I2S 全双工 共挂=预期
+      const hardBus   = conflicts.filter(([b])=>!/^I2[C S]/.test(b));  // SPI/UART/GPIO 多设备=冲突
+      const pinMap = {};
+      per.forEach(p=>{ (p.hw||[]).forEach(h=>{ const pn = h.pin||h.pins||''; if(pn && pn!=='—' && !/待定/.test(pn)){
+        (pinMap[pn] = pinMap[pn]||[]).push({id:p.id, bus:h.bus||''}); } }); });
+      const pinConf = Object.entries(pinMap).filter(([pn,arr])=>{ const buses = [...new Set(arr.map(x=>x.bus))]; return arr.length>1 && buses.length>1; });
+      if(hardBus.length || pinConf.length){
         L.push('');
-        L.push('**⚠ 总线冲突检测：**');
-        conflicts.forEach(([b,arr])=>L.push('- 总线 `'+b+'` 被 '+arr.map(x=>'`'+x.id+'`').join('、')+' 同时占用 — I2C 可共存(地址需不同)，SPI/UART/GPIO 冲突必须改分配'));
+        L.push('**⚠ 冲突检测：**');
+        hardBus.forEach(([b,arr])=>L.push('- 总线 `'+b+'` 被 '+arr.map(x=>'`'+x.id+'`').join('、')+' 同时占用 — SPI/UART/GPIO 必须改分配'));
+        pinConf.forEach(([pn,arr])=>L.push('- 引脚 `'+pn+'` 被跨总线占用: '+arr.map(x=>'`'+x.id+'`('+x.bus+')').join('、')+' — 必须改分配'));
+      } else if(sharedBus.length){
+        L.push('');
+        L.push('ℹ 共享总线（预期行为，非冲突）：'+sharedBus.map(([b,arr])=>'`'+b+'` = '+arr.map(x=>'`'+x.id+'`').join('+')+'（I2C 需地址不同 / I2S 全双工共享 BCLK/WS）').join('；'));
       } else if(Object.keys(busMap).length){
         L.push('');
-        L.push('✓ 总线占用检查通过（无重复占用）');
+        L.push('✓ 总线/引脚占用检查通过');
       }
     }
   }
@@ -3395,6 +3492,12 @@ function showToast(text, kind){
 const app = {
   /* 项目名输入(oninput): 状态即改 + 防抖落盘; 页面上无依赖 name 的实时显示, 无需局部刷新 */
   setName(v){ state.name=v; saveSoon(); },
+  genPins(){
+    const r = genPinAssign();
+    save(); renderManifest();
+    if(!r.rows){ showToast(r.msg, 'warn'); return; }
+    showToast('🗺️ '+r.msg, 'ok');
+  },
   setTheme(){ const cur=(state.ui&&state.ui.theme)||'auto'; state.ui.theme = cur==='auto'?'dark':(cur==='dark'?'light':'auto'); save(); applyTheme(); const nm={auto:'跟随系统',dark:'深色',light:'浅色'}[state.ui.theme]; showToast('主题已切换: '+nm, 'ok'); },
   req(k,v,live){ if((k==='funcs'||k==='motors') && !Array.isArray(v)){   // 数组字段禁止被字符串覆盖（毁档级）
       showToast('⚠ '+k+' 是多选字段，应走 toggle(); 已忽略本次赋值。', 'err'); return; }
