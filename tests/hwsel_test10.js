@@ -15,6 +15,8 @@ global.alert = m => alerts.push(String(m).split('\n')[0]);
 global.confirm = () => true; global.location = { reload(){} };
 
 const fs = require('fs');
+fs.mkdirSync('/tmp/e2e_act', {recursive:true});
+
 for (const f of ['data/links.js','data/components.core.js','data/components.custom.js','data/blocks.js']) eval(fs.readFileSync(f,'utf-8'));
 let src = fs.readFileSync('/tmp/hwsel_check.js','utf-8');
 src += '\nglobal.__t = {state, app, genSlots, findActTpls, sensorTpl, pCls, homeChecks, buildManifestDoc, buildKernelPy, buildTestPy, buildMcpPy, buildLoopbackPy, DBMAP, findP};';

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # 发布认证: 全新生成 → 全门验证 → 全套件回归, 一条命令出放行结论
-set -u
+set -u -o pipefail
 cd "$(dirname "$0")" >/dev/null 2>&1 || cd "/Users/gh503/Documents/硬件自动化"
 ROOT="/Users/gh503/Documents/硬件自动化"
 fails=0
