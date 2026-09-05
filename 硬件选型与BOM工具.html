@@ -2346,6 +2346,22 @@ function genPinAssign(){
   });
   return {rows:n, msg: facts ? ('已按 '+facts.name+' 引脚事实生成草案（'+facts.avoid+'）— 请按 datasheet 核对') : ('该主控暂无内置引脚事实——已生成总线/角色骨架，引脚请按 datasheet 填')};
 }
+/* 显示方式变更 → 显示功能块换牌: 沿用手动 blockRemove+blockApply 语义(预填保留, 块只预填不锁死) */
+function syncDisplayBlock(v){
+  const map = {oled:'b_disp_oled', tft:'b_disp_tft'};
+  const want = map[v] || null;
+  const haveBlk = state.blocks.find(id=>id==='b_disp_oled'||id==='b_disp_tft');   // blocks 存块 id 字符串
+  if(!haveBlk) return;                          // 无显示块: 不擅自预填(用户可从第 2 页自行添加)
+  if(want && haveBlk.id===want) return;         // 已一致
+  if(want){
+    app.blockRemove(haveBlk);
+    app.blockApply(want);
+    showToast('显示方式改为「'+(v==='oled'?'OLED':'TFT 彩屏')+'」— 显示功能块已换牌，请到第 2/4 步核对预填', 'warn');
+  } else {
+    app.blockRemove(haveBlk);
+    showToast('显示方式改为无 — 已移除显示功能块（预填保留，可在第 2/4/8 步清理）', 'warn');
+  }
+}
 function renderManifest(){
   const list = state.agent.peripherals;
   const cards = list.length ? list.map(periphCard).join('')
@@ -3502,9 +3518,11 @@ const app = {
   req(k,v,live){ if((k==='funcs'||k==='motors') && !Array.isArray(v)){   // 数组字段禁止被字符串覆盖（毁档级）
       showToast('⚠ '+k+' 是多选字段，应走 toggle(); 已忽略本次赋值。', 'err'); return; }
     if(k==='cost') v = clampCost(v);   // 目标成本: 空=空, 非负有限数保留, 负数/非法归空
+    const prevDisplay = k==='display' ? state.req.display : undefined;
     if(STRUCT_REQ_KEYS[k]) uiNotice(k);
     state.req[k]=v;
     if(live && !STRUCT_REQ_KEYS[k]){ saveSoon(); return; }   // live 输入(仅 cost 走此路径, 非结构字段): 防抖落盘, 不整页重建
+    if(k==='display' && v!==prevDisplay) syncDisplayBlock(v);   // 显示方式变更 → 显示功能块自动换牌(否则留陈旧块)
     if(k!=='cost') state.slots = genSlots(state.req);   // 结构变化→带旧槽位重建(仍合法的选型/qty/note/skip 保留); 先置 null 会把旧 map 一并丢掉
     save(); renderStep1(); },
   reqBool(k){ if(STRUCT_REQ_KEYS[k]) uiNotice(k);
